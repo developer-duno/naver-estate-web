@@ -366,8 +366,10 @@ app.include_router(
 app.include_router(health.router, tags=["헬스체크"])  # /health/db 심층 헬스체크 (외부 uptime 감시용)
 
 
+# async 라 이벤트 루프가 바로 답한다 — 일반 def 는 스레드 풀 줄에 서서, 느린 요청이 줄을 채운 날
+# 21초 걸려(2026-11-30) 집 서버 감시기가 멀쩡한 백엔드를 재시작했다. 여기서 DB·블로킹 호출을 하지 말 것.
 @app.get("/health")
-def health_check():
+async def health_check():
     return {"status": "ok"}
 
 

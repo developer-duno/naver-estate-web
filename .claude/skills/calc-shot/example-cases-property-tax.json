@@ -1,0 +1,8 @@
+[
+  { "key": "share20same", "label": "20억·지분 50%·1주택 체크·같은 세대", "manwon": "200000", "single": true, "share": "50", "coOwner": "same" },
+  { "key": "share30same", "label": "30억·지분 50%·1주택 체크·같은 세대", "manwon": "300000", "single": true, "share": "50", "coOwner": "same" },
+  { "key": "share30other", "label": "30억·지분 50%·1주택 체크·다른 세대", "manwon": "300000", "single": true, "share": "50", "coOwner": "other" },
+  { "key": "spouse20", "label": "20억·1주택 체크·부부 특례", "manwon": "200000", "single": true, "share": "", "spouse": true },
+  { "key": "one30plain", "label": "30억·한 채·1주택 체크 안 함", "manwon": "300000", "single": false, "share": "" },
+  { "key": "spouse30then2", "label": "30억·1주택 체크·부부 특례 체크 뒤 2주택으로 바꿈", "manwon": "300000", "single": true, "share": "", "spouse": true, "thenHouses": 2 }
+]

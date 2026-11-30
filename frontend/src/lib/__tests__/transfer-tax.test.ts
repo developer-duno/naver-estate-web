@@ -72,13 +72,60 @@ describe("applyProgressive (8구간 누진세, 케이스 #2 75.9M)", () => {
   });
 });
 
-describe("computeHoldYears (day-precision)", () => {
-  it("동일 날짜 → 0", () => expect(computeHoldYears("2026-04-01", "2026-04-01")).toBe(0));
-  it("취득 > 양도 → 0 (음수 방어)", () => expect(computeHoldYears("2026-04-01", "2025-04-01")).toBe(0));
-  it("12년 보유 (2014-04-01 → 2026-04-01) → 약 12.0", () => {
-    const y = computeHoldYears("2014-04-01", "2026-04-01");
-    expect(y).toBeGreaterThan(11.95);
-    expect(y).toBeLessThan(12.05);
+// 보유기간 = 취득일부터 양도일까지(§95④·§104②) → 초일 산입: 「N년 이상」 첫날 = N년 뒤 같은 월일의 전날.
+describe("computeHoldYears (달력으로 센 만 N년 · 초일 산입)", () => {
+  // [행, 취득일, 양도일, 기대 연수, 뜻]
+  it.each([
+    ["1", "2024-03-01", "2026-03-01", 2, "같은 월일 = 2년 이상"],
+    ["1b", "2024-03-01", "2026-02-27", 1, "이틀 전 = 미만"],
+    ["2", "2024-03-01", "2026-02-28", 2, "갈리는 날(전날)"],
+    ["3", "2025-06-15", "2026-06-15", 1, "1년"],
+    ["3b", "2025-06-15", "2026-06-13", 0, "이틀 전 = 미만"],
+    ["3c", "2025-06-15", "2026-06-14", 1, "갈리는 날(전날)"],
+    ["4", "2024-02-29", "2026-02-28", 2, "윤일 취득 · 그 해 2월 29일 없음"],
+    ["4b", "2024-02-29", "2026-02-27", 1, "윤일 취득 · 하루 전"],
+    ["4c", "2024-02-29", "2028-02-28", 4, "윤일 취득 · 2월 29일 있는 해 = 전날 2월 28일부터"],
+    ["5", "2025-01-01", "2028-01-01", 3, "장기보유공제 3년"],
+    ["5b", "2025-01-01", "2027-12-30", 2, "장기보유공제 3년 미만"],
+    ["5c", "2025-01-01", "2027-12-31", 3, "갈리는 날(전날) · 앞 해 12월 31일"],
+    ["6", "2014-04-01", "2026-04-01", 12, "정확히 12년"],
+    ["7", "2023-03-01", "2024-02-29", 1, "윤년의 2월 29일이 전날"],
+  ])("행 %s: %s → %s = %i년 (%s)", (_row, acq, trf, years) => {
+    expect(computeHoldYears(acq, trf)).toBe(years);
+  });
+
+  it("행 5: 날짜에서 센 3년 → 표1 공제율 6% · 2027-12-30 이면 0", () => {
+    expect(computeTable1Rate(computeHoldYears("2025-01-01", "2028-01-01"))).toBeCloseTo(0.06);
+    expect(computeTable1Rate(computeHoldYears("2025-01-01", "2027-12-30"))).toBe(0);
+  });
+
+  it("행 8: 방어 — 같은 날 · 취득 > 양도 · 빈 글자 · 틀린 글자 · 없는 날짜 → 0", () => {
+    expect(computeHoldYears("2026-04-01", "2026-04-01")).toBe(0);
+    expect(computeHoldYears("2026-04-01", "2025-04-01")).toBe(0);
+    expect(computeHoldYears("", "2026-04-01")).toBe(0);
+    expect(computeHoldYears("2020-01-01", "")).toBe(0);
+    expect(computeHoldYears("2020-1-1", "2026-04-01")).toBe(0);
+    expect(computeHoldYears("abc", "2026-04-01")).toBe(0);
+    expect(computeHoldYears("2020-02-30", "2026-04-01")).toBe(0);
+    expect(computeHoldYears("2020-13-01", "2026-04-01")).toBe(0);
+  });
+
+  // 연결부: 날짜 → 연수 → 계산 결과 (손으로 연수를 넣지 않고 함수 값을 그대로 넘긴다)
+  const fromDates = (acquisitionDate: string, transferDate: string) => calculateTransferTax({
+    ...base, transferWon: 800_000_000, acquisitionWon: 500_000_000, expensesWon: 0,
+    acquisitionDate, transferDate, holdYears: computeHoldYears(acquisitionDate, transferDate),
+    livedYears: 0, houses: 1, isRegulatedAtTransfer: false, isRegulatedAtAcquisition: false,
+  });
+  it("연결부: 1주택 · 12억 이하 · 비조정 — 2024-03-01 → 2026-03-01 이면 비과세(0원)", () => {
+    const r = fromDates("2024-03-01", "2026-03-01");
+    expect(r.branch).toBe("single-house-exempt");
+    expect(r.totalTax).toBe(0);
+  });
+  it("연결부: 같은 집 — 2024-03-01 → 2026-02-27 이면 과세(2년 미만)", () => {
+    const r = fromDates("2024-03-01", "2026-02-27");
+    expect(r.branch).toBe("general");
+    expect(r.totalTax).toBeGreaterThan(0);
+    expect(r.notes).toContain("single-house-fail-hold");
   });
 });
 

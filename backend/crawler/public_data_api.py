@@ -41,6 +41,21 @@ def _normalize_apt_name(name: str) -> str:
 
 _QUOTA_REASON_CODE = "22"  # data.go.kr "일일 요청 한도 초과" (kapt_api.QUOTA_REASON_CODE 와 같은 값)
 
+# B47 잠깐 오류 코드(앞의 0 을 뗀 꼴) — 공공데이터포털 「오픈API 에러코드 안내」(2026-12-01 원문 확인,
+# https://www.data.go.kr/tcs/dss/selectErrCodePopupView.do): 01·04·05·23 은 「잠시 후 다시 호출」류.
+# 04 는 2026-11-28~30 새벽 실측(소급이 6초 만에 멈춤). 02·99 는 그 표에 없다(kapt_api 집합과 다름).
+_TRANSIENT_REASON_CODES = frozenset({"1", "4", "5", "23"})
+TRANSIENT_RETRY_DELAYS = (3, 10, 30)  # 한 논리 호출당 실제 호출 최대 4번
+# 회차(주간·소급 배치)당 잠깐 오류 재시도 상한 — 04 응답도 하루 한도를 깎는다(로그 실측 9,999 → 9,997)
+TRANSIENT_RETRY_BUDGET = 200
+
+
+def _failure_kind_for_code(code: str) -> str:
+    """앞의 0 을 뗀 오류 코드 → 실패 종류 ("quota" | "transient" | "other")."""
+    if code == _QUOTA_REASON_CODE:
+        return "quota"
+    return "transient" if code in _TRANSIENT_REASON_CODES else "other"
+
 
 def _error_envelope_code(data) -> str | None:
     """data.go.kr 오류 봉투(`cmmMsgHeader`)면 사유 코드(빈 문자열 가능), 아니면 None.
@@ -79,6 +94,7 @@ class PublicDataAPI:
     # 한도 게이트) / "other"(그 밖의 실패) / None(직전 호출 성공). 수집기가 "한도 초과로
     # 멈췄다"와 "다른 이유로 실패했다"를 구분해 쉬운 말로 기록하기 위함.
     _last_failure_kind: str | None = None
+    _transient_retries_used = 0  # B47: 이번 회차에 잠깐 오류(코드·HTTP 5xx·요청 예외)로 더 부른 횟수
     # 세션 421: 창구가 응답 헤더로 알려주는 "오늘 남은 횟수"(x-ratelimit-remaining)와 하루 한도
     # (x-ratelimit-limit) — 200 에도 429 에도 온다(실측). 이 열쇠는 KOSPI·mibunyang 과 같이 쓰므로
     # 우리 쪽 일일 게이트(_check_daily_limit)만으로는 남의 사용분이 안 보인다. 헤더를 읽기만 한다(추가 호출 0).
@@ -129,9 +145,48 @@ class PublicDataAPI:
 
     @classmethod
     def last_failure_kind(cls) -> str | None:
-        """마지막 get_apt_trades 호출의 실패 종류 ("quota" | "other" | None=성공)."""
+        """마지막 get_apt_trades 호출의 실패 종류 ("quota" | "transient" | "other" | None=성공)."""
         with cls._lock:
             return cls._last_failure_kind
+
+    @classmethod
+    def reset_transient_retry_budget(cls) -> None:
+        """회차 시작 — 잠깐 오류 재시도 몫을 되돌린다(캐시 비우기와 같은 자리에서 부른다)."""
+        with cls._lock:
+            cls._transient_retries_used = 0
+
+    @classmethod
+    def transient_retries_used(cls) -> int:
+        """이번 회차에 잠깐 오류로 더 부른 횟수."""
+        with cls._lock:
+            return cls._transient_retries_used
+
+    @classmethod
+    def log_transient_retries(cls) -> None:
+        """회차 끝 로그 한 줄."""
+        logger.info("[정부 실거래가] 잠깐 오류로 다시 부른 횟수 %d(상한 %d)", cls.transient_retries_used(), TRANSIENT_RETRY_BUDGET)
+
+    @classmethod
+    def _take_transient_retry(cls) -> bool:
+        """재시도 몫 하나를 쓴다 — 회차 예산이 0 이면 False(그 자리에서 "transient" 로 실패)."""
+        with cls._lock:
+            if cls._transient_retries_used >= TRANSIENT_RETRY_BUDGET:
+                return False
+            cls._transient_retries_used += 1
+            return True
+
+    @classmethod
+    def _wait_transient(cls, code: str, tries: int) -> bool:
+        """잠깐 오류 코드면 3·10·30초 기다리고 True — 아니거나 3번을 다 썼거나 예산 0 이면 False."""
+        if code not in _TRANSIENT_REASON_CODES or tries >= len(TRANSIENT_RETRY_DELAYS):
+            return False
+        if not cls._take_transient_retry():
+            return False
+        delay = TRANSIENT_RETRY_DELAYS[tries]
+        logger.warning("공공데이터 API 잠깐 오류(코드 %s) — %d초 뒤 다시(시도 %d/%d)",
+                       code, delay, tries + 2, len(TRANSIENT_RETRY_DELAYS) + 1)
+        time.sleep(delay)
+        return True
 
     @classmethod
     def _get_session(cls) -> cffi_requests.Session:
@@ -229,10 +284,15 @@ class PublicDataAPI:
 
         session = cls._get_session()
         last_was_429 = False  # 마지막 시도가 429 였으면 재시도 소진 = 한도 초과("quota")
+        last_transient = False  # 마지막 시도가 HTTP 5xx·요청 예외였으면 재시도 소진 = "transient"(B47)
+        attempt = 0  # HTTP·예외 길 시도 수 — 기존 MAX_RETRIES·RETRY_DELAYS 그대로
+        transient_tries = 0  # 잠깐 오류 코드 재시도 수 — attempt 와 따로 센다(B47)
 
-        for attempt in range(MAX_RETRIES):
+        while attempt < MAX_RETRIES:
             cls._throttle()
             last_was_429 = False
+            last_transient = False
+            got_response = False  # session.get 이 응답을 못 돌려주고 던졌으면 요청 예외(연결·시간 초과)
             try:
                 response = session.get(
                     BASE_URL,
@@ -240,6 +300,7 @@ class PublicDataAPI:
                     headers=headers,
                     timeout=REQUEST_TIMEOUT,
                 )
+                got_response = True
                 cls._remember_rate_limit(response)
 
                 if response.status_code == 200:
@@ -260,15 +321,19 @@ class PublicDataAPI:
                             cls._set_failure_kind("quota")
                             return None
                         raise
-                    # 오류 봉투(200 + cmmMsgHeader) — 재시도하지 않는다(한도는 기다려도 안 바뀐다).
+                    # 오류 봉투(200 + cmmMsgHeader) — 한도 등은 재시도하지 않는다(기다려도 안 바뀐다).
+                    # 잠깐 오류(01·04·05·23)만 3·10·30초 뒤 다시 부른다(B47).
                     envelope_code = _error_envelope_code(data)
                     if envelope_code is not None:
-                        is_quota = envelope_code.lstrip("0") == _QUOTA_REASON_CODE
+                        code = envelope_code.lstrip("0")
                         logger.warning(
                             "공공데이터 API 오류 봉투: 코드 %s — LAWD=%s, YMD=%s",
                             envelope_code or "없음", lawd_cd, deal_ymd,
                         )
-                        cls._set_failure_kind("quota" if is_quota else "other")
+                        if cls._wait_transient(code, transient_tries):
+                            transient_tries += 1
+                            continue
+                        cls._set_failure_kind(_failure_kind_for_code(code))
                         return None
                     # 공공데이터 API 에러 응답 체크
                     header = (data.get("response") or {}).get("header") or {}
@@ -279,9 +344,11 @@ class PublicDataAPI:
                             "공공데이터 API 오류: %s (%s) — LAWD=%s, YMD=%s",
                             result_code, result_msg, lawd_cd, deal_ymd,
                         )
+                        if cls._wait_transient(result_code, transient_tries):
+                            transient_tries += 1
+                            continue
                         # 정상 모양인데 resultCode 22 = 일일 한도 초과(세션 420 검사관 M1)
-                        cls._set_failure_kind(
-                            "quota" if result_code == _QUOTA_REASON_CODE else "other")
+                        cls._set_failure_kind(_failure_kind_for_code(result_code))
                         return None
                     cls._set_failure_kind(None)
                     return data
@@ -291,23 +358,30 @@ class PublicDataAPI:
                     delay = RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)]
                     logger.info("공공데이터 API 429 — %d초 대기 후 재시도", delay)
                     time.sleep(delay)
+                    attempt += 1
                     continue
 
+                last_transient = response.status_code >= 500  # 4xx(429 아님)는 기다려도 안 바뀐다 → "other"
                 logger.warning(
                     "공공데이터 API HTTP %d — LAWD=%s, YMD=%s (시도 %d/%d)",
                     response.status_code, lawd_cd, deal_ymd, attempt + 1, MAX_RETRIES,
                 )
 
             except Exception as e:
+                # 응답을 받은 뒤의 예외(JSON 이 깨진 응답 등)는 "other" 그대로
+                last_transient = not got_response
                 logger.warning(
                     "공공데이터 API 요청 실패: %s — LAWD=%s, YMD=%s (시도 %d/%d)",
                     type(e).__name__, lawd_cd, deal_ymd, attempt + 1, MAX_RETRIES,
                 )
 
             if attempt < MAX_RETRIES - 1:
+                if last_transient and not cls._take_transient_retry():
+                    break  # 이번 회차의 잠깐 오류 재시도 몫을 다 썼다 — 더 부르지 않고 "transient"
                 time.sleep(RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)])
+            attempt += 1
 
-        cls._set_failure_kind("quota" if last_was_429 else "other")
+        cls._set_failure_kind("quota" if last_was_429 else "transient" if last_transient else "other")
         return None
 
     # 세션 359: 같은 (시군구, 월) 조합을 여러 단지가 반복 호출하는 낭비 발견
@@ -394,6 +468,7 @@ class PublicDataAPI:
             cls._session = None
             cls._daily_call_count = 0
             cls._last_failure_kind = None
+            cls._transient_retries_used = 0
             cls._rate_limit = None
         with cls._trade_cache_lock:
             cls._trade_cache.clear()

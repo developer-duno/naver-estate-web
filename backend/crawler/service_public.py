@@ -213,7 +213,7 @@ _REMAINING_MARGIN = 1_000
 class PublicTradeFetchError(RuntimeError):
     """국토부 실거래가 호출 실패 — 빈 수집으로 위장하지 않고 호출자에게 알린다.
 
-    kind: "quota"(하루 요청 한도 초과) | "other". 메시지는 관리자 화면·알림에
+    kind: "quota"(하루 요청 한도 초과) | "transient"(창구 잠깐 오류가 재시도 끝까지 — B47) | "other". 메시지는 관리자 화면·알림에
     그대로 쓰이므로 쉬운 우리말로 만든다.
     """
 
@@ -334,6 +334,7 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
     from crawler.public_trade_match import SigunguMatcher
 
     PublicDataAPI.clear_trade_cache()  # 지난 회차(소급 포함)가 받아 둔 달을 재사용하지 않는다(세션 422)
+    PublicDataAPI.reset_transient_retry_budget()  # 잠깐 오류 재시도 몫도 회차마다 새로(B47)
     db = SessionLocal()
 
     # 재개(resume) — 직전 실행이 중단(failed/cancelled)됐다면 그 체크포인트를 이어받는다.
@@ -579,6 +580,7 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
     finally:
         # 첫 줄 — 아래 close/log_end 가 던져도 받은 거래 수십만 건은 반납된다(세션 422)
         PublicDataAPI.clear_trade_cache()
+        PublicDataAPI.log_transient_retries()
         db.close()
         watch.log_end()  # DB 를 닫은 뒤 — 로그가 실패해도 연결은 이미 반납됐다(세션 422)
 
@@ -676,9 +678,11 @@ def backfill_price_history(complex_no: str, months_back: int = 60) -> dict:
         # (세션 360 — remaining 이 안 줄어드는데 success 로만 카운트되던 문제 근본수정).
         # ⚠ 하루 요청 한도 초과로 실패했으면 찍지 않는다 — 찍으면 90일 동안 재시도
         #   대상에서 빠져 "한도 때문에 못 받은 단지"가 빈 단지처럼 묻힌다(세션 420).
+        #   창구의 잠깐 오류(01·04·05·23·HTTP 5xx·연결 실패)가 재시도 끝까지 이어졌어도 찍지 않는다
+        #   — 단지 탓이 아니라 창구 탓이다(B47: 2026-11-28~30 새벽 코드 04 로 9단지가 90일 제외됐다).
         #   그 밖의 실패는 기존대로 찍는다 — 영구 오류 단지가 매일 큐 맨 앞을 막아
         #   연속 실패 중단 규칙으로 배치 전체가 멈추는 것을 막기 위함.
-        if fetch_failure != "quota":
+        if fetch_failure not in ("quota", "transient"):
             cpx.public_data_attempted_at = utcnow()
         db.commit()
         if fetch_failure is not None:
@@ -734,6 +738,8 @@ def backfill_price_batch(
     if clear_cache:
         # 캐시는 이 배치 안에서만 단지끼리 나눠 쓴다 — 어제 배치·지난 주간 회차 것은 버린다(세션 422)
         PublicDataAPI.clear_trade_cache()
+        # 잠깐 오류 재시도 몫도 캐시와 같은 규칙 — 나눠 쓰는 길(clear_cache=False)은 되돌리지 않는다(B47)
+        PublicDataAPI.reset_transient_retry_budget()
     db = SessionLocal()
     # 어드민 scheduler-status 는 CrawlJob(scheduler_job_id) 최신 행으로 last_run 을
     # 보여준다 — 본 함수만 기록이 없어 화면에 항상 last_run: null 로 떠 실행 여부를
@@ -785,6 +791,7 @@ def backfill_price_batch(
         quota_exhausted = False
         consecutive_fetch_failed = 0  # 호출 실패 연속 단지 수 — 하나라도 성공하면 0
         fetch_failed = 0              # 창구 호출 실패 단지 수(개별 예외 제외) — 마감 판정용
+        fetch_failed_transient = 0    # 그중 창구 잠깐 오류 — 시도 마커가 안 찍혀 내일 다시 뽑힌다(B47)
         aborted_kind: str | None = None
         for (cno,) in complexes:
             # 세션 361: 쿼터를 이미 다 쓴 뒤에도 남은 단지 수만큼 backfill_price_history()를
@@ -810,6 +817,7 @@ def backfill_price_batch(
                 db.rollback()
                 failed += 1
                 fetch_failed += 1
+                fetch_failed_transient += e.kind == "transient"
                 consecutive_fetch_failed += 1
                 logger.warning("소급 수집 호출 실패: %s (%s) — 연속 %d단지", cno, e.kind, consecutive_fetch_failed)
                 # 한도 초과는 연속 여부와 무관하게 즉시 멈춘다 — 앞 단지의 달이 캐시에 있으면
@@ -845,12 +853,19 @@ def backfill_price_batch(
             # 끝까지 갔어도 창구 호출 실패가 성공보다 많으면 failed — 주간 수집기·kapt
             # mostly_failed 와 같은 규칙. 창구 호출 실패(PublicTradeFetchError)만 센다 — 그 밖의
             # 개별 예외는 기존대로 completed 안에서 실패 수로만 남긴다(문구가 "창구"라 원인이 다르면 거짓).
+            # 이 분기의 실패는 한도가 아니다(한도는 위 중단 갈래). 잠깐 오류(transient)는 시도 마커가
+            # 안 찍혀 내일 다시 뽑히고, 그 밖(other)은 찍혀 재시도 창이 지난 뒤다(검사관 재검사 N1 · B47).
+            t, o = fetch_failed_transient, fetch_failed - fetch_failed_transient
+            days = PUBLIC_DATA_RETRY_COOLDOWN_DAYS
+            if not o:
+                tail = " — 못 받은 단지는 내일 다시 받아요"
+            elif not t:
+                tail = f" — 못 받은 단지는 {days}일 뒤에 다시 시도해요"
+            else:
+                tail = f" — 잠깐 오류로 못 받은 {t}개 단지는 내일, 나머지 {o}개 단지는 {days}일 뒤에 다시 시도해요"
             job.status = "failed"
             job.error_message = (
-                f"정부 실거래가 창구 호출이 실패해 {fetch_failed}개 단지를 못 받음(받은 곳 {success}개)"
-                # 이 분기의 실패는 전부 한도가 아닌 실패라 시도 마커가 찍힌다(:482) —
-                # 그래서 "내일"이 아니라 재시도 창이 지난 뒤다(검사관 재검사 N1).
-                f" — 못 받은 단지는 {PUBLIC_DATA_RETRY_COOLDOWN_DAYS}일 뒤에 다시 시도해요"
+                f"정부 실거래가 창구 호출이 실패해 {fetch_failed}개 단지를 못 받음(받은 곳 {success}개)" + tail
             )
         elif quota_exhausted:
             # 우리 하루 예산(사전 확인)에 걸려 멈춘 회차 — 계획된 멈춤이라 completed 그대로 두고
@@ -888,5 +903,6 @@ def backfill_price_batch(
         if clear_cache:
             # 첫 줄 — 아래 close/log_end 가 던져도 메모리는 반납된다(세션 422)
             PublicDataAPI.clear_trade_cache()
+            PublicDataAPI.log_transient_retries()
         db.close()
         watch.log_end()  # DB 를 닫은 뒤 — 로그가 실패해도 연결은 이미 반납됐다(세션 422)

@@ -129,8 +129,9 @@ def test_자체_일일_게이트도_quota로_기록된다(_api_no_wait):
 
 
 def test_그밖의_실패는_other_성공하면_None으로_리셋(_api_no_wait):
+    # HTTP 404 = 기다려도 안 바뀌는 실패(5xx 는 B47 부터 "transient" — 아래 B47 시험)
     api, mock_session = _api_no_wait
-    mock_session.return_value.get.return_value = _response(500)
+    mock_session.return_value.get.return_value = _response(404)
     assert api.get_apt_trades("11680", "202603") is None
     assert api.last_failure_kind() == "other"
 
@@ -157,13 +158,16 @@ def test_200_오류봉투_22는_한도초과로_실패_캐시_안함(_api_no_wai
     assert mock_session.return_value.get.call_count == 1, "한도 초과는 기다려도 안 바뀌어 재시도하지 않는다"
 
 
-def test_200_오류봉투_다른코드는_other로_실패(_api_no_wait):
+def test_200_오류봉투_비일시성_코드는_한번에_other로_실패(_api_no_wait):
+    """12(서비스 없음)처럼 기다려도 안 바뀌는 코드는 다시 부르지 않는다(04 는 B47 부터 잠깐 오류)."""
     api, mock_session = _api_no_wait
-    mock_session.return_value.get.return_value = _response(200, _envelope("04"))
+    mock_session.return_value.get.return_value = _response(200, _envelope("12"))
 
     assert api.get_all_apt_trades("11680", "202603") is None
     assert api.last_failure_kind() == "other"
     assert ("11680", "202603") not in api._trade_cache
+    assert mock_session.return_value.get.call_count == 1
+    assert api.transient_retries_used() == 0
 
 
 def test_정상모양_resultCode_22는_한도초과로_실패(_api_no_wait):
@@ -175,6 +179,7 @@ def test_정상모양_resultCode_22는_한도초과로_실패(_api_no_wait):
     assert api.get_all_apt_trades("11680", "202603") is None
     assert api.last_failure_kind() == "quota"
     assert ("11680", "202603") not in api._trade_cache
+    assert mock_session.return_value.get.call_count == 1, "한도는 잠깐 오류가 아니라 다시 부르지 않는다"
 
 
 _QUOTA_XML = (
@@ -214,6 +219,108 @@ def test_XML_한도가_아닌_파싱실패는_기존처럼_재시도_후_other(_
     assert api.last_failure_kind() == "other"
     from crawler.public_data_api import MAX_RETRIES
     assert mock_session.return_value.get.call_count == MAX_RETRIES
+
+
+# ── B47: 창구 잠깐 오류(01·04·05·23·HTTP 5xx·요청 예외) 재시도 ─────────────────
+# 2026-11-28~30 새벽 창구가 코드 04 를 냈는데 재시도 없이 실패 → 소급이 6초 만에 멈추고
+# 그 단지들에 "시도했음"이 찍혀 90일 제외됐다. 대기는 fixture 가 가짜로 바꿔 실제로 기다리지 않는다.
+
+
+def _result_code(code: str) -> dict:
+    """정상 모양(`response.header`)인데 resultCode 가 오류인 응답."""
+    return {"response": {"header": {"resultCode": code, "resultMsg": "시험용"}, "body": {}}}
+
+
+def test_B47_봉투_04_두번_뒤_정상이면_3번_부르고_성공(_api_no_wait):
+    api, mock_session = _api_no_wait
+    get = mock_session.return_value.get
+    get.side_effect = [_response(200, _envelope("04"))] * 2 + [_response(200, _EMPTY_ENVELOPE)]
+
+    assert api.get_all_apt_trades("11680", "202603") == []
+    assert get.call_count == 3
+    assert api.last_failure_kind() is None, "도중에 정상이 오면 성공이다"
+    assert api.transient_retries_used() == 2
+
+
+@pytest.mark.parametrize("payload", [
+    _envelope("04"), _envelope("4"), _envelope("01"), _envelope("05"), _envelope("23"),
+    _result_code("04"), _result_code("01"), _result_code("05"), _result_code("23"),
+])
+def test_B47_잠깐오류가_계속되면_4번_부르고_transient_캐시안함(_api_no_wait, payload):
+    api, mock_session = _api_no_wait
+    get = mock_session.return_value.get
+    get.return_value = _response(200, payload)
+
+    with patch("crawler.public_data_api.time.sleep") as slept:
+        assert api.get_all_apt_trades("11680", "202603") is None
+    assert get.call_count == 4, "처음 1 + 재시도 3"
+    assert [c.args[0] for c in slept.call_args_list] == [3, 10, 30]
+    assert api.last_failure_kind() == "transient"
+    assert ("11680", "202603") not in api._trade_cache, "잠깐 오류를 빈 달로 캐시하면 안 된다"
+
+
+@pytest.mark.parametrize("payload, kind", [
+    (_envelope("22"), "quota"), (_result_code("22"), "quota"),
+    (_envelope("12"), "other"), (_result_code("12"), "other"), (_envelope(""), "other"),
+])
+def test_B47_한도와_그밖의_코드는_한번에_끝(_api_no_wait, payload, kind):
+    api, mock_session = _api_no_wait
+    mock_session.return_value.get.return_value = _response(200, payload)
+
+    assert api.get_apt_trades("11680", "202603") is None
+    assert mock_session.return_value.get.call_count == 1
+    assert api.last_failure_kind() == kind
+    assert api.transient_retries_used() == 0, "잠깐 오류가 아니면 재시도 몫을 쓰지 않는다"
+
+
+def test_B47_회차_예산을_다쓰면_더_부르지_않고_되돌리면_다시_재시도(_api_no_wait):
+    api, mock_session = _api_no_wait
+    get = mock_session.return_value.get
+    get.return_value = _response(200, _envelope("04"))
+    with patch("crawler.public_data_api.TRANSIENT_RETRY_BUDGET", 2):
+        assert api.get_apt_trades("11680", "202603") is None
+        assert get.call_count == 3, "처음 1 + 예산 2"
+        assert api.last_failure_kind() == "transient"
+
+        get.reset_mock()
+        assert api.get_apt_trades("11680", "202604") is None
+        assert get.call_count == 1, "예산 0 이면 추가 호출 0"
+        assert api.last_failure_kind() == "transient"
+
+        # HTTP 5xx 길의 재시도도 같은 예산을 쓴다 — 예산 0 이면 한 번에 "transient"
+        get.reset_mock()
+        get.return_value = _response(500)
+        assert api.get_apt_trades("11680", "202605") is None
+        assert get.call_count == 1
+        assert api.last_failure_kind() == "transient"
+
+        api.reset_transient_retry_budget()
+        get.reset_mock()
+        get.return_value = _response(200, _envelope("04"))
+        assert api.get_apt_trades("11680", "202606") is None
+        assert get.call_count == 3, "되돌리면 다시 재시도한다"
+        assert api.transient_retries_used() == 2
+
+
+@pytest.mark.parametrize("status, kind", [(500, "transient"), (503, "transient"), (404, "other")])
+def test_B47_HTTP_재시도_소진_종류(_api_no_wait, status, kind):
+    from crawler.public_data_api import MAX_RETRIES
+    api, mock_session = _api_no_wait
+    mock_session.return_value.get.return_value = _response(status)
+
+    assert api.get_apt_trades("11680", "202603") is None
+    assert mock_session.return_value.get.call_count == MAX_RETRIES, "이 길의 재시도 횟수는 그대로"
+    assert api.last_failure_kind() == kind
+
+
+def test_B47_요청예외가_끝까지면_transient(_api_no_wait):
+    from crawler.public_data_api import MAX_RETRIES
+    api, mock_session = _api_no_wait
+    mock_session.return_value.get.side_effect = ConnectionError("연결 실패")
+
+    assert api.get_apt_trades("11680", "202603") is None
+    assert mock_session.return_value.get.call_count == MAX_RETRIES
+    assert api.last_failure_kind() == "transient"
 
 
 # ── T3~T5: 주간 수집기 ──────────────────────────────────────────────────
@@ -340,8 +447,9 @@ def _add_backfill_complex(db, no: str, households: int = 500):
     db.commit()
 
 
-@pytest.mark.parametrize("kind, stamped", [("quota", False), ("other", True)])
+@pytest.mark.parametrize("kind, stamped", [("quota", False), ("transient", False), ("other", True)])
 def test_T6_소급_호출실패는_예외_한도면_시도마커_없음(db, kind, stamped):
+    # B47: 창구 잠깐 오류("transient")도 단지 탓이 아니라 마커를 찍지 않는다 — 찍으면 90일 빠진다
     from crawler.service_public import PublicTradeFetchError, backfill_price_history
     _add_backfill_complex(db, "B1")
 
@@ -469,6 +577,106 @@ def test_M3_배치_끝까지_갔어도_실패가_성공보다_많으면_failed(d
     _assert_plain(job.error_message)
 
 
+@pytest.mark.parametrize("outcomes, tail", [
+    # 전부 잠깐 오류 — 시도 마커가 안 찍혀 내일 다시 뽑힌다(B47)
+    (["transient", "transient", "ok", "transient", "transient"], " — 못 받은 단지는 내일 다시 받아요"),
+    # 섞임 — 두 수가 문구에 들어간다
+    (["transient", "other", "ok", "other", "transient"],
+     " — 잠깐 오류로 못 받은 2개 단지는 내일, 나머지 2개 단지는 90일 뒤에 다시 시도해요"),
+])
+def test_B47_배치_끝까지_실패가_많으면_다시_시도_시점을_실패_종류로_가른다(db, outcomes, tail):
+    for k in range(5):
+        _add_backfill_complex(db, f"B{k}", households=1000 - k)
+
+    calls, _ = _run_batch(outcomes)
+
+    assert len(calls) == 5
+    job = _backfill_job(db)
+    assert job.status == "failed"
+    assert job.error_message == "정부 실거래가 창구 호출이 실패해 4개 단지를 못 받음(받은 곳 1개)" + tail
+    _assert_plain(job.error_message)
+
+
+# ── B47: 수집기 — 창구 잠깐 오류는 완료 표시·시도 마커를 남기지 않는다 ─────────
+
+
+def _real_api_patches(mock_get):
+    """실제 get_apt_trades 길을 그대로 타게 하되 키·게이트·스로틀·대기·세션만 가짜(외부 호출 0)."""
+    from contextlib import ExitStack
+
+    from crawler.public_data_api import PublicDataAPI
+    stack = ExitStack()
+    stack.enter_context(patch.object(PublicDataAPI, "_get_service_key", return_value="test-key"))
+    stack.enter_context(patch.object(PublicDataAPI, "_check_daily_limit", return_value=True))
+    stack.enter_context(patch.object(PublicDataAPI, "_throttle"))
+    stack.enter_context(patch("crawler.public_data_api.time.sleep"))
+    session = stack.enter_context(patch.object(PublicDataAPI, "_get_session"))
+    session.return_value.get.side_effect = mock_get
+    return stack
+
+
+def test_B47_주간_잠깐오류로_실패한_시군구는_완료집합에_없다(db):
+    from crawler.public_data_api import PublicDataAPI
+    from crawler.service_public import collect_public_trade_data
+    PublicDataAPI.reset()
+    _add_regions(db, 3)
+    seen: list[str] = []
+    calls: dict[str, int] = {}
+
+    def _get(url, params=None, headers=None, timeout=None):
+        lawd = params["LAWD_CD"]
+        if lawd not in seen:
+            seen.append(lawd)
+        calls[lawd] = calls.get(lawd, 0) + 1
+        # 처음 만난 시군구만 정상(빈 달), 나머지는 창구가 내내 04
+        return _response(200, _EMPTY_ENVELOPE if seen.index(lawd) == 0 else _envelope("04"))
+
+    with PublicDataAPI._lock:
+        PublicDataAPI._transient_retries_used = 200  # 지난 회차가 다 써 둔 몫 — 회차 시작에서 되돌려야 한다
+    _FakeDate._today = _real_date(2026, 3, 14)
+    with patch.dict("os.environ", {"PUBLIC_DATA_API_KEY": "test-key"}), \
+         patch("datetime.date", _FakeDate), \
+         _real_api_patches(_get):
+        collect_public_trade_data(batch_size=50, scheduler_job_id="collect_public_trades")
+
+    assert len(seen) == 3
+    assert calls[seen[1]] == 4 and calls[seen[2]] == 4, "회차 시작에 재시도 몫이 되돌려져 처음 1 + 재시도 3"
+    job = _the_job(db)
+    assert job.status == "failed"
+    assert set(_checkpoint.load(db, job.id)["done_codes"]) == {seen[0]}, "잠깐 오류 시군구가 완료로 표시되면 안 된다"
+    assert job.error_message == (
+        "정부 실거래가 창구 호출이 실패해 2개 시군구를 못 받음(받은 곳 1개) — 다음 회차가 다시 받아요"
+    ), "알림·화면 문구는 한 글자도 안 바뀐다"
+
+
+def test_B47_소급배치_창구가_내내_04여도_다음_회차에_같은_단지를_다시_뽑는다(db):
+    """90일 제외 회귀를 직접 잡는다 — 첫 회차가 창구 탓으로 실패해도 두 번째 회차가 같은 단지를 뽑는다."""
+    from crawler.public_data_api import PublicDataAPI
+    from crawler.service_public import backfill_price_batch
+    PublicDataAPI.reset()
+    _add_backfill_complex(db, "W1")
+    get_calls: list[str] = []
+
+    def _get(url, params=None, headers=None, timeout=None):
+        get_calls.append(params["DEAL_YMD"])
+        return _response(200, _envelope("04"))
+
+    with _real_api_patches(_get), \
+         patch("crawler.quota_db.get_api_quota_status",
+               return_value={"remaining": 5000, "count": 0, "limit": 9000}):
+        first = backfill_price_batch(batch_size=20, scheduler_job_id="backfill_price")
+        assert first["total"] == 1 and first["failed"] == 1
+        assert len(get_calls) == 4
+        db.expire_all()
+        assert db.get(Complex, "W1").public_data_attempted_at is None, "창구 탓 실패에 시도 마커를 찍으면 90일 빠진다"
+
+        get_calls.clear()
+        second = backfill_price_batch(batch_size=20, scheduler_job_id="backfill_price")
+
+    assert second["total"] == 1, "두 번째 회차가 같은 단지를 다시 뽑아야 한다"
+    assert len(get_calls) == 4, "회차마다 재시도 몫이 새로 생긴다"
+
+
 # ── T7: 문구 렌더 ───────────────────────────────────────────────────────
 
 
@@ -487,6 +695,9 @@ _OUR_MESSAGES = [
     "정부 실거래가 창구가 하루 요청 한도 초과라고 답해 20개 단지 중 7개까지만 받고 중단 — 남은 단지는 내일 이어서 받아요",
     "정부 실거래가 창구 호출이 단지 3곳 연속 실패해 20개 단지 중 7개까지만 받고 중단 — 남은 단지는 내일 이어서 받아요",
     "정부 실거래가 창구 호출이 실패해 4개 단지를 못 받음(받은 곳 1개) — 못 받은 단지는 90일 뒤에 다시 시도해요",
+    "정부 실거래가 창구 호출이 실패해 4개 단지를 못 받음(받은 곳 1개) — 못 받은 단지는 내일 다시 받아요",
+    "정부 실거래가 창구 호출이 실패해 4개 단지를 못 받음(받은 곳 1개)"
+    " — 잠깐 오류로 못 받은 2개 단지는 내일, 나머지 2개 단지는 90일 뒤에 다시 시도해요",
 ]
 
 

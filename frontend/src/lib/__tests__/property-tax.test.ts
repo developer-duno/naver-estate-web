@@ -398,15 +398,17 @@ describe("B-3 공동명의 (ownershipRatio)", () => {
   });
 
   // 케이스 #B3-2: ratio=0.5 → 종부세 진입값 절반 → 종부세 만 영향 + warning notice
-  it("ratio=0.5 + 1세대1주택 → 종부세 진입값 절반 + ownership-single-house-warning", () => {
+  it("ratio=0.5 + 1세대1주택 (함께 가진 사람 미입력 = 같은 세대) → 종부세 진입값 절반 + co-owner-same-household-9e", () => {
     const r = calculatePropertyTax(buildInput({
       publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true, ownershipRatio: 0.5,
     }));
-    // effectivePublished = 15억 × 0.5 = 7.5억 < 12억 공제 → 종부세 0
+    // effectivePublished = 15억 × 0.5 = 7.5억 < 9억 공제(같은 세대 공유) → 종부세 0
     expect(r.comprehensiveTax).toBe(0);
     expect(r.branch).toBe("below-threshold");
     expect(r.notes).toContain("ownership-applied");
-    expect(r.notes).toContain("ownership-single-house-warning");
+    // 세션 535: 옛 단언(ownership-single-house-warning)은 같은 세대 공유를 12억으로 본 결함을 붙잡고 있었다
+    expect(r.notes).toContain("co-owner-same-household-9e");
+    expect(r.notes).not.toContain("ownership-single-house-warning");
   });
 
   // 케이스 #B3-3: 재산세 = 집 한 채 전체 재산세 × 지분 (세션 533 사장님 결정 「전부 내 몫으로」 —
@@ -748,5 +750,121 @@ describe("calculatePropertyTax — PDF #16 보유기간 계산 특례 (세션 11
     expect(r.notes).toContain("hold-period-special-eligible");
     expect(r.notes).not.toContain("hold-period-special-planned");
     expect(r.notes).not.toContain("hold-period-precision-warn");
+  });
+});
+
+// 세션 535 (백로그 B45 PR B-1): 같은 세대가 함께 가진 집은 종부세 1세대1주택자가 아니다(종부세법 시행령 §2의3①).
+// 기대값 = 세법 검수반 손 계산(별지 제35호서식 식) = 메인 손 계산 = 운영 화면 실측 (reviews/s535 brief-impl-prb1.md).
+describe("함께 가진 사람 (coOwnerType)", () => {
+  type Row = {
+    name: string; price: number; co: "same-household" | "other-household"; age: number; hold: number;
+    property: number; before: number; credit: number; ageHoldCredit: number; comp: number; rural: number; total: number;
+    branch: string;
+  };
+  const rows: Row[] = [
+    { name: "20억·지분 50%·같은 세대", price: 2_000_000_000, co: "same-household", age: 0, hold: 0,
+      property: 1_485_000, before: 300_000, credit: 137_076, ageHoldCredit: 0, comp: 162_924, rural: 32_584, total: 1_680_508, branch: "multi-house" },
+    { name: "20억·지분 50%·다른 세대", price: 2_000_000_000, co: "other-household", age: 0, hold: 0,
+      property: 1_485_000, before: 0, credit: 0, ageHoldCredit: 0, comp: 0, rural: 0, total: 1_485_000, branch: "below-threshold" },
+    { name: "30억·지분 50%·다른 세대", price: 3_000_000_000, co: "other-household", age: 0, hold: 0,
+      property: 2_385_000, before: 900_000, credit: 373_304, ageHoldCredit: 0, comp: 526_696, rural: 105_339, total: 3_017_035, branch: "single-house" },
+    { name: "30억·지분 50%·같은 세대", price: 3_000_000_000, co: "same-household", age: 0, hold: 0,
+      property: 2_385_000, before: 1_920_000, credit: 746_608, ageHoldCredit: 0, comp: 1_173_392, rural: 234_678, total: 3_793_070, branch: "multi-house" },
+    { name: "30억·지분 50%·다른 세대·70세·보유 15년", price: 3_000_000_000, co: "other-household", age: 70, hold: 15,
+      property: 2_385_000, before: 900_000, credit: 373_304, ageHoldCredit: 421_356, comp: 105_340, rural: 21_068, total: 2_511_408, branch: "single-house" },
+    { name: "30억·지분 50%·같은 세대·70세·보유 15년", price: 3_000_000_000, co: "same-household", age: 70, hold: 15,
+      property: 2_385_000, before: 1_920_000, credit: 746_608, ageHoldCredit: 0, comp: 1_173_392, rural: 234_678, total: 3_793_070, branch: "multi-house" },
+  ];
+
+  for (const row of rows) {
+    it(`기대값 표 — ${row.name}`, () => {
+      const r = calculatePropertyTax(buildInput({
+        publishedPriceWon: row.price, houses: 1, isSingleHouseEligible: true,
+        ageYears: row.age, holdYears: row.hold, ownershipRatio: 0.5, coOwnerType: row.co,
+      }));
+      expect(r.propertyTax).toBe(row.property);
+      expect(r.comprehensiveTaxBeforeDeduction).toBe(row.before);
+      expect(r.comprehensivePropertyTaxCredit).toBe(row.credit);
+      expect(r.comprehensiveTaxCredit).toBe(row.ageHoldCredit);
+      expect(r.comprehensiveTax).toBe(row.comp);
+      expect(r.ruralTax).toBe(row.rural);
+      expect(r.grandTotal).toBe(row.total);
+      expect(r.branch).toBe(row.branch);
+      // 공제 금액: 같은 세대 9억 · 다른 세대 12억
+      expect(r.comprehensiveDeduction).toBe(row.co === "same-household" ? 900_000_000 : 1_200_000_000);
+      // 재산세 1주택 특례(공정비율 45%)는 같은 세대 공유여도 그대로 (지방세법 시행령 §110의2④ 단서)
+      expect(r.appliedRate.propertyFairMarketRatio).toBe(0.45);
+      // 안내: 같은 세대 → co-owner-same-household-9e / 다른 세대 → ownership-single-house-warning (함께 뜨지 않음)
+      const sameKey = r.notes.includes("co-owner-same-household-9e");
+      const otherKey = r.notes.includes("ownership-single-house-warning");
+      expect(sameKey).toBe(row.co === "same-household");
+      expect(otherKey).toBe(row.co === "other-household");
+      expect(r.notes).toContain("ownership-applied");
+    });
+  }
+
+  it("coOwnerType 을 안 준 호출(지분 50% + 1주택 체크) = 같은 세대 행과 같은 값", () => {
+    for (const price of [2_000_000_000, 3_000_000_000]) {
+      const omitted = calculatePropertyTax(buildInput({ publishedPriceWon: price, ageYears: 70, holdYears: 15, ownershipRatio: 0.5 }));
+      const same = calculatePropertyTax(buildInput({
+        publishedPriceWon: price, ageYears: 70, holdYears: 15, ownershipRatio: 0.5, coOwnerType: "same-household",
+      }));
+      expect(omitted).toEqual(same);
+    }
+  });
+
+  it("지분 100% · 부부 특례 · 법인 — coOwnerType 을 무엇으로 주든 결과가 같다", () => {
+    const cases: Partial<PropertyTaxInput>[] = [
+      { publishedPriceWon: 3_000_000_000, ageYears: 70, holdYears: 15 },
+      { publishedPriceWon: 3_000_000_000, ageYears: 70, holdYears: 15, ownershipRatio: 1 },
+      { publishedPriceWon: 3_000_000_000, ageYears: 70, holdYears: 15, ownershipRatio: 0.5, isSpouseJointSingleHouse: true },
+      { publishedPriceWon: 3_000_000_000, ownershipRatio: 0.5, isCorporation: true },
+    ];
+    for (const c of cases) {
+      const same = calculatePropertyTax(buildInput({ ...c, coOwnerType: "same-household" }));
+      const other = calculatePropertyTax(buildInput({ ...c, coOwnerType: "other-household" }));
+      const none = calculatePropertyTax(buildInput(c));
+      expect(same).toEqual(other);
+      expect(same).toEqual(none);
+    }
+  });
+
+  it("1세대1주택 체크를 안 하면 같은 세대·다른 세대 모두 9억 · 새 안내도 경고도 없음", () => {
+    for (const co of ["same-household", "other-household"] as const) {
+      const r = calculatePropertyTax(buildInput({
+        publishedPriceWon: 3_000_000_000, isSingleHouseEligible: false, ownershipRatio: 0.5, coOwnerType: co,
+      }));
+      expect(r.comprehensiveDeduction).toBe(900_000_000);
+      expect(r.notes).not.toContain("co-owner-same-household-9e");
+      expect(r.notes).not.toContain("ownership-single-house-warning");
+    }
+  });
+});
+
+// 세션 535: 블로그 property-tax-tool-guide.mdx 손님 예 ①·② 숫자를 엔진으로 붙잡는다(글과 계산이 갈라지지 않게).
+// 부부 반반 1주택 · 60세 · 보유 10년 → 세액공제율 20% + 40% = 60%
+describe("블로그 예시 숫자 (property-tax-tool-guide.mdx 손님 예 ①·②)", () => {
+  const share = (price: number) => calculatePropertyTax(buildInput({
+    publishedPriceWon: price, ageYears: 60, holdYears: 10, ownershipRatio: 0.5, coOwnerType: "same-household",
+  }));
+  const spouse = (price: number) => calculatePropertyTax(buildInput({
+    publishedPriceWon: price, ageYears: 60, holdYears: 10, isSpouseJointSingleHouse: true,
+  }));
+
+  it("① 14억 — 지분율 과세 한 사람 몫 종부세 0 · 부부 특례 153,600 (농특세 30,720)", () => {
+    expect(share(1_400_000_000).comprehensiveTax).toBe(0);
+    expect(share(1_400_000_000).ruralTax).toBe(0);
+    expect(spouse(1_400_000_000).comprehensiveTax).toBe(153_600);
+    expect(spouse(1_400_000_000).ruralTax).toBe(30_720);
+  });
+
+  it("② 40억 — 지분율 과세 한 사람 몫 2,886,000 → 부부 합계 5,772,000 · 부부 특례 5,126,400", () => {
+    const one = share(4_000_000_000);
+    expect(one.comprehensiveTax).toBe(2_886_000);
+    expect(one.ruralTax).toBe(577_200);
+    expect(one.comprehensiveTax * 2).toBe(5_772_000);
+    expect(one.ruralTax * 2).toBe(1_154_400);
+    expect(spouse(4_000_000_000).comprehensiveTax).toBe(5_126_400);
+    expect(spouse(4_000_000_000).ruralTax).toBe(1_025_280);
   });
 });

@@ -3,11 +3,13 @@
 import type { PropertyTaxResult, CorporationGeneralRateCategory, SpecialHousesInput } from "@/lib/property-tax-types";
 import PropertyTaxNotices from "./PropertyTaxNotices";
 import CopyButton from "@/components/CopyButton";
+import { CO_OWNER_LABEL, type CoOwnerType } from "./PropertyTaxAdvancedFields";
 
 interface Props {
   result: PropertyTaxResult;
   excludedHouses?: number;
   ownershipPercent?: number;
+  coOwnerType?: CoOwnerType; // 「함께 가진 사람」 칸이 보일 때만 넘어온다 (세션 535)
   isSpouseJointSingleHouse?: boolean;
   corporationGeneralRateCategory?: CorporationGeneralRateCategory | "";
   specialHouses?: SpecialHousesInput;
@@ -53,7 +55,7 @@ const BRANCH_TEXT: Record<PropertyTaxResult["branch"], { color: string; label: s
   empty: { color: "gray", label: "공시가격을 입력하세요" },
   "below-threshold": { color: "green", label: "종부세 과세표준 0 — 재산세만 부과" },
   "single-house": { color: "blue", label: "1세대1주택자 (공제 12억 + 세액공제)" },
-  "multi-house": { color: "purple", label: "다주택자 (공제 9억, 3주택+ 과세표준 12억 초과 중과)" },
+  "multi-house": { color: "purple", label: "일반 과세 (공제 9억 · 3주택 이상은 과세표준 12억 초과분 중과)" },
   corporation: { color: "amber", label: "법인 보유 (단일세율 2.7% / 5.0%, 공제 없음)" },
 };
 
@@ -65,7 +67,7 @@ const COLOR_CLASS: Record<string, string> = {
   amber: "bg-amber-50 border-amber-200 text-amber-900",
 };
 
-export default function PropertyTaxResultCard({ result, excludedHouses, ownershipPercent, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses }: Props) {
+export default function PropertyTaxResultCard({ result, excludedHouses, ownershipPercent, coOwnerType, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses }: Props) {
   const branchInfo = BRANCH_TEXT[result.branch];
   const empty = result.branch === "empty";
   const showRural = result.ruralTax > 0;
@@ -76,6 +78,8 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
   const showOwnership = !empty && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100
     && result.notes.includes("ownership-applied");
   const showSpouseJoint = !empty && isSpouseJointSingleHouse === true;
+  // 합계 이름: 지분 화면 = 내가 내는 돈 · 부부 특례 = 부부 합계(세션 535 사장님 결정) · 그 밖 = 총 부담
+  const totalLabel = showOwnership ? "내가 내는 돈" : showSpouseJoint ? "부부 합계" : "총 부담";
   const showCorpGeneral = !empty && result.branch === "corporation" && corporationGeneralRateCategory != null && corporationGeneralRateCategory !== "";
   // 5종 특례주택 표시 (count > 0 카테고리만, 행 폭증 방지)
   const specialEntries = !empty && specialHouses
@@ -95,7 +99,11 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
       {(showExcluded || showOwnership || showSpouseJoint || showCorpGeneral || showSpecialHouses) && (
         <div className="text-xs text-gray-600 space-y-0.5">
           {showExcluded && <div>합산배제 신청: 제외 {excludedHouses}주택</div>}
-          {showOwnership && <div>공동명의 본인 지분: {ownershipPercent}%</div>}
+          {showOwnership && (
+            <div>
+              공동명의 본인 지분: {ownershipPercent}%{coOwnerType && ` · 함께 가진 사람: ${CO_OWNER_LABEL[coOwnerType]}`}
+            </div>
+          )}
           {showSpouseJoint && <div>부부 공동명의 1주택자 특례 적용 (1인 합산 12억 공제)</div>}
           {showCorpGeneral && (
             <div>
@@ -168,11 +176,11 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
           <div className="rounded-md bg-blue-50 border border-blue-200 px-3 py-3 text-center">
             <div className="flex items-center justify-between gap-2">
               <div className="text-xs text-blue-700">
-                {showOwnership ? "내가 내는 돈" : "총 부담"} (재산세 + 종부세 + 농특세)
+                {totalLabel} (재산세 + 종부세 + 농특세)
               </div>
               <CopyButton
                 label="보유세 결과 복사"
-                text={`[2u부동산] 보유세 ${showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : "총 부담"}: ${result.grandTotal.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
+                text={`[2u부동산] 보유세 ${showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : totalLabel}: ${result.grandTotal.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
               />
             </div>
             <div className="text-2xl font-bold text-blue-900 mt-1">

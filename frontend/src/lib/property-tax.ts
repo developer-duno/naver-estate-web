@@ -99,9 +99,18 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     (sh?.postCompletionUnsold?.publishedAverage ?? 0) * (sh?.postCompletionUnsold?.count ?? 0)
   ) * 10000; // 만원→원
   const isSingleSpecialHouseEligible = !isSpouseJointSingle && specialHousesCount > 0; // B-5 우선: 부부 공동명의 시 안분 비활성
+  // B-3 공동명의: 입력 공시가격 = 집 한 채 전체. ratio 는 종부세 진입값(effectivePublished)과
+  // 재산세 내 몫(1단계 끝 propertyTax = 집 전체 재산세 × ratio) 모두에 적용한다(세션 533 사장님 결정 「전부 내 몫으로」).
+  // B-5 특례 적용 시: 1인 합산 납세 → ratio=1 강제 (인별 과세 우회), ownership-applied 미푸시
+  const ownershipRatio = isSpouseJointSingle ? 1 : (input.ownershipRatio ?? 1);
+  const effectivePublished = input.publishedPriceWon * ownershipRatio;
+  // 세션 535: 같은 세대가 함께 가진 집은 종부세 1세대1주택자가 아니다(시행령 §2의3① 「세대원 중 1명만」) → 각자 9억·세액공제 없음.
+  // 재산세 1주택 특례(isSingleProperty)는 그대로 — 같은 세대 공동소유는 1개 주택으로 본다(지방세법 시행령 §110의2④ 단서).
+  const sameHouseholdShared = !isSpouseJointSingle && ownershipRatio < 1 && input.coOwnerType !== "other-household";
   // 종부세 1주택 공제: 본인 단독 1세대1주택 OR 부부 공동명의 1주택 특례 OR 5종 특례주택 자격 (PDF: 1인 합산 12억)
   // 1주택 자격 판정은 합산배제(B-2) 만 적용 — PDF #13 세율 다운판정은 자격 무관 (세율 분기만 영향)
-  const isSingleComprehensive = (input.isSingleHouseEligible || isSpouseJointSingle || isSingleSpecialHouseEligible) && effectiveHousesAfterExclusion === 1;
+  const isSingleComprehensive = (input.isSingleHouseEligible || isSpouseJointSingle || isSingleSpecialHouseEligible) &&
+    effectiveHousesAfterExclusion === 1 && !sameHouseholdShared;
   if (excludedHouses > 0) notes.push("exclusion-applied");
   if (sh) {
     if (isSingleSpecialHouseEligible) notes.push("special-houses-applied");
@@ -113,16 +122,11 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     else if (rawInput.houses !== 1) notes.push("special-houses-multi-house-blocked");
   }
 
-  // B-3 공동명의: 입력 공시가격 = 집 한 채 전체. ratio 는 종부세 진입값(effectivePublished)과
-  // 재산세 내 몫(1단계 끝 propertyTax = 집 전체 재산세 × ratio) 모두에 적용한다(세션 533 사장님 결정 「전부 내 몫으로」).
-  // B-5 특례 적용 시: 1인 합산 납세 → ratio=1 강제 (인별 과세 우회), ownership-applied 미푸시
-  const ownershipRatio = isSpouseJointSingle ? 1 : (input.ownershipRatio ?? 1);
-  const effectivePublished = input.publishedPriceWon * ownershipRatio;
   if (isSpouseJointSingle) {
     notes.push("spouse-joint-single-house-applied");
   } else if (ownershipRatio < 1) {
     notes.push("ownership-applied");
-    if (input.isSingleHouseEligible) notes.push("ownership-single-house-warning");
+    if (input.isSingleHouseEligible) notes.push(sameHouseholdShared ? "co-owner-same-household-9e" : "ownership-single-house-warning");
   }
 
   // B-4 법인: 종부세 단일세율 (2.7%/5.0%) + 공제 0원 + 1주택 공제·세액공제 자동 차단 (normalize 에서 isSingleHouseEligible=false 강제됨)

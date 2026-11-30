@@ -6,7 +6,9 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import PropertyTaxToolPage from "../tools/property-tax/page";
+import PropertyTaxAdvancedFields from "../tools/property-tax/PropertyTaxAdvancedFields";
 import { TestQueryProvider } from "@/test-setup";
 
 // CopyButton 이 쓰는 sonner 토스트 모킹 (Toaster 미마운트)
@@ -39,5 +41,75 @@ describe("/tools/property-tax 페이지", () => {
     // 마운트 초기값 복귀: 공시가격 빈값(0) → placeholder 안내 재노출
     expect((screen.getByLabelText("공시가격 (만원)") as HTMLInputElement).value).toBe("");
     expect(screen.getByText("공시가격을 입력하세요")).toBeInTheDocument();
+  });
+
+  // 세션 535: 「함께 가진 사람」을 누르면 숫자가 바뀐다(입력 조립 useMemo 의존 목록 가드)
+  // 30억 · 1세대1주택 · 지분 50% → 같은 세대 3,793,070원 / 다른 세대 3,017,035원 (엔진 기대값 표와 같은 값)
+  it("함께 가진 사람 — 처음 같은 세대 3,793,070원 → 다른 세대 누르면 3,017,035원", () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "300000" } });
+    fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+    fireEvent.change(screen.getByLabelText(/공동명의 본인 지분/), { target: { value: "50" } });
+    expect((screen.getByLabelText("같은 세대(배우자 등)") as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText("3,793,070원")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("다른 세대 사람"));
+    expect(screen.getByText("3,017,035원")).toBeInTheDocument();
+    expect(screen.queryByText("3,793,070원")).not.toBeInTheDocument();
+  });
+});
+
+// 세션 535: 「함께 가진 사람」 칸 — 보이는 조건 · 처음 값 · 누르면 콜백 · 같은 세대면 5종 특례 칸 꺼짐
+describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
+  const noop = () => {};
+  const baseProps: ComponentProps<typeof PropertyTaxAdvancedFields> = {
+    houses: 1, excludedHouses: 0, ownershipPercent: 50, coOwnerType: "same-household",
+    isCorporation: false, isSingleHouseEligible: true, isSpouseJointSingleHouse: false,
+    corporationGeneralRateCategory: "", specialHouses: {}, specialHousesRateApply: {}, isReligiousSpecial: false,
+    holdPeriodSpecialMode: "none", originalAcquisitionYear: 0,
+    onExcludedHousesChange: noop, onOwnershipPercentChange: noop, onCoOwnerTypeChange: noop, onIsCorporationChange: noop,
+    onIsSpouseJointSingleHouseChange: noop, onCorporationGeneralRateCategoryChange: noop, onSpecialHouseEntryChange: noop,
+    onRateApplyEntryChange: noop, onIsReligiousSpecialChange: noop, onHoldPeriodSpecialModeChange: noop,
+    onOriginalAcquisitionYearChange: noop,
+  };
+  const legend = () => screen.queryByText("함께 가진 사람", { selector: "legend" });
+
+  it("지분 50 · 1주택 · 1세대1주택 체크 → 칸이 보이고 처음 값은 같은 세대 · 설명 글", () => {
+    render(<PropertyTaxAdvancedFields {...baseProps} />);
+    expect(legend()).toBeInTheDocument();
+    expect((screen.getByLabelText("같은 세대(배우자 등)") as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText("다른 세대 사람") as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText(/배우자는 따로 살아도 같은 세대로 봅니다\./)).toBeInTheDocument();
+  });
+
+  it("조건 하나라도 어긋나면 칸이 없다 (지분 0·100 · 1주택 체크 안 함 · 2주택 · 법인 · 부부 특례)", () => {
+    const off: Partial<ComponentProps<typeof PropertyTaxAdvancedFields>>[] = [
+      { ownershipPercent: 0 }, { ownershipPercent: 100 }, { isSingleHouseEligible: false },
+      { houses: 2 }, { isCorporation: true }, { isSpouseJointSingleHouse: true },
+    ];
+    for (const o of off) {
+      const { unmount } = render(<PropertyTaxAdvancedFields {...baseProps} {...o} />);
+      expect(legend()).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("「다른 세대 사람」 글자를 누르면 콜백에 other-household", () => {
+    const onCoOwnerTypeChange = vi.fn();
+    render(<PropertyTaxAdvancedFields {...baseProps} onCoOwnerTypeChange={onCoOwnerTypeChange} />);
+    fireEvent.click(screen.getByText("다른 세대 사람"));
+    expect(onCoOwnerTypeChange).toHaveBeenCalledWith("other-household");
+  });
+
+  it("같은 세대 공유면 5종 특례주택 칸이 꺼지고, 다른 세대면 켜진다", () => {
+    const { unmount } = render(<PropertyTaxAdvancedFields {...baseProps} />);
+    expect(screen.getByLabelText("① 일시적2주택 (신규주택) 채수")).toBeDisabled();
+    unmount();
+    render(<PropertyTaxAdvancedFields {...baseProps} coOwnerType="other-household" />);
+    expect(screen.getByLabelText("① 일시적2주택 (신규주택) 채수")).toBeEnabled();
+  });
+
+  it("부부 특례 체크 글 — 「세액공제 최대 80%」", () => {
+    render(<PropertyTaxAdvancedFields {...baseProps} />);
+    expect(screen.getByText(/1인 합산 12억 공제 \+ 세액공제 최대 80%/)).toBeInTheDocument();
   });
 });

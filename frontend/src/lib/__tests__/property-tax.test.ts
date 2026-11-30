@@ -168,7 +168,7 @@ describe("v3-A ①-b 1주택 재산세 특례세율 9억 게이트 (지방세법
   });
 });
 
-describe("v3-A ② 종부세 공제할 재산세액 (시행령 §4의2 + 대법원 2019두39796)", () => {
+describe("v3-A ② 종부세 공제할 재산세액 (시행령 §4의3 + 대법원 2019두39796)", () => {
   it("#CPC-1 1주택 12억 (공제 미만) → 종부세 0 → 공제할 재산세액 분기 미진입", () => {
     const r = calculatePropertyTax(buildInput({
       publishedPriceWon: 1_200_000_000, houses: 1, isSingleHouseEligible: true,

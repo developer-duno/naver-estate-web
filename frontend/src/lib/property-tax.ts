@@ -4,7 +4,7 @@
  * 로 실제 산정 — 세션 384: "단순화로 0 가정"이던 옛 주석은 v3-A ② 구현 이후 stale, 정정).
  * 손님 상담용 추정치이며 정밀 세무신고 대체 아님.
  * 권위 출처: 국세청 PDF 16개 + 지방세법(§111·§111의2·시행령 §109·§110③) + 종부세법(§8·§9·
- * 시행령 §4의2) + 합산배제 + 세율표. 조문별 상세는 property-tax-brackets.ts 참조.
+ * 시행령 §4의3) + 합산배제 + 세율표. 조문별 상세는 property-tax-brackets.ts 참조.
  */
 
 import { validateAmount } from "./brokerage";
@@ -155,7 +155,8 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   const propertyResult = applyBracket(propertyTaxBase, propertyBrackets);
   // 1주택 특례(공정비율·특례세율) 판정은 집 전체 가격 그대로, 세액에만 지분을 곱한다(지방세법 §113 ③).
   const propertyTaxWhole = Math.floor(propertyResult.tax);           // 집 한 채 전체 재산세
-  const propertyTax = Math.floor(propertyTaxWhole * ownershipRatio); // 내 몫 재산세 (지분이 없으면 같은 값)
+  // 내 몫 재산세 (지분이 없으면 같은 값) · +1e-6 = 소수 오차로 1원 모자라는 것 보정(4,770,000 × 0.41 → 1,955,700)
+  const propertyTax = Math.floor(propertyTaxWhole * ownershipRatio + 1e-6);
   if (useSingleRate) notes.push("single-house-special-rate");
 
   // ===== 2단계: 종합부동산세 (종부세법 §8 §9) =====

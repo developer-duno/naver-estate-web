@@ -72,7 +72,9 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
   const showCompPropertyCredit = result.comprehensivePropertyTaxCredit > 0;
   const showCredit = result.comprehensiveTaxCredit > 0;
   const showExcluded = !empty && (excludedHouses ?? 0) > 0;
-  const showOwnership = !empty && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100;
+  // 엔진이 지분을 실제로 쓴 때만(ownership-applied) — 법인·부부 특례면 지분 칸 값이 남아 있어도 엔진은 지분 1 로 계산한다
+  const showOwnership = !empty && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100
+    && result.notes.includes("ownership-applied");
   const showSpouseJoint = !empty && isSpouseJointSingleHouse === true;
   const showCorpGeneral = !empty && result.branch === "corporation" && corporationGeneralRateCategory != null && corporationGeneralRateCategory !== "";
   // 5종 특례주택 표시 (count > 0 카테고리만, 행 폭증 방지)

@@ -78,6 +78,18 @@ describe("공동명의 지분 — 경계", () => {
     expect(base.propertyTaxWhole).toBe(base.propertyTax);
   });
 
+  // 적대검증 🟡(세션 533): 4,770,000 × 0.41 이 소수 오차로 1,955,699.9999… 가 돼 1원 모자랐다
+  it("재산세 내 몫은 소수 오차로 1원 모자라지 않는다 (0.41 · 0.29)", () => {
+    // 공시 22.5억 → 13.5억 × 0.004 − 63만 = 4,770,000 → × 0.41 = 1,955,700
+    const a = calculatePropertyTax(makeInput({ publishedPriceWon: 2_250_000_000, ownershipRatio: 0.41 }));
+    expect(a.propertyTaxWhole).toBe(4_770_000);
+    expect(a.propertyTax).toBe(1_955_700);
+    // 공시 30억 → 6,570,000 × 0.29 = 1,905,300
+    const b = calculatePropertyTax(makeInput({ publishedPriceWon: 3_000_000_000, ownershipRatio: 0.29 }));
+    expect(b.propertyTaxWhole).toBe(6_570_000);
+    expect(b.propertyTax).toBe(1_905_300);
+  });
+
   it("과세표준 0 갈래(공시 15억 · 지분 30%) → 재산세·합계·실효세율 모두 내 몫", () => {
     const r = calculatePropertyTax(makeInput({ publishedPriceWon: 1_500_000_000, ownershipRatio: 0.3 }));
     // 내 몫 공시 4.5억 < 9억 → 종부세 없음

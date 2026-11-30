@@ -55,7 +55,7 @@ export const COMPREHENSIVE_BRACKETS_CORP_3: TaxBracket[] = [
   { max: Infinity, rate: 0.050, deduction: 0 },  // 단일 5.0%
 ];
 
-/** 개인 3주택 이상 7구간 누진 (25억 초과부터 중과) */
+/** 개인 3주택 이상 7구간 누진 (과세표준 12억 초과부터 중과 — 종부세법 §9① 2호) */
 export const COMPREHENSIVE_BRACKETS_3: TaxBracket[] = [
   { max: 300_000_000,      rate: 0.005, deduction: 0 },           // 3억 이하 0.5%
   { max: 600_000_000,      rate: 0.007, deduction: 600_000 },     // 6억 이하 0.7%

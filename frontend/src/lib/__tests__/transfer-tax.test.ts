@@ -346,6 +346,24 @@ describe("12억 초과 1주택 안분 — 공제 표 갈래 (B46 ①)", () => {
     expect(r.notes).toContain("single-house-prorate-no-deduction");
   });
 
+  // 세션 531: 세액이 0 이면 지방소득세 안내를 띄우지 않는다 (generalBranch 와 같은 조건 baseTax > 0).
+  it("안분 세액 0 (12억 1만원 · 비조정 · 보유 2.5y) → 지방소득세 안내 없음", () => {
+    const r = oneHouse({ transferWon: 1_200_010_000, holdYears: 2.5, livedYears: 0 });
+    expect(r.totalTax).toBe(0);
+    expect(r.notes).not.toContain("local-income-tax");
+    expect(r.notes).toContain("single-house-prorate-no-deduction");
+  });
+
+  it("안분 세액 있음 (#2 입력 12,456,000원) → 지방소득세 안내 있음", () => {
+    const r = calculateTransferTax({
+      ...base, transferWon: 1_500_000_000, acquisitionWon: 500_000_000, expensesWon: 20_000_000,
+      holdYears: 12, livedYears: 5, houses: 1,
+      isRegulatedAtTransfer: true, isRegulatedAtAcquisition: true,
+    });
+    expect(r.totalTax).toBe(12_456_000);
+    expect(r.notes).toContain("local-income-tax");
+  });
+
   it("H 대조: 조정 취득 · 거주 0 (비과세 요건 미달) → 일반 표1 337,230,000원 (지금 그대로)", () => {
     const r = oneHouse({
       expensesWon: 10_000_000, holdYears: 5, livedYears: 0,

@@ -90,13 +90,13 @@ test("single-house (공시 15억 + 1세대1주택 + 70세 + 15년) → 세액공
 });
 
 // ── 케이스 6: multi-house 분기 (공시 30억 + 3주택+) ──
-// 3주택+ + 25억 초과 → 중과 누진 진입
-test("multi-house (공시 30억 + 3주택+) → 다주택 9억 공제 + 25억 초과 중과", async ({ page }) => {
+// 3주택+ + 과세표준 12억 초과 → 중과 누진 진입
+test("multi-house (공시 30억 + 3주택+) → 다주택 9억 공제 + 과세표준 12억 초과 중과", async ({ page }) => {
   await page.goto("/tools/property-tax");
   await fillBaseInputs(page, { publishedManwon: 300_000, houses: 3 });
-  await expect(page.getByText(/다주택자.*공제 9억.*3주택.*25억 초과/)).toBeVisible();
+  await expect(page.getByText(/다주택자.*공제 9억.*3주택.*12억 초과/)).toBeVisible();
   await expect(page.getByText(/일반 종부세 공제 9억/)).toBeVisible();
-  await expect(page.getByText(/3주택 이상.*25억 초과.*중과/)).toBeVisible();
+  await expect(page.getByText(/3주택 이상.*12억 초과.*중과/)).toBeVisible();
   // 세부담 상한 150% 황색 박스 항상 표시 (empty 제외)
   await expect(page.getByText(/세부담 상한 150% 미반영/).first()).toBeVisible();
 });

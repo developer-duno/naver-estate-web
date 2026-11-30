@@ -201,7 +201,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   const compResult = applyBracket(comprehensiveTaxBase, comprehensiveBrackets);
   const comprehensiveTaxBeforeDeduction = Math.floor(compResult.tax);
 
-  // 3주택+ 25억 초과 중과 안내 (개인 + 법인 카테고리 ① 둘 다 BRACKETS_3 진입, effectiveHouses 기준)
+  // 3주택+ 과세표준 12억 초과 중과 안내 (개인 + 법인 카테고리 ① 둘 다 BRACKETS_3 진입, effectiveHouses 기준)
   const usesHeavyBrackets = !isCorp ? (effectiveHouses >= 3) : (isCorpGeneral && corpCategory === "public-charity-other" && effectiveHouses >= 3);
   if (usesHeavyBrackets && comprehensiveTaxBase > 1_200_000_000) notes.push("multi-heavy-25e");
 

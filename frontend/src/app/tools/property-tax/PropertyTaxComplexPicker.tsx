@@ -260,7 +260,7 @@ export default function PropertyTaxComplexPicker({ ownershipPercent, publishedMa
           </p>
           {ownershipPercent > 0 && (
             <p className="text-xs text-amber-700">
-              호 전체 공시가입니다 — 재산세는 본인 지분 고지 기준이니 공동명의면 지분 공시가로 직접 수정하세요
+              호 전체 공시가입니다 — 공동명의면 이 값은 그대로 두세요. 아래 칸에 넣은 지분만큼 종부세를 계산합니다.
             </p>
           )}
         </div>

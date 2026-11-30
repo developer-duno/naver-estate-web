@@ -53,7 +53,7 @@ const BRANCH_TEXT: Record<PropertyTaxResult["branch"], { color: string; label: s
   empty: { color: "gray", label: "공시가격을 입력하세요" },
   "below-threshold": { color: "green", label: "종부세 과세표준 0 — 재산세만 부과" },
   "single-house": { color: "blue", label: "1세대1주택자 (공제 12억 + 세액공제)" },
-  "multi-house": { color: "purple", label: "다주택자 (공제 9억, 3주택+ 25억 초과 중과)" },
+  "multi-house": { color: "purple", label: "다주택자 (공제 9억, 3주택+ 과세표준 12억 초과 중과)" },
   corporation: { color: "amber", label: "법인 보유 (단일세율 2.7% / 5.0%, 공제 없음)" },
 };
 

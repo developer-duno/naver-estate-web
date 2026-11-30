@@ -13,7 +13,7 @@ const NOTICE_MESSAGES: Record<AcquisitionNoticeKey, { title: string; body: strin
   "multi-house-rural": {
     tone: "info",
     title: "다주택 부속세",
-    body: "다주택 농특세는 8% 시 0.6%, 12% 시 1.0%로 표준 시(0.2%)보다 높습니다 (면적 무관).",
+    body: "다주택 중과 취득세율이 8%이면 농어촌특별세는 0.6%, 12%이면 1.0%가 붙습니다(전용 85㎡ 초과일 때). 85㎡ 이하 주택은 붙지 않습니다.",
   },
   "first-time-base-only": {
     tone: "info",
@@ -22,8 +22,8 @@ const NOTICE_MESSAGES: Record<AcquisitionNoticeKey, { title: string; body: strin
   },
   "area-85-exempt": {
     tone: "info",
-    title: "85m² 비과세",
-    body: "전용 85m² 이하 1주택은 농특세 비과세. 다주택 중과 시는 면적 무관 부과.",
+    title: "85㎡ 이하 농어촌특별세 비과세",
+    body: "전용 85㎡ 이하 주택은 가진 집 수나 중과 여부와 관계없이 농어촌특별세가 붙지 않습니다.",
   },
   "first-time-rejected": {
     tone: "warn",

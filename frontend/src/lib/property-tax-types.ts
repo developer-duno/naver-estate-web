@@ -102,7 +102,7 @@ export type PropertyTaxNoticeKey =
   | "fair-market-ratio-60"        // 공정시장가액비율 60% 적용 (일반·종부세 공통)
   | "single-house-fair-market-ratio" // 1세대1주택 재산세 차등 공정시장가액비율 (43~45%) 자동 적용 (v3-A ①)
   | "comprehensive-property-tax-credit" // 종부세 공제할 재산세액 자동 차감 (이중과세 방지, v3-A ②)
-  | "multi-heavy-25e"             // 3주택 이상 + 25억 초과 = 중과 누진 진입
+  | "multi-heavy-25e"             // 3주택 이상 + 과세표준 12억 초과 = 중과 세율 (열쇠 이름의 25e 는 옛 이름)
   | "age-deduction-eligible"      // 연령 세액공제 가능 (1주택만)
   | "hold-deduction-eligible"     // 보유 세액공제 가능 (1주택만)
   | "rural-tax-20"                // 농어촌특별세 종부세액의 20% 별도

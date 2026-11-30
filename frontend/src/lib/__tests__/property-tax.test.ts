@@ -839,6 +839,21 @@ describe("함께 가진 사람 (coOwnerType)", () => {
       expect(r.notes).not.toContain("ownership-single-house-warning");
     }
   });
+
+  // 적대검증 🟡1(세션 535) — 의도: 같은 세대 공유 판정은 주택 수·1주택 체크를 안 본다(엔진 직접 호출에서만 닿는 조합 · 화면은 2주택 이상에서 체크를 끈다)
+  it("2주택 + 합산배제 1 + 1주택 체크 + 지분 50% → 같은 세대(·미입력) 9억 multi-house / 다른 세대 12억 single-house", () => {
+    const run = (co?: "same-household" | "other-household") => calculatePropertyTax(buildInput({
+      publishedPriceWon: 3_000_000_000, houses: 2, excludedHouses: 1, isSingleHouseEligible: true,
+      ageYears: 0, holdYears: 0, ownershipRatio: 0.5, coOwnerType: co,
+    }));
+    for (const r of [run("same-household"), run(undefined)]) {
+      expect(r.comprehensiveDeduction).toBe(900_000_000);
+      expect(r.branch).toBe("multi-house");
+    }
+    const other = run("other-household");
+    expect(other.comprehensiveDeduction).toBe(1_200_000_000);
+    expect(other.branch).toBe("single-house");
+  });
 });
 
 // 세션 535: 블로그 property-tax-tool-guide.mdx 손님 예 ①·② 숫자를 엔진으로 붙잡는다(글과 계산이 갈라지지 않게).

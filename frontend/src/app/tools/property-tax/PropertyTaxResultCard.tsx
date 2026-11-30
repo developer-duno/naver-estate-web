@@ -77,7 +77,9 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
   // 엔진이 지분을 실제로 쓴 때만(ownership-applied) — 법인·부부 특례면 지분 칸 값이 남아 있어도 엔진은 지분 1 로 계산한다
   const showOwnership = !empty && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100
     && result.notes.includes("ownership-applied");
-  const showSpouseJoint = !empty && isSpouseJointSingleHouse === true;
+  // 체크가 남아 있어도 2주택·법인이면 엔진은 부부 특례를 안 쓴다(normalizeInput) → 엔진 안내 열쇠로 같이 판정 (세션 536)
+  const showSpouseJoint = !empty && isSpouseJointSingleHouse === true
+    && result.notes.includes("spouse-joint-single-house-applied");
   // 합계 이름: 지분 화면 = 내가 내는 돈 · 부부 특례 = 부부 합계(세션 535 사장님 결정) · 그 밖 = 총 부담
   const totalLabel = showOwnership ? "내가 내는 돈" : showSpouseJoint ? "부부 합계" : "총 부담";
   const showCorpGeneral = !empty && result.branch === "corporation" && corporationGeneralRateCategory != null && corporationGeneralRateCategory !== "";

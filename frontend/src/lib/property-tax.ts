@@ -106,6 +106,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   const effectivePublished = input.publishedPriceWon * ownershipRatio;
   // 세션 535: 같은 세대가 함께 가진 집은 종부세 1세대1주택자가 아니다(시행령 §2의3① 「세대원 중 1명만」) → 각자 9억·세액공제 없음.
   // 재산세 1주택 특례(isSingleProperty)는 그대로 — 같은 세대 공동소유는 1개 주택으로 본다(지방세법 시행령 §110의2④ 단서).
+  // 주택 수·1주택 체크는 일부러 안 본다(같은 세대 공유는 언제나 9억) — 화면은 PropertyTaxCalculator 가 2주택 이상에서 1주택 체크를 꺼서 이 조합에 못 닿는다 (세션 536)
   const sameHouseholdShared = !isSpouseJointSingle && ownershipRatio < 1 && input.coOwnerType !== "other-household";
   // 종부세 1주택 공제: 본인 단독 1세대1주택 OR 부부 공동명의 1주택 특례 OR 5종 특례주택 자격 (PDF: 1인 합산 12억)
   // 1주택 자격 판정은 합산배제(B-2) 만 적용 — PDF #13 세율 다운판정은 자격 무관 (세율 분기만 영향)

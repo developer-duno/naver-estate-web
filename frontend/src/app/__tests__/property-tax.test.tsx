@@ -56,6 +56,28 @@ describe("/tools/property-tax 페이지", () => {
     expect(screen.getByText("3,017,035원")).toBeInTheDocument();
     expect(screen.queryByText("3,793,070원")).not.toBeInTheDocument();
   });
+
+  // 적대검증 🟠1(세션 535): 부부 특례 체크 뒤 「2주택」을 누르면 엔진은 2주택 일반 계산 → 「부부 합계」가 남으면 안 된다
+  it("부부 특례 체크 → 「부부 합계」 → 「2주택」 누르면 「부부 합계」 없음 · 「총 부담」", () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "300000" } });
+    fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+    fireEvent.click(screen.getByLabelText(/부부 공동명의 1주택자 특례 신청/));
+    expect(screen.getByText("부부 합계 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("2주택"));
+    expect(screen.queryByText(/부부 합계/)).not.toBeInTheDocument();
+    expect(screen.queryByText("부부 공동명의 1주택자 특례 적용 (1인 합산 12억 공제)")).not.toBeInTheDocument();
+    expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+  });
+
+  // 적대검증 🟡3(세션 535): 1주택 체크를 안 하면 「함께 가진 사람」 칸이 없으니 결과 요약 줄에도 안 적는다
+  it("1주택 체크 안 함 + 지분 50 → 요약 줄은 「공동명의 본인 지분: 50%」뿐", () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "300000" } });
+    fireEvent.change(screen.getByLabelText(/공동명의 본인 지분/), { target: { value: "50" } });
+    expect(screen.getByText("공동명의 본인 지분: 50%")).toBeInTheDocument();
+    expect(screen.queryByText(/함께 가진 사람/)).not.toBeInTheDocument();
+  });
 });
 
 // 세션 535: 「함께 가진 사람」 칸 — 보이는 조건 · 처음 값 · 누르면 콜백 · 같은 세대면 5종 특례 칸 꺼짐
@@ -106,6 +128,27 @@ describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
     unmount();
     render(<PropertyTaxAdvancedFields {...baseProps} coOwnerType="other-household" />);
     expect(screen.getByLabelText("① 일시적2주택 (신규주택) 채수")).toBeEnabled();
+  });
+
+  // 적대검증 🟡4(세션 535): 5종 칸이 꺼진 까닭이 같은 세대 공유면 그 까닭을, 그 밖(법인·1주택 체크 안 함)이면 옛 글 그대로
+  it("5종 칸 설명 — 같은 세대로 꺼지면 새 글 · 법인·1주택 체크 안 함이면 옛 글", () => {
+    const sameText = "같은 세대가 함께 가진 집은 이 특례 대상이 아닙니다";
+    const oldText = "1주택 + 1세대1주택자 자격 충족 + 비법인 시만 활성화 (PDF #12 거주자 1주택 전제)";
+    const { unmount } = render(<PropertyTaxAdvancedFields {...baseProps} />);
+    expect(screen.getByText(sameText)).toBeInTheDocument();
+    expect(screen.queryByText(oldText)).not.toBeInTheDocument();
+    unmount();
+    for (const o of [{ isCorporation: true }, { isSingleHouseEligible: false }]) {
+      const r = render(<PropertyTaxAdvancedFields {...baseProps} {...o} />);
+      expect(screen.getByText(oldText)).toBeInTheDocument();
+      expect(screen.queryByText(sameText)).not.toBeInTheDocument();
+      r.unmount();
+    }
+  });
+
+  it("5종 칸이 켜졌을 때 설명 — 「세액공제 최대 80% (안분)」", () => {
+    render(<PropertyTaxAdvancedFields {...baseProps} coOwnerType="other-household" />);
+    expect(screen.getByText(/신청 시 12억 공제 \+ 세액공제 최대 80% \(안분\)/)).toBeInTheDocument();
   });
 
   it("부부 특례 체크 글 — 「세액공제 최대 80%」", () => {

@@ -257,6 +257,29 @@ describe("함께 가진 사람 · 부부 합계", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 부부 합계: /);
   });
+
+  // 적대검증 🟠1(세션 535): 부부 특례 체크가 남은 채 2주택·법인으로 바꾸면 엔진은 특례를 안 쓴다(normalizeInput)
+  // → 합계 이름·요약 줄·복사 글은 엔진 결과(spouse-joint-single-house-applied 안내)를 따라야 한다. 진짜 엔진 결과로 그린다.
+  it.each([
+    ["2주택", { houses: 2 as const, isCorporation: false }],
+    ["법인", { houses: 1 as const, isCorporation: true }],
+  ])("부부 특례 체크가 남아도 %s 이면 「총 부담」 · 요약 줄 없음 · 복사 글에 「부부 합계」 없음", async (_name, over) => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true, writable: true });
+    const result = calculatePropertyTax({
+      publishedPriceWon: 3_000_000_000, isSingleHouseEligible: true,
+      ageYears: 0, holdYears: 0, isSpouseJointSingleHouse: true, ...over,
+    });
+    expect(result.notes).not.toContain("spouse-joint-single-house-applied");
+    render(<PropertyTaxResultCard result={result} isSpouseJointSingleHouse />);
+    expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    expect(screen.queryByText(/부부 합계/)).not.toBeInTheDocument();
+    expect(screen.queryByText("부부 공동명의 1주택자 특례 적용 (1인 합산 12억 공제)")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 총 부담: /);
+    expect(writeText.mock.calls[0][0]).not.toContain("부부 합계");
+  });
 });
 
 describe("5종 특례주택 (PDF #12, 세션 112) — ResultCard 표시 행", () => {

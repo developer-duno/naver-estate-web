@@ -61,7 +61,7 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
     expect(screen.getByText(/농특세 \(종부세 × 20%\)/)).toBeInTheDocument();
   });
 
-  it("multi-house 분기 + 농특세 표시 (3주택+ 25억 초과 중과)", () => {
+  it("multi-house 분기 + 농특세 표시 (3주택+ 과세표준 12억 초과 중과)", () => {
     render(<PropertyTaxResultCard result={buildTestResult({
       branch: "multi-house",
       propertyTax: 5_000_000,
@@ -74,7 +74,9 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
     expect(screen.getByText(/재산세 \(공정시장 60% × 0.4%\)/)).toBeInTheDocument();
     expect(screen.getByText(/종부세 \(2.7%\)/)).toBeInTheDocument();
     expect(screen.getByText(/41,000,000원/)).toBeInTheDocument();
-    expect(screen.getByText(/3주택 이상.*25억 초과.*중과/)).toBeInTheDocument();
+    // 안내 제목(multi-heavy-25e)과 분기 라벨을 각각 글자 그대로 단언 — 옛 정규식은 안내 제목만 잡았다.
+    expect(screen.getByText("⚠ 3주택 이상 + 과세표준 12억 초과 = 중과 세율")).toBeInTheDocument();
+    expect(screen.getByText(/3주택\+ 과세표준 12억 초과 중과/)).toBeInTheDocument();
   });
 
   it("ruralTax === 0 시 농특세 행 hidden (4행 → 3행)", () => {

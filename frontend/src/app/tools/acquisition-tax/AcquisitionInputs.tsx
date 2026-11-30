@@ -75,7 +75,7 @@ export default function AcquisitionInputs(props: Props) {
           placeholder="예: 84.99"
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-11"
         />
-        <p className="mt-1 text-xs text-gray-500">전용 85m² 이하 1주택은 농어촌특별세 비과세</p>
+        <p className="mt-1 text-xs text-gray-500">전용 85㎡ 이하 주택은 농어촌특별세가 붙지 않습니다 (가진 집 수와 관계없이 · 오피스텔·상가 제외)</p>
       </div>
 
       <fieldset>

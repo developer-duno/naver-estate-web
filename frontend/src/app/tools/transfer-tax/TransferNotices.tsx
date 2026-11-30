@@ -57,7 +57,7 @@ const NOTICE_MESSAGES: Record<TransferNoticeKey, { title: string; body: string; 
     tone: "warn",
     title: "보유 2년 미충족 — 비과세 불가",
     body:
-      "1세대1주택 비과세는 보유 2년 이상 필수. 현재 보유연수 미달로 일반 누진 과세 적용.",
+      "1세대1주택 비과세는 보유 2년 이상 필수. 보유 기간이 모자라 단기 보유 세율(1년 미만 70% · 1년 이상 2년 미만 60%)로 계산했습니다.",
   },
   "single-house-fail-live": {
     tone: "warn",

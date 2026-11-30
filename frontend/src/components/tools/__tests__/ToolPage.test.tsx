@@ -23,6 +23,18 @@ describe("ToolPage", () => {
     expect(screen.getByText("본문").parentElement?.className).toBe("-mt-16");
   });
 
+  it("머리 띠에 겹침 모양(overlap) 아래 여백 클래스를 준다 — 카드가 걸칠 자리", () => {
+    render(
+      <ToolPage title="겹침">
+        <div>본문</div>
+      </ToolPage>,
+    );
+    const inner = screen.getByTestId("page-band").firstElementChild as HTMLElement;
+    expect(inner.className).toContain("pb-[88px]");
+    expect(inner.className).toContain("sm:pb-[96px]");
+    expect(inner.className).not.toContain("pb-6");
+  });
+
   it("links 를 안 주면 바닥에 아무것도 없다(계산기 모음 장)", () => {
     render(
       <ToolPage title="모음">

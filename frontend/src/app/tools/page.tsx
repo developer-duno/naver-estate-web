@@ -37,7 +37,7 @@ const CALCS: CalcCard[] = [
   {
     href: "/tools/acquisition-tax",
     title: "취득세",
-    desc: "집을 살 때 내는 세금",
+    desc: "부동산을 살 때 내는 세금",
   },
   {
     href: "/tools/transfer-tax",
@@ -66,7 +66,7 @@ export default function ToolsHubPage() {
             key={href}
             href={href}
             aria-label={`${title} — ${desc}`}
-            className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-brand-bg sm:px-5"
+            className="flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-brand-bg focus-visible:bg-brand-bg focus-visible:outline-offset-[-2px] sm:px-5"
           >
             <span className="min-w-0 flex-1">
               <span className="block text-base font-bold text-brand-navy">{title}</span>

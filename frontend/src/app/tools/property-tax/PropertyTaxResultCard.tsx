@@ -129,7 +129,7 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
                   {formatPropertyRateLabel(result.appliedRate.property, "property", result.appliedRate.propertyFairMarketRatio)}
                   {showOwnership && ` · 내 지분 ${ownershipPercent}%`}
                 </td>
-                <td className="py-1.5 text-right">{result.propertyTax.toLocaleString()}원</td>
+                <td className="py-1.5 text-right whitespace-nowrap">{result.propertyTax.toLocaleString()}원</td>
               </tr>
               <tr className={result.comprehensiveTax === 0 ? "text-gray-400" : ""}>
                 <td className="py-1.5">

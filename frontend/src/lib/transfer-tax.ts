@@ -45,13 +45,40 @@ function computeHeavyRate(input: TransferInput): number {
   return originalHeavyRate(input.houses);
 }
 
-// 정밀도: day-precision (양도일 ISO YYYY-MM-DD 사전순 = 시간순).
+// 보유기간 = 「그 자산의 취득일부터 양도일까지」(소득세법 §95④ · §104② · 시행령 §154⑤ 는 §95④ 를 따름)
+// → 취득일을 첫날로 넣어 센다(초일 산입). 그래서 「N년 이상」이 되는 첫 양도일 = N년 뒤 같은 월일의 전날.
+// 갈리는 하루는 이 상수 한 곳이 정한다(0 으로 바꾸면 초일 불산입 = 같은 월일부터).
+// 단 0 으로 바꿀 땐 「평년 2월 28일 취득 → 윤년 양도」 한 칸을 따로 본다(초일 불산입이면 첫날이 2월 29일인데 이 식은 2월 28일을 준다).
+const DAYS_BEFORE_ANNIVERSARY = 1;
+const MS_PER_DAY = 1000 * 60 * 60 * 24;
+
+// "YYYY-MM-DD" 글자를 숫자로 풀어 UTC 일 번호로 — 브라우저 시간대와 무관. 없는 날짜(2-30 등)·틀린 글자는 null.
+function parseIsoDay(s: string): { y: number; m: number; d: number; day: number } | null {
+  const hit = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!hit) return null;
+  const [y, m, d] = [Number(hit[1]), Number(hit[2]), Number(hit[3])];
+  const ms = Date.UTC(y, m - 1, d);
+  const dt = new Date(ms);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return { y, m, d, day: ms / MS_PER_DAY };
+}
+
+// 달력으로 센 만 N년(0 이상의 정수).
 export function computeHoldYears(acquisitionDate: string, transferDate: string): number {
-  const MS_PER_YEAR = 1000 * 60 * 60 * 24 * 365.25;
-  const acq = new Date(acquisitionDate + "T00:00:00+09:00").getTime();
-  const trf = new Date(transferDate + "T00:00:00+09:00").getTime();
-  if (!Number.isFinite(acq) || !Number.isFinite(trf)) return 0;
-  return Math.max(0, (trf - acq) / MS_PER_YEAR);
+  const acq = parseIsoDay(acquisitionDate);
+  const trf = parseIsoDay(transferDate);
+  if (!acq || !trf || trf.day <= acq.day) return 0;
+  // 「N년 이상」이 되는 첫날의 일 번호.
+  const reachedDay = (n: number) => {
+    const y = acq.y + n;
+    // 2월 29일 취득인데 그 해에 2월 29일이 없으면 두 해석 모두 그 해 2월 28일(민법 §160③ 말일 만료) — 상수와 무관.
+    if (acq.m === 2 && acq.d === 29 && new Date(Date.UTC(y, 1, 29)).getUTCMonth() !== 1) return Date.UTC(y, 1, 28) / MS_PER_DAY;
+    return Date.UTC(y, acq.m - 1, acq.d) / MS_PER_DAY - DAYS_BEFORE_ANNIVERSARY;
+  };
+  // 1월 1일 취득은 전날이 앞 해 12월 31일이라 연도 차 + 1 부터 내려가며 센다.
+  let n = trf.y - acq.y + 1;
+  while (n > 0 && reachedDay(n) > trf.day) n--;
+  return n;
 }
 
 export function calculateTransferTax(input: TransferInput): TransferResult {

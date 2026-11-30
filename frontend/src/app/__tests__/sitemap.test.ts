@@ -104,10 +104,12 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)·후순위 장(새 틀 띠)은 2026-11-20
       expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
       expect(byPath.get("/tools/second-mortgage")!).toBe(new Date("2026-11-20").getTime());
-      // 세션 531 — 취득세·양도세·보유세 장 안내 글 정정은 2026-11-20
-      for (const p of ["/tools/acquisition-tax", "/tools/transfer-tax", "/tools/property-tax"]) {
+      // 세션 531 — 취득세·양도세 장 안내 글 정정은 2026-11-20
+      for (const p of ["/tools/acquisition-tax", "/tools/transfer-tax"]) {
         expect(byPath.get(p)!).toBe(new Date("2026-11-20").getTime());
       }
+      // 세션 534 — 보유세 장 안내 글(양도세 도구의 보유 기간 세는 법 설명)을 고친 날 2026-12-01
+      expect(byPath.get("/tools/property-tax")!).toBe(new Date("2026-12-01").getTime());
       expect(byPath.get("/checklist/jeonse-tenant")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/checklist/jeonse-landlord")!).toBe(new Date("2026-11-16").getTime());
       for (const p of [

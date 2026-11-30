@@ -113,7 +113,8 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     else if (rawInput.houses !== 1) notes.push("special-houses-multi-house-blocked");
   }
 
-  // B-3 공동명의: ratio 는 종부세 진입값 (effectivePublished) 에만 적용. 재산세는 영향 없음 (사용자 입력 = 본인 지분 공시가 가정).
+  // B-3 공동명의: 입력 공시가격 = 집 한 채 전체. ratio 는 종부세 진입값(effectivePublished)과
+  // 재산세 내 몫(1단계 끝 propertyTax = 집 전체 재산세 × ratio) 모두에 적용한다(세션 533 사장님 결정 「전부 내 몫으로」).
   // B-5 특례 적용 시: 1인 합산 납세 → ratio=1 강제 (인별 과세 우회), ownership-applied 미푸시
   const ownershipRatio = isSpouseJointSingle ? 1 : (input.ownershipRatio ?? 1);
   const effectivePublished = input.publishedPriceWon * ownershipRatio;
@@ -152,7 +153,9 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   const useSingleRate = isSingleProperty && input.publishedPriceWon <= 900_000_000;
   const propertyBrackets = useSingleRate ? PROPERTY_TAX_BRACKETS_SINGLE : PROPERTY_TAX_BRACKETS_GENERAL;
   const propertyResult = applyBracket(propertyTaxBase, propertyBrackets);
-  const propertyTax = Math.floor(propertyResult.tax);
+  // 1주택 특례(공정비율·특례세율) 판정은 집 전체 가격 그대로, 세액에만 지분을 곱한다(지방세법 §113 ③).
+  const propertyTaxWhole = Math.floor(propertyResult.tax);           // 집 한 채 전체 재산세
+  const propertyTax = Math.floor(propertyTaxWhole * ownershipRatio); // 내 몫 재산세 (지분이 없으면 같은 값)
   if (useSingleRate) notes.push("single-house-special-rate");
 
   // ===== 2단계: 종합부동산세 (종부세법 §8 §9) =====
@@ -174,14 +177,14 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     notes.push("consult-experts");
     return {
       branch: isCorp ? "corporation" : "below-threshold",
-      propertyTaxBase, propertyTax,
+      propertyTaxBase, propertyTaxWhole, propertyTax,
       comprehensiveDeduction, comprehensiveTaxBase: 0,
       comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
       totalTax: propertyTax, ruralTax: 0,
       grandTotal: propertyTax,
       uncappedGrandTotal: propertyTax,
       wasCapped: baseCap.wasCapped,
-      effectiveRate: input.publishedPriceWon > 0 ? propertyTax / input.publishedPriceWon : 0,
+      effectiveRate: effectivePublished > 0 ? propertyTax / effectivePublished : 0,
       appliedRate: { property: propertyResult.rate, comprehensive: 0, propertyFairMarketRatio },
       notes,
     };
@@ -205,15 +208,14 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   const usesHeavyBrackets = !isCorp ? (effectiveHouses >= 3) : (isCorpGeneral && corpCategory === "public-charity-other" && effectiveHouses >= 3);
   if (usesHeavyBrackets && comprehensiveTaxBase > 1_200_000_000) notes.push("multi-heavy-25e");
 
-  // ===== 3단계: 공제할 재산세액 (종부세법 시행령 §4의2) — v3-A ② =====
-  // 1주택·다주택·법인 모두 적용 (KILF + 국세청 공식). 분자·분모 누진세율 (대법원 2019두39796).
+  // ===== 3단계: 공제할 재산세액 (종부세법 시행령 §4의3 ① · 시행규칙 별지 제35호서식) =====
+  // 1주택·다주택·법인 모두 적용. ⑦ = 내 몫 재산세, 식은 brackets.ts comprehensivePropertyTaxCredit 주석.
   const propertyTaxCreditAmount = comprehensivePropertyTaxCredit({
     publishedPriceWon: effectivePublished,
     comprehensiveDeduction,
     comprehensiveFmRatio: FAIR_MARKET_RATIO,
     propertyFmRatio: propertyFairMarketRatio,
     propertyTax,
-    propertyBrackets,
   });
   const comprehensiveTaxAfterPropertyCredit = Math.max(0, comprehensiveTaxBeforeDeduction - propertyTaxCreditAmount);
   if (propertyTaxCreditAmount > 0) notes.push("comprehensive-property-tax-credit");
@@ -268,7 +270,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
 
   return {
     branch: isCorp ? "corporation" : (isSingleComprehensive ? "single-house" : "multi-house"),
-    propertyTaxBase, propertyTax,
+    propertyTaxBase, propertyTaxWhole, propertyTax,
     comprehensiveDeduction, comprehensiveTaxBase,
     comprehensiveTaxBeforeDeduction,
     comprehensivePropertyTaxCredit: propertyTaxCreditAmount,
@@ -277,7 +279,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     grandTotal,
     uncappedGrandTotal,
     wasCapped: baseCap.wasCapped || cap.wasCapped,
-    effectiveRate: input.publishedPriceWon > 0 ? grandTotal / input.publishedPriceWon : 0,
+    effectiveRate: effectivePublished > 0 ? grandTotal / effectivePublished : 0,
     appliedRate: { property: propertyResult.rate, comprehensive: compResult.rate, propertyFairMarketRatio },
     notes,
   };

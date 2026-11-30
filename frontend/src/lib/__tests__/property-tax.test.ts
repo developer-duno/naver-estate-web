@@ -62,20 +62,18 @@ describe("1세대1주택 — 공제 12억 + 특례세율", () => {
     expect(r.comprehensiveTaxBase).toBe(180_000_000);
     // 종부세 = 1.8e8 × 0.5% = 90만
     expect(r.comprehensiveTaxBeforeDeduction).toBe(900_000);
-    // v3-A ②: 공제할 재산세액 = 분자 (단일 합산 시 분모 = 재산세 부과액)
+    // 공제할 재산세액 (시행규칙 별지 제35호서식 작성방법 6·7, 세션 533 정정)
     // 9억 초과 1주택 → 재산세 GENERAL 세율 (§111의2 특례는 9억 이하 한정, 세션 292 결함 수정)
-    // 세션 384 근본수정: 분자·분모는 표준세율(누진공제 미차감, applyStandardRate) 적용
-    // (elitelaw.kr/23 계산례 "구간세율 미적용·표준세율만" 재확인 — 옛 applyBracket 은 결함).
-    // 분자 = applyStandardRate((15억-12억) × 60% × 45%, GENERAL) = 8100만 × 0.004 = 324,000
-    // 재산세 부과액 = applyBracket(6.75억, GENERAL) = 6.75e8 × 0.004 - 63만 = 207만
-    // 분모 = applyStandardRate(15억 × 45%, GENERAL) = 6.75억 × 0.004 = 270만
-    // 공제 = floor(207만 × 324000/2700000) = floor(2070000 × 0.12) = 93,150
-    expect(r.comprehensivePropertyTaxCredit).toBe(93_150);
-    // 차감 후 종부세 = 90만 - 9.315만 = 80.685만 = 806,850
-    // 세액공제 80% = 806,850 × 0.8 = 645,480 (대법원 판결 정합 — 차감 후 기준)
-    expect(r.comprehensiveTaxCredit).toBe(645_480);
-    // 종부세 최종 = 806,850 - 645,480 = 161,370
-    expect(r.comprehensiveTax).toBe(161_370);
+    // ⑦ 재산세 = applyBracket(6.75억, GENERAL) = 6.75e8 × 0.004 - 63만 = 207만
+    // ⑧ = (15억-12억) × 60% × 45% × 0.4% = 8100만 × 0.004 = 324,000
+    // ⑨ = 15억 × 45% = 6.75억 → 6.75e8 × 0.004 - 63만 = 207만 (누진공제 차감)
+    // 공제 = floor(207만 × 324000 / 207만) = 324,000
+    expect(r.comprehensivePropertyTaxCredit).toBe(324_000);
+    // 차감 후 종부세 = 90만 - 32.4만 = 576,000
+    // 세액공제 80% = 576,000 × 0.8 = 460,800 (대법원 판결 정합 — 차감 후 기준)
+    expect(r.comprehensiveTaxCredit).toBe(460_800);
+    // 종부세 최종 = 576,000 - 460,800 = 115,200
+    expect(r.comprehensiveTax).toBe(115_200);
     expect(r.notes).toContain("age-deduction-eligible");
     expect(r.notes).toContain("hold-deduction-eligible");
     expect(r.notes).toContain("comprehensive-property-tax-credit");
@@ -91,10 +89,10 @@ describe("1세대1주택 — 공제 12억 + 특례세율", () => {
     // 종부세 = 4.8e8 × 0.7% - 60만 = 336만 - 60만 = 276만
     expect(r.comprehensiveTaxBeforeDeduction).toBe(2_760_000);
     // 9억 초과 1주택 → 재산세 GENERAL 세율 (§111의2 특례는 9억 이하 한정, 세션 292 결함 수정)
-    // 세션 384 근본수정: 표준세율(applyStandardRate) 적용, 445,500 (옛 applyBracket 값 360,000 은 결함)
-    expect(r.comprehensivePropertyTaxCredit).toBe(445_500);
-    // 차감 후 = 276만 - 44.55만 = 231.45만, 세액공제 40% = floor(2314500×0.4) = 925,800
-    expect(r.comprehensiveTaxCredit).toBe(925_800);
+    // 서식 식(세션 533): ⑦ = ⑨ = 9억×0.004-63만 = 297만, ⑧ = (20억-12억)×0.6×0.45×0.004 = 864,000
+    expect(r.comprehensivePropertyTaxCredit).toBe(864_000);
+    // 차감 후 = 276만 - 86.4만 = 189.6만, 세액공제 40% = floor(1896000×0.4) = 758,400
+    expect(r.comprehensiveTaxCredit).toBe(758_400);
   });
 });
 
@@ -181,16 +179,16 @@ describe("v3-A ② 종부세 공제할 재산세액 (시행령 §4의2 + 대법�
     expect(r.notes).not.toContain("comprehensive-property-tax-credit");
   });
 
-  it("#CPC-2 1주택 15억 → 공제할 재산세액 5.1만 + 세액공제 차감 후 기준 적용", () => {
+  it("#CPC-2 1주택 15억 → 공제할 재산세액 32.4만 + 세액공제 차감 후 기준 적용", () => {
     const r = calculatePropertyTax(buildInput({
       publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true,
       ageYears: 70, holdYears: 15,
     }));
     // 9억 초과 1주택 → 재산세 GENERAL 세율 (§111의2 특례는 9억 이하 한정, 세션 292 결함 수정)
-    // 세션 384 근본수정: 표준세율(applyStandardRate) 적용 — #2 와 동일 입력, 동일 재계산 근거 참조
-    expect(r.comprehensivePropertyTaxCredit).toBe(93_150);
-    // 차감 후 종부세 = 90만 - 9.315만 = 80.685만, 80% 세액공제 = 645,480 (대법원 정합)
-    expect(r.comprehensiveTaxCredit).toBe(645_480);
+    // 서식 식(세션 533) — #2 와 동일 입력, 동일 재계산 근거 참조
+    expect(r.comprehensivePropertyTaxCredit).toBe(324_000);
+    // 차감 후 종부세 = 90만 - 32.4만 = 57.6만, 80% 세액공제 = 460,800 (대법원 정합)
+    expect(r.comprehensiveTaxCredit).toBe(460_800);
     expect(r.notes).toContain("comprehensive-property-tax-credit");
   });
 
@@ -201,13 +199,13 @@ describe("v3-A ② 종부세 공제할 재산세액 (시행령 §4의2 + 대법�
     expect(r.branch).toBe("multi-house");
     // 산출세액 = 1038만
     expect(r.comprehensiveTaxBeforeDeduction).toBe(10_380_000);
-    // 세션 384 근본수정: 분자·분모 표준세율(applyStandardRate, 누진공제 미차감) 적용
-    // 재산세 부과액 = applyBracket(18억×0.6, GENERAL) = 6.57e8×0.004-63만 = 657만
-    // 분자 = applyStandardRate((30억-9억)×0.6×0.6, GENERAL) = 7.56e8×0.004 = 3,024,000
-    // 분모 = applyStandardRate(30억×0.6, GENERAL) = 18e8×0.004 = 7,200,000
-    // 공제 = floor(657만 × 3024000/7200000) = floor(6570000×0.42) = 2,759,400
-    expect(r.comprehensivePropertyTaxCredit).toBe(2_759_400);
-    expect(r.comprehensiveTax).toBe(7_620_600); // 1038만 - 275.94만 (다주택은 세액공제 0)
+    // 서식 식(세션 533 — 시행규칙 별지 제35호서식 작성방법 6·7)
+    // ⑦ 재산세 = applyBracket(30억×0.6=18억, GENERAL) = 18e8×0.004-63만 = 657만
+    // ⑧ = (30억-9억)×0.6×0.6×0.004 = 7.56e8×0.004 = 3,024,000
+    // ⑨ = applyBracket(18억, GENERAL) = 657만 (누진공제 차감)
+    // 공제 = floor(657만 × 3024000/657만) = 3,024,000
+    expect(r.comprehensivePropertyTaxCredit).toBe(3_024_000);
+    expect(r.comprehensiveTax).toBe(7_356_000); // 1038만 - 302.4만 (다주택은 세액공제 0)
     expect(r.notes).toContain("comprehensive-property-tax-credit");
   });
 
@@ -218,12 +216,12 @@ describe("v3-A ② 종부세 공제할 재산세액 (시행령 §4의2 + 대법�
     }));
     expect(r.branch).toBe("corporation");
     expect(r.comprehensiveDeduction).toBe(0); // 법인 공제 0
-    // 세션 384 근본수정: 표준세율(applyStandardRate) 적용
-    // 재산세 부과액 = applyBracket(9억, GENERAL) = 9e8×0.004-63만 = 297만
-    // 분자 = applyStandardRate((15억-0)×0.6×0.6, GENERAL) = 5.4e8×0.004 = 2,160,000
-    // 분모 = applyStandardRate(15억×0.6, GENERAL) = 9e8×0.004 = 3,600,000
-    // 공제 = floor(297만 × 2160000/3600000) = floor(2970000×0.6) = 1,782,000
-    expect(r.comprehensivePropertyTaxCredit).toBe(1_782_000);
+    // 서식 식(세션 533) — 법인은 서식 글자에 없어 공제금액 0 을 그대로 쓴다(추론)
+    // ⑦ 재산세 = applyBracket(9억, GENERAL) = 9e8×0.004-63만 = 297만
+    // ⑧ = (15억-0)×0.6×0.6×0.004 = 5.4e8×0.004 = 2,160,000
+    // ⑨ = applyBracket(15억×0.6=9억, GENERAL) = 297만 (누진공제 차감)
+    // 공제 = floor(297만 × 2160000/297만) = 2,160,000
+    expect(r.comprehensivePropertyTaxCredit).toBe(2_160_000);
     expect(r.notes).toContain("comprehensive-property-tax-credit");
     expect(r.notes).toContain("corporation-flat-rate-applied");
   });
@@ -411,15 +409,19 @@ describe("B-3 공동명의 (ownershipRatio)", () => {
     expect(r.notes).toContain("ownership-single-house-warning");
   });
 
-  // 케이스 #B3-3: 재산세는 ratio 영향 없음
-  it("재산세는 ownershipRatio 영향 없음 (사용자 입력 = 본인 지분 공시가 가정)", () => {
+  // 케이스 #B3-3: 재산세 = 집 한 채 전체 재산세 × 지분 (세션 533 사장님 결정 「전부 내 몫으로」 —
+  // 옛 시험은 「재산세는 지분 영향 없음」을 정답으로 굳혀 두었다)
+  it("재산세 = 집 전체 재산세 × ownershipRatio (특례 판정·세율은 집 전체 기준 그대로)", () => {
     const baseR = calculatePropertyTax(buildInput({
       publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true,
     }));
     const ratioR = calculatePropertyTax(buildInput({
       publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true, ownershipRatio: 0.3,
     }));
-    expect(ratioR.propertyTax).toBe(baseR.propertyTax);
+    expect(baseR.propertyTax).toBe(2_070_000);              // 15억 × 45% → 6.75e8 × 0.004 - 63만
+    expect(ratioR.propertyTaxWhole).toBe(baseR.propertyTax); // 집 전체 값은 그대로
+    expect(ratioR.propertyTax).toBe(621_000);                // floor(2,070,000 × 0.3)
+    expect(ratioR.propertyTaxBase).toBe(baseR.propertyTaxBase);
     expect(ratioR.appliedRate.property).toBe(baseR.appliedRate.property);
   });
 
@@ -526,17 +528,17 @@ describe("B-5 부부 공동명의 1주택자 특례 (isSpouseJointSingleHouse)",
     }));
     expect(r.branch).toBe("single-house");
     expect(r.comprehensiveTaxBeforeDeduction).toBe(900_000);
-    // 세션 384 근본수정: 표준세율(applyStandardRate) 적용, 재산세는 GENERAL(isSingleProperty=false, FMR=60%)
-    // 재산세 부과액 = applyBracket(9억, GENERAL) = 297만
-    // 분자 = applyStandardRate((15억-12억)×0.6×0.6, GENERAL) = 1.08e8×0.004 = 432,000
-    // 분모 = applyStandardRate(15억×0.6, GENERAL) = 9e8×0.004 = 3,600,000
-    // 공제 = floor(297만 × 432000/3600000) = floor(2970000×0.12) = 133,650
-    expect(r.comprehensivePropertyTaxCredit).toBe(133_650);
-    // 차감 후 = 90만 - 13.365만 = 76.635만, 세액공제 80% = floor(766350×0.8) = 613,080
-    expect(r.comprehensiveTaxCredit).toBe(613_080);
-    // 종부세 최종 = 766,350 - 613,080 = 153,270
-    expect(r.comprehensiveTax).toBe(153_270);
-    expect(r.ruralTax).toBe(30_654); // floor(153270 × 20%)
+    // 서식 식(세션 533), 재산세는 GENERAL(isSingleProperty=false, FMR=60%)
+    // ⑦ 재산세 = applyBracket(9억, GENERAL) = 297만
+    // ⑧ = (15억-12억)×0.6×0.6×0.004 = 1.08e8×0.004 = 432,000
+    // ⑨ = applyBracket(15억×0.6=9억, GENERAL) = 297만 (누진공제 차감)
+    // 공제 = floor(297만 × 432000/297만) = 432,000
+    expect(r.comprehensivePropertyTaxCredit).toBe(432_000);
+    // 차감 후 = 90만 - 43.2만 = 46.8만, 세액공제 80% = floor(468000×0.8) = 374,400
+    expect(r.comprehensiveTaxCredit).toBe(374_400);
+    // 종부세 최종 = 468,000 - 374,400 = 93,600
+    expect(r.comprehensiveTax).toBe(93_600);
+    expect(r.ruralTax).toBe(18_720); // floor(93600 × 20%)
     expect(r.notes).toContain("age-deduction-eligible");
     expect(r.notes).toContain("hold-deduction-eligible");
     expect(r.notes).toContain("spouse-joint-single-house-applied");
@@ -555,12 +557,11 @@ describe("B-5 부부 공동명의 1주택자 특례 (isSpouseJointSingleHouse)",
     expect(r.comprehensiveTaxBase).toBe(1_260_000_000);
     // v3-A ②: 산출세액 = 12.6e8 × 0.013 - 600만 = 1038만
     expect(r.comprehensiveTaxBeforeDeduction).toBe(10_380_000);
-    // 세션 384 근본수정: 표준세율(applyStandardRate) 적용 — #CPC-3 과 동일 입력(30억, 9억 공제, FMR 60%)
-    // 재산세 부과액 = applyBracket(18억, GENERAL) = 657만, 분자 = applyStandardRate(7.56억,GENERAL) = 3,024,000
-    // 분모 = applyStandardRate(18억, GENERAL) = 7,200,000 → 공제 = floor(657만×3024000/7200000) = 2,759,400
-    expect(r.comprehensivePropertyTaxCredit).toBe(2_759_400);
-    // 종부세 최종 = 1038만 - 275.94만 = 762.06만 (다주택은 1주택 세액공제 0)
-    expect(r.comprehensiveTax).toBe(7_620_600);
+    // 서식 식(세션 533) — #CPC-3 과 동일 입력(30억, 9억 공제, FMR 60%)
+    // ⑦ = ⑨ = applyBracket(18억, GENERAL) = 657만, ⑧ = 7.56억×0.004 = 3,024,000 → 공제 = 3,024,000
+    expect(r.comprehensivePropertyTaxCredit).toBe(3_024_000);
+    // 종부세 최종 = 1038만 - 302.4만 = 735.6만 (다주택은 1주택 세액공제 0)
+    expect(r.comprehensiveTax).toBe(7_356_000);
     expect(r.notes).not.toContain("spouse-joint-single-house-applied");
     expect(r.notes).toContain("general-deduction-9e");
   });

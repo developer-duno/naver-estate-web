@@ -4,9 +4,9 @@ from config import legal_rates
 
 
 def test_current_values():
-    assert legal_rates.BOK_BASE_RATE == 3.00
-    assert legal_rates.BOK_BASE_RATE_DATE == "2026-08-27"
-    assert legal_rates.legal_rent_conversion_cap() == 5.0
+    assert legal_rates.BOK_BASE_RATE == 3.25
+    assert legal_rates.BOK_BASE_RATE_DATE == "2026-11-26"
+    assert legal_rates.legal_rent_conversion_cap() == 5.25
 
 
 def test_cap_is_lower_of_two(monkeypatch):

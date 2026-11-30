@@ -51,3 +51,9 @@
 
 - FE Vitest 2940 → **3062** (Test Files 304 → 315) — main 커밋 aa9623ec(#845 계약 체크 목록) 의 CI run 43832273009 Frontend CI 잡 `Test Files 315 passed · Tests 3062 passed`(2026-11-16 17:39 KST). 증가분 = s509 뒤 합친 PR #833~#845(`git log 4786610e..aa9623ec`) — 중개 실무 틀(#836) · 전세 체크 목록(#838) · 내 기기 저장(#844) · 세입자·집주인 목록(#845) 시험이 대부분. e2e spec 22 파일 · 기준 그림 22장 그대로(home-public-visual 1장만 #845 에서 재촬영).
 - FE Vitest 3062 → **3225** (Test Files 315 → 322) — PR #852(전세보증 한도) CI run 44105406425 Frontend CI 잡 `Test Files 322 passed · Tests 3225 passed`(2026-11-17 23:42 KST · 커밋 24d2815c = 합친 main 66fb961a 와 트리 같음). 증가분 = #846~#852(체크 목록 매매·월세 · 신고 기한 · 전세보증 한도) (세션 521)
+- FE Vitest 3225 → **3290** (Test Files 322 → 329) — main 커밋 4b10eacf(#857 B40 PR 2a 검색 결과 새 틀) 의 CI run 44381742456 Frontend CI 잡 `Test Files 329 passed · Tests 3290 passed`(2026-11-19 04:33 KST · 세션 526). +65 = #852 뒤 합친 PR(#854~#857) 들의 신규 시험(PR별 몫은 안 셈).
+
+## 세션 533 갱신 (2026-11-30)
+
+- FE Vitest 3290 → **3347** (Test Files 329 → 333) — main 커밋 26d58c73(#871 기준금리 3.25% 반영) 의 CI run 46400556633 Frontend CI 잡 `Test Files 333 passed · Tests 3347 passed`(2026-11-30 19:34 KST). +57 = #857 뒤 합친 PR(#860·#861·#862·#868·#869·#871 — `git log 4b10eacf..26d58c73`) 들의 신규 시험(PR별 몫은 안 셈).
+- BE pytest 3239 → **3292** — 같은 run 의 Backend CI 잡 `3292 passed, 8 skipped, 6 xfailed`(2026-11-30 19:36 KST). +53 = #783(cc0a60cf · 2026-10-31) 뒤 backend 를 건드린 커밋 15개(`git log cc0a60cf..26d58c73 --oneline -- backend | wc -l`)의 신규 시험(PR별 몫은 안 셈).

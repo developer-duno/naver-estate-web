@@ -131,6 +131,16 @@ describe("InfoCards — 단지 정보 (세션 429)", () => {
     expect(text).not.toMatch(/\(낮음\)|\(높음\)|\(주의\)|월세 수익률/);
   });
 
+  it("월세 매물: 상한 5.25 는 둘째 자리까지 — 5.3% 로 올리지 않는다 (세션 532 · B49)", () => {
+    render(<InfoCards article={makeArticle({
+      trade_type_name: "월세",
+      legal_rent_conversion_cap: 5.25,
+      bok_base_rate: 3.25,
+    })} />);
+    expect(screen.getByText("5.25% (기준금리 3.25%+2%p)")).toBeInTheDocument();
+    expect(screen.queryByText(/5\.3%/)).toBeNull();
+  });
+
   it("전세 매물: 전세가율(매물)에 '(주의)' 없이 · 보증 한도 줄 없음(PR 5 뒤로, 사장님 결정 ⓑ) (세션 473)", () => {
     // 옛 응답 칸(B29 #807 로 사라짐) — 남아 와도 화면에 안 나오는지 가드 — 매물 article_jeonse_ratio 83
     const { container } = render(<InfoCards article={makeArticle({

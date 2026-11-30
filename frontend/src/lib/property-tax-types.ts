@@ -102,7 +102,7 @@ export type PropertyTaxNoticeKey =
   | "fair-market-ratio-60"        // 공정시장가액비율 60% 적용 (일반·종부세 공통)
   | "single-house-fair-market-ratio" // 1세대1주택 재산세 차등 공정시장가액비율 (43~45%) 자동 적용 (v3-A ①)
   | "comprehensive-property-tax-credit" // 종부세 공제할 재산세액 자동 차감 (이중과세 방지, v3-A ②)
-  | "multi-heavy-25e"             // 3주택 이상 + 25억 초과 = 중과 누진 진입
+  | "multi-heavy-25e"             // 3주택 이상 + 과세표준 12억 초과 = 중과 세율 (열쇠 이름의 25e 는 옛 이름)
   | "age-deduction-eligible"      // 연령 세액공제 가능 (1주택만)
   | "hold-deduction-eligible"     // 보유 세액공제 가능 (1주택만)
   | "rural-tax-20"                // 농어촌특별세 종부세액의 20% 별도
@@ -139,7 +139,7 @@ export type PropertyTaxNoticeKey =
 export type HoldPeriodSpecialMode = "none" | "planned" | "applied";
 
 export interface PropertyTaxInput {
-  publishedPriceWon: number;      // 공시가격 (원, 공동명의 시 본인 지분 공시가)
+  publishedPriceWon: number;      // 공시가격 (원, 집 한 채 전체 — 공동명의면 지분은 ownershipRatio 로)
   houses: Houses;                 // 보유 주택 수 (3 = "3주택 이상" 의미)
   isSingleHouseEligible: boolean; // 1세대1주택자 여부 (공제 12억 + 특례세율)
   ageYears: number;               // 연령 (1주택 세액공제용, 0=공제없음)
@@ -147,7 +147,7 @@ export interface PropertyTaxInput {
   prevYearComprehensiveTax?: number; // 전년도 종부세+농특세 합계 (원, 옵션) — 종부세 세부담상한 150% cap 자동 적용용 (종부세법 §10)
   prevYearPropertyTaxBase?: number;  // 전년도 재산세 과세표준 (원, 옵션) — 재산세 과세표준상한 5% cap 자동 적용용 (지방세법 §110③)
   excludedHouses?: number;        // 합산배제 신청 주택 수 (옵션, 임대등록·종교/사원용 등) — 종부세 산정 전용
-  ownershipRatio?: number;        // 공동명의 본인 지분 비율 (0 < x ≤ 1, 옵션) — 종부세 산정 전용
+  ownershipRatio?: number;        // 공동명의 본인 지분 비율 (0 < x ≤ 1, 옵션) — 재산세(집 전체 세액 × 지분)·종부세 모두에 적용
   isCorporation?: boolean;        // 법인 보유 여부 (옵션) — 단일세율 + 공제·세액공제 자동 off
   isSpouseJointSingleHouse?: boolean; // 부부 공동명의 1주택자 특례 신청 (옵션, B-5) — 1인 합산 12억 공제 + 세액공제 80%
   corporationGeneralRateCategory?: CorporationGeneralRateCategory; // 법인 9종 일반 누진세율 특례 카테고리 (옵션, 세션 111). isCorporation=true && 카테고리 선택 시 단일세율 → 누진세율 + 공제 9억 + 세부담 상한 150%
@@ -161,12 +161,13 @@ export interface PropertyTaxResult {
   branch: PropertyTaxBranch;
   // 재산세
   propertyTaxBase: number;        // 재산세 과세표준 = 공시 × 60%
-  propertyTax: number;            // 재산세 산출세액 (누진공제 적용)
+  propertyTaxWhole: number;       // 집 한 채 전체 재산세 산출세액 (누진공제 적용)
+  propertyTax: number;            // 내 몫 재산세 = floor(propertyTaxWhole × 지분) (지분이 없으면 같은 값)
   // 종부세
   comprehensiveDeduction: number; // 종부세 공제금액 (12억/9억/0)
   comprehensiveTaxBase: number;   // 종부세 과세표준 = max(0, 공시 - 공제) × 60%
   comprehensiveTaxBeforeDeduction: number; // 종부세 산출세액 (공제할 재산세액 적용 전)
-  comprehensivePropertyTaxCredit: number;  // 공제할 재산세액 — 종부세법 시행령 §4의2 (이중과세 방지, v3-A ②)
+  comprehensivePropertyTaxCredit: number;  // 공제할 재산세액 — 종부세법 시행령 §4의3 ① · 시행규칙 별지 제35호서식 (이중과세 방지)
   comprehensiveTaxCredit: number; // 1세대1주택 세액공제 (연령+보유, 한도 80%, 공제할 재산세액 차감 후 기준 — 대법원 2019두39796)
   comprehensiveTax: number;       // 종부세 최종 (공제할 재산세액 + 세액공제 모두 차감 후)
   // 합계
@@ -186,7 +187,7 @@ export interface PropertyTaxResult {
 
 export const EMPTY_PROPERTY_TAX_RESULT: PropertyTaxResult = {
   branch: "empty",
-  propertyTaxBase: 0, propertyTax: 0,
+  propertyTaxBase: 0, propertyTaxWhole: 0, propertyTax: 0,
   comprehensiveDeduction: 0, comprehensiveTaxBase: 0,
   comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
   totalTax: 0, ruralTax: 0, grandTotal: 0,

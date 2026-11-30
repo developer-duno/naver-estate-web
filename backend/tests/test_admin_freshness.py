@@ -408,7 +408,7 @@ def test_freshness_response_schema(client, db):
     body = res.json()
     assert "generated_at" in body
     # 손으로 적는 기준금리(config/legal_rates.py) — 화면에 날짜와 함께 보인다(세션 473)
-    assert body["legal_rates"] == {"bok_base_rate": 3.0, "bok_base_rate_date": "2026-08-27", "legal_rent_conversion_cap": 5.0}
+    assert body["legal_rates"] == {"bok_base_rate": 3.25, "bok_base_rate_date": "2026-11-26", "legal_rent_conversion_cap": 5.25}
     keys = {item["key"] for item in body["items"]}
     expected_keys = {
         "complexes", "articles", "complex_price_history", "unsold",

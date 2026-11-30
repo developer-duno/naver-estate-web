@@ -13,6 +13,19 @@ def test_health_endpoint(client):
     assert data["status"] == "ok"
 
 
+def test_health_is_async_and_answers_ok(client):
+    """T11(세션 531 B44): /health 는 코루틴 함수라 스레드 풀 줄에 안 선다 — 느린 요청이 줄을 채운 날
+    /health 가 21초 걸려(11-30 10:26) 감시기가 멀쩡한 백엔드를 재시작했다."""
+    import inspect
+
+    from main import health_check
+
+    assert inspect.iscoroutinefunction(health_check)
+    res = client.get("/health")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok"}
+
+
 def test_health_has_version(client):
     """헬스체크 응답에 version 필드 존재"""
     res = client.get("/health")

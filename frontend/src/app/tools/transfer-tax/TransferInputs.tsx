@@ -165,7 +165,7 @@ export default function TransferInputs(props: Props) {
           placeholder="예: 84.99"
           className={INPUT_CLASS}
         />
-        <p className="mt-1 text-xs text-gray-500">85m² 이하 1주택은 농어촌특별세 비과세</p>
+        <p className="mt-1 text-xs text-gray-500">85㎡ 이하 주택은 농어촌특별세 비과세</p>
       </div>
 
       <div>

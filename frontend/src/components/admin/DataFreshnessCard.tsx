@@ -5,6 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { getDataFreshness } from "@/lib/api";
+import { formatRatePercent } from "@/lib/format";
 import { formatRelativeKo } from "@/lib/format-relative";
 import type { DataFreshnessItem } from "@/types/admin";
 import AdminCard from "./AdminCard";
@@ -128,7 +129,7 @@ export default function DataFreshnessCard({ token, hideTitle = false }: Props) {
       {data.legal_rates && (
         <p className="text-xs text-gray-600 mt-3" data-testid="legal-rates-line">
           기준금리 {data.legal_rates.bok_base_rate.toFixed(2)}%({data.legal_rates.bok_base_rate_date}) · 법정 전월세 전환율 상한{" "}
-          {data.legal_rates.legal_rent_conversion_cap.toFixed(1)}% — 손으로 적는 값이라 금통위 뒤 고쳐야 해요
+          {formatRatePercent(data.legal_rates.legal_rent_conversion_cap)}% — 손으로 적는 값이라 금통위 뒤 고쳐야 해요
         </p>
       )}
       <div className="text-xs text-gray-400 mt-3 space-y-0.5">

@@ -99,6 +99,12 @@ export function formatPct(v: number | null | undefined): string {
   return `${(v * 100).toFixed(2)}%`;
 }
 
+/** 이미 % 단위인 비율 → 소수 첫째 자리로 나타낼 수 있으면 첫째까지, 아니면 둘째까지 (5 → "5.0", 5.25 → "5.25").
+ * 「%」는 부르는 쪽이 붙인다. toFixed(1) 은 5.25 를 "5.3" 으로 올려 법정 상한을 실제보다 높게 보여 줬다(세션 532 · B49). */
+export function formatRatePercent(v: number): string {
+  return Math.abs(v * 10 - Math.round(v * 10)) < 1e-9 ? v.toFixed(1) : v.toFixed(2);
+}
+
 /** ISO 날짜/일시 → "YYYY. M. D. 기준" 신선도 라벨 (값 없으면 undefined).
  * 날짜 부분만 문자열로 분해 — new Date() UTC 자정 파싱의 타임존 밀림 회피 (recorded_at=Date 타입 대비). */
 export function freshness(iso?: string): string | undefined {

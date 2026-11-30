@@ -62,6 +62,48 @@ class FakeProc:
         return self.returncode
 
 
+class Clock:
+    """가짜 시계 — 가짜 sleep 이 앞으로 돌리고, 모듈의 time.monotonic 이 이것을 읽는다(실제 기다림 0)."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+
+class SimProc(FakeProc):
+    """가짜 시계 위에서 사는 백엔드. 띄운 뒤 ready_after 초부터 health 에 답하고, hang_after 초부터
+    다시 못 답하며, die_after 초에 스스로 종료된다(None = 그런 일 없음)."""
+
+    def __init__(self, pid, clock, ready_after=None, hang_after=None, die_after=None):
+        super().__init__(pid, poll_value=None)
+        self.clock = clock
+        self.born = clock.now
+        self.ready_after = ready_after
+        self.hang_after = hang_after
+        self.die_after = die_after
+        self.killed_at = None
+
+    def age(self):
+        return self.clock.now - self.born
+
+    def poll(self):
+        if self._poll_value is None and self.die_after is not None and self.age() >= self.die_after:
+            self._poll_value = 1
+            self.returncode = 1
+        return self._poll_value
+
+    def kill(self):
+        self.killed_at = self.clock.now
+        super().kill()
+
+    def healthy(self):
+        if self.poll() is not None or self.ready_after is None or self.age() < self.ready_after:
+            return False
+        return self.hang_after is None or self.age() < self.hang_after
+
+
 @pytest.fixture
 def orch(monkeypatch):
     """운영 로그·.env 를 건드리지 않고 startup_orchestrator 모듈을 새로 불러온다."""
@@ -99,6 +141,12 @@ def orch(monkeypatch):
     if not startup_log_existed:
         assert not os.path.exists(mod.STARTUP_LOG)
 
+    # 이 PC 는 운영 서버가 8002 에서 돈다 — 시험이 진짜 /health 를 부르지 않게 막는다(T8 만 따로 가짜를 꽂음)
+    def _no_network(*args, **kwargs):
+        raise OSError("시험 중 실제 네트워크 호출 금지")
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", _no_network)
+
     yield mod
 
     # 모듈이 붙인 StreamHandler·NullHandler 를 떼어 다른 테스트에 흔적을 남기지 않는다
@@ -113,16 +161,22 @@ def _wire_main(monkeypatch, mod, procs, wait_results, calls):
     wait_results = list(wait_results)
     wait_timeouts = []
     watchdog_args = []
+    clock = Clock()
 
     def fake_start():
         proc = procs.pop(0)
         calls.append(("start", proc.pid))
         return proc
 
-    def fake_wait(timeout=None):
+    def fake_wait(timeout=None, proc=None):
         wait_timeouts.append(timeout)
         calls.append(("wait", timeout))
-        return wait_results.pop(0)
+        ok = wait_results.pop(0)
+        if not ok:
+            clock.now += timeout or 0  # 실패 = 끝까지 기다린 것(가짜 시계를 그만큼 앞으로)
+        return ok
+
+    monkeypatch.setattr(mod.time, "monotonic", clock.monotonic)
 
     monkeypatch.setattr(mod, "start_backend", fake_start)
     monkeypatch.setattr(mod, "wait_for_backend", fake_wait)
@@ -142,7 +196,10 @@ def _count(calls, name):
 def test_s1_alive_after_first_wait_waits_more_without_second_launch(orch, monkeypatch):
     """S1: 첫 대기 실패 + 프로세스 생존 + 추가 대기 성공 → 겹쳐 띄우지 않는다.
 
-    start_backend 1회 · kill 0회 · _kill_port 0회 · 추가 대기 timeout == BACKEND_HEALTH_GRACE."""
+    start_backend 1회 · kill 0회 · _kill_port 0회 · 추가 대기 = 부팅 상한까지 남은 시간.
+
+    세션 531(B44)에 기대를 바꿨다: 옛 규칙은 「60초(BACKEND_HEALTH_GRACE) 더」였는데, 과부하 날 부팅이
+    61~206초 걸려(11-30 실측) 그 안에 못 끝나 겹쳐 띄우기가 됐다 → 「살아 있으면 BACKEND_BOOT_MAX 까지」."""
     calls = []
     p1 = FakeProc(pid=37336, poll_value=None, calls=calls)
     wait_timeouts, watchdog_args = _wire_main(
@@ -154,11 +211,13 @@ def test_s1_alive_after_first_wait_waits_more_without_second_launch(orch, monkey
     assert _count(calls, "start") == 1
     assert p1.kill_count == 0
     assert _count(calls, "kill_port") == 0
-    assert len(wait_timeouts) == 2
-    assert wait_timeouts[1] == orch.BACKEND_HEALTH_GRACE
-    # 추가 대기는 실측 콜드 부팅 43초(2026-09-27 01:02)보다 길어야 뜻이 있다 — 상수끼리만 비교하면
-    # GRACE=0 으로 바꿔도 통과한다(적대 검사관 X1 변이). 값 자체를 고정한다.
-    assert orch.BACKEND_HEALTH_GRACE >= 45
+    assert wait_timeouts == [
+        orch.BACKEND_HEALTH_TIMEOUT,
+        orch.BACKEND_BOOT_MAX - orch.BACKEND_HEALTH_TIMEOUT,
+    ]
+    # 상한은 실측 최장 부팅 206초(2026-11-30)보다 길어야 뜻이 있다 — 상수끼리만 비교하면
+    # 상한을 0 으로 바꿔도 통과한다(적대 검사관 X1 변이와 같은 이유). 값 자체를 고정한다.
+    assert orch.BACKEND_BOOT_MAX >= 206
     assert watchdog_args == [p1]
 
 
@@ -195,8 +254,8 @@ def test_s3_already_dead_retries_immediately_without_grace(orch, monkeypatch):
 
     orch.main()
 
-    assert len(wait_timeouts) == 2
-    assert orch.BACKEND_HEALTH_GRACE not in wait_timeouts
+    # 세션 531(B44): 옛 단언 「GRACE 가 대기 목록에 없음」 → GRACE 상수가 없어졌으므로 「30초 대기 두 번뿐」으로
+    assert wait_timeouts == [orch.BACKEND_HEALTH_TIMEOUT, orch.BACKEND_HEALTH_TIMEOUT]
     assert p1.kill_count == 0
     assert _count(calls, "start") == 2
     assert watchdog_args == [p2]
@@ -249,7 +308,8 @@ def test_s5_watchdog_hang_terminates_own_proc_before_port_cleanup(orch, monkeypa
     monkeypatch.setattr(orch, "_check_health", lambda: False)
     monkeypatch.setattr(orch, "_kill_port", lambda port: calls.append(("kill_port", port)))
     monkeypatch.setattr(orch, "start_backend", lambda: calls.append(("start", 200)) or fresh)
-    monkeypatch.setattr(orch, "wait_for_backend", lambda timeout=None: True)
+    # 세션 531(B44): watchdog 이 새 프로세스를 함께 넘기므로(wait_for_backend(30, proc)) 가짜도 그 인자를 받는다
+    monkeypatch.setattr(orch, "wait_for_backend", lambda timeout=None, proc=None: True)
     monkeypatch.setattr(orch, "notify", lambda text: calls.append(("notify", text)))
     monkeypatch.setattr(orch.time, "sleep", fake_sleep)
 
@@ -261,3 +321,332 @@ def test_s5_watchdog_hang_terminates_own_proc_before_port_cleanup(orch, monkeypa
     assert names.index("terminate") < names.index("kill_port")
     assert names.index("kill_port") < names.index("start")
     assert hung.kill_count == 1
+
+
+# ── 세션 531(B44): 과부하 날 부팅 중인 백엔드를 되풀이해 죽이던 고리 끊기 ──────────────────
+# 11-19 48번·11-30 13번: 새로 띄운 백엔드가 대답까지 61~206초 걸리는데 감시기는 약 90초 뒤 또 죽였다.
+
+_DOWN = "⚠ 백엔드 다운"
+_FAIL = "⚠ 백엔드 재시작 실패"
+_OK = "✅ 백엔드 복구 완료"
+_CRIT = "\U0001f6a8 백엔드 5회 연속 재시작 실패"
+
+
+def _n(notes, prefix):
+    return sum(1 for t in notes if t.startswith(prefix))
+
+
+def _wire_watchdog(monkeypatch, mod, clock, first, later, stop_after_ticks):
+    """watchdog 의 바깥 의존을 가짜로. 진짜 wait_for_backend·_terminate_proc 를 그대로 쓰고,
+    health 는 지금 감시 중인 SimProc 이 답한다. 감시 간격 sleep 이 stop_after_ticks 번을 넘으면 끊는다."""
+    later = list(later)
+    state = {"current": first}
+    notes, starts, sleeps = [], [], []
+    ticks = [0]
+
+    def fake_start():
+        proc = later.pop(0)
+        proc.born = clock.now
+        state["current"] = proc
+        starts.append(proc)
+        return proc
+
+    def fake_sleep(s):
+        sleeps.append(s)
+        if s == mod.WATCHDOG_INTERVAL:
+            ticks[0] += 1
+            if ticks[0] > stop_after_ticks:
+                raise _StopLoop
+        clock.now += s
+
+    monkeypatch.setattr(mod.time, "sleep", fake_sleep)
+    monkeypatch.setattr(mod.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(mod.time, "time", clock.monotonic)  # 옛 코드(시험 먼저 단계)가 time.time 으로 재도 가짜 시계
+    monkeypatch.setattr(mod, "_check_health", lambda: state["current"].healthy())
+    monkeypatch.setattr(mod, "_kill_port", lambda port: None)
+    monkeypatch.setattr(mod, "start_backend", fake_start)
+    monkeypatch.setattr(mod, "notify", notes.append)
+    return notes, starts, sleeps
+
+
+def _run_watchdog(mod, first):
+    with pytest.raises(_StopLoop):
+        mod.watchdog(first)
+
+
+def _hang_then(clock, later):
+    """처음 프로세스: 0초부터 정상, 100초부터 hang → 120·150·180초 감시에서 3번 실패 → 180초에 재시작."""
+    return SimProc(1, clock, ready_after=0, hang_after=100), later
+
+
+def test_t1_slow_boot_after_restart_is_not_killed_or_reported(orch, monkeypatch, caplog):
+    """T1: hang 재시작 뒤 30초 대기 실패 + 새 프로세스 살아 있음 → 「재시작 실패」 0 · 두 번째 재시작 0 ·
+    그 뒤 health 가 계속 실패해도 나이 < 300 이면 안 죽인다(나이 270초까지 본다)."""
+    clock = Clock()
+    p1 = SimProc(2, clock)  # 끝까지 대답 못 하지만 살아 있는 부팅 중 프로세스
+    first, later = _hang_then(clock, [p1])
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=14)
+
+    with caplog.at_level(logging.INFO, logger="startup"):
+        _run_watchdog(orch, first)
+
+    assert starts == [p1]
+    assert p1.age() == 270
+    assert p1.kill_count == 0
+    assert _n(notes, _FAIL) == 0
+    assert _n(notes, _DOWN) == 1
+    boot_logs = [r for r in caplog.records if "부팅 중" in r.getMessage()]
+    assert len(boot_logs) == 1  # 프로세스당 1번만
+
+
+def test_t2_never_healthy_proc_killed_only_after_boot_max(orch, monkeypatch):
+    """T2 경계: 한 번도 대답 못 한 프로세스는 나이 270초 hang 판정에선 살고, 300초 판정에서 죽고
+    다시 띄워진다 + 「재시작 실패」 1통(다음 「다운」보다 먼저)."""
+    clock = Clock()
+    p1 = SimProc(2, clock)
+    p2 = SimProc(3, clock, ready_after=0)
+    first, later = _hang_then(clock, [p1, p2])
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=15)
+
+    _run_watchdog(orch, first)
+
+    assert starts == [p1, p2]
+    assert p1.killed_at - p1.born == orch.BACKEND_BOOT_MAX  # 270초 판정은 넘기고 300초 판정에서
+    assert _n(notes, _FAIL) == 1
+    assert _n(notes, _DOWN) == 2
+    assert notes.index(_FAIL) < [i for i, t in enumerate(notes) if t.startswith(_DOWN)][1]
+    assert _n(notes, _OK) == 1  # p2 는 바로 대답
+
+
+def test_t2_still_booting_boundary_unit(orch, monkeypatch):
+    """T2 보조: 부팅 중 판정의 경계 — 299.9초는 기다리고 300초부터는 안 기다린다. 한 번 성공한 프로세스는 안 기다린다."""
+    clock = Clock()
+    monkeypatch.setattr(orch.time, "monotonic", clock.monotonic)
+    clock.now = 299.9
+    assert orch._still_booting(False, 0.0) is True
+    clock.now = 300.0
+    assert orch._still_booting(False, 0.0) is False
+    clock.now = 10.0
+    assert orch._still_booting(True, 0.0) is False
+
+
+def test_t3_once_healthy_hang_restarts_regardless_of_age(orch, monkeypatch):
+    """T3: 한 번 대답한 뒤(ever_healthy)에는 나이가 300초보다 한참 어려도(90초) 연속 3번 실패 = 재시작."""
+    clock = Clock()
+    p1 = SimProc(2, clock, ready_after=0, hang_after=10)  # 재시작 대기 안에 바로 대답 → 10초 뒤 hang
+    p2 = SimProc(3, clock, ready_after=0)
+    first, later = _hang_then(clock, [p1, p2])
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=9)
+
+    _run_watchdog(orch, first)
+
+    assert starts == [p1, p2]
+    assert p1.killed_at - p1.born == 90
+    assert _n(notes, _FAIL) == 0
+    assert _n(notes, _OK) == 2
+
+
+def test_t4_booting_proc_that_dies_is_restarted_at_once(orch, monkeypatch):
+    """T4: 부팅 중(성공 0번)이라도 프로세스가 죽으면 상한을 기다리지 않고 다음 감시에서 바로 재시작 + 「재시작 실패」 1통."""
+    clock = Clock()
+    p1 = SimProc(2, clock, die_after=50)  # 30초 대기 끝(나이 30)엔 살아 있고 나이 50에 죽음
+    p2 = SimProc(3, clock, ready_after=0)
+    first, later = _hang_then(clock, [p1, p2])
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=7)
+
+    _run_watchdog(orch, first)
+
+    assert starts == [p1, p2]
+    assert p2.born - p1.born == 60  # 다음 감시(나이 60)에서 바로
+    assert p1.kill_count == 0  # 이미 죽어 있었다
+    assert _n(notes, _FAIL) == 1
+
+
+def test_t5_wait_for_backend_returns_early_when_proc_dies(orch, monkeypatch):
+    """T5: wait_for_backend(…, proc) 는 대기 중 프로세스가 죽으면 남은 시간을 안 기다리고 False.
+    proc 를 안 주면(옛 호출 꼴) 끝까지 기다린다."""
+    clock = Clock()
+    monkeypatch.setattr(orch.time, "monotonic", clock.monotonic)
+    monkeypatch.setattr(orch.time, "time", clock.monotonic)
+    monkeypatch.setattr(orch.time, "sleep", lambda s: setattr(clock, "now", clock.now + s))
+    monkeypatch.setattr(orch, "_check_health", lambda: False)
+
+    dying = SimProc(9, clock, die_after=5)
+    assert orch.wait_for_backend(30, dying) is False
+    assert clock.now < 10
+
+    clock.now = 0.0
+    assert orch.wait_for_backend(30) is False
+    assert clock.now >= 30
+
+
+def _dying(pid, clock):
+    """대답 없이 30초 대기는 넘기고 80초에 죽는 프로세스 — 대기 끝(30초)과 죽음(80초) 사이에
+    「아무 일 없는 감시 바퀴」(60초째)가 한 번 끼어, 옛 무조건 초기화가 실패 수를 지우는지 드러난다."""
+    return SimProc(pid, clock, die_after=80)
+
+
+def _five_dying_restarts(clock):
+    """처음 프로세스는 40초에 죽고, 그 뒤 띄우는 다섯도 대답 없이 죽는다."""
+    first = SimProc(1, clock, ready_after=0, die_after=40)
+    return first, [_dying(10 + i, clock) for i in range(5)]
+
+
+def test_t6_five_failed_restarts_count_up_and_rest_once(orch, monkeypatch, caplog):
+    """T6: 재시작이 다섯 번 이어서 실패하면 연속 실패가 1→5 로 오르고, 60초 쉬기 1번 + 🚨 1통.
+    (옛 코드는 실패 없는 감시 바퀴마다 0 으로 되돌려 5에 닿지 못했다.)"""
+    clock = Clock()
+    first, later = _five_dying_restarts(clock)
+    later.append(_dying(99, clock))
+    # 감시 바퀴 = 30(정상)·60(재시작)·120·150·210·240·300·330·390·420·480·510초 →
+    # 510초에 5번째 실패를 알리고 60초 쉰 뒤 다시 띄움 = 바퀴 12개
+    notes, starts, sleeps = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=12)
+
+    with caplog.at_level(logging.INFO, logger="startup"):
+        _run_watchdog(orch, first)
+
+    counts = [
+        int(r.getMessage().rsplit("연속 실패: ", 1)[1].rstrip(")"))
+        for r in caplog.records
+        if "백엔드 다운 감지" in r.getMessage()
+    ]
+    assert counts == [1, 2, 3, 4, 5, 1]
+    assert sleeps.count(60) == 1
+    assert _n(notes, _CRIT) == 1
+    assert _n(notes, _FAIL) == 5
+
+
+def test_t7_self_recovery_sends_one_ok_and_rearms_critical(orch, monkeypatch):
+    """T7: 「다운」 뒤 스스로 살아나면 「복구 완료」 1통(성공이 두 번 이어져도 1통) · 🚨 를 되돌려
+    다시 다섯 번 실패하면 🚨 가 또 나간다."""
+    clock = Clock()
+    first, later = _five_dying_restarts(clock)
+    later.append(SimProc(50, clock, ready_after=50, die_after=100))  # 느린 부팅 → 스스로 대답 → 나중에 죽음
+    later += [_dying(60 + i, clock) for i in range(5)]
+    later.append(_dying(99, clock))
+    # 바퀴 12개(T6) → 570초에 느린 프로세스 → 630초 스스로 대답(✅) · 660초 또 성공 · 670초 죽음 →
+    # 690초 재시작 → 780·870·960·1050·1140초에 실패 알림, 1140초가 다섯 번째(🚨) = 바퀴 25개
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=25)
+
+    _run_watchdog(orch, first)
+
+    kinds = ["🚨" if t.startswith(_CRIT) else "✅" for t in notes if t.startswith((_CRIT, _OK))]
+    assert kinds == ["🚨", "✅", "🚨"]
+
+
+def test_t8_health_calls_use_ipv4_and_10s_timeout(orch, monkeypatch):
+    """T8: _check_health 와 wait_for_backend 가 http://127.0.0.1:8002/health 를 타임아웃 10초로 부른다."""
+    seen = []
+
+    class _Resp:
+        status = 200
+
+    def fake_urlopen(url, timeout=None):
+        seen.append((url, timeout))
+        return _Resp()
+
+    monkeypatch.setattr(orch.urllib.request, "urlopen", fake_urlopen)
+    assert orch._check_health() is True
+    assert orch.wait_for_backend(5) is True
+    assert len(seen) == 2
+    assert set(seen) == {(f"http://127.0.0.1:{orch.BACKEND_PORT}/health", orch.HEALTH_CHECK_TIMEOUT)}
+    assert orch.HEALTH_CHECK_TIMEOUT == 10
+
+
+def test_t9_watchdog_start_log_shows_constants(orch, monkeypatch, caplog):
+    """T9: 감시기 시작 로그에 health 타임아웃·부팅 상한이 찍힌다(재시작 뒤 새 코드가 도는지 가리는 지표)."""
+
+    def stop(s):
+        raise _StopLoop
+
+    monkeypatch.setattr(orch.time, "sleep", stop)
+    with caplog.at_level(logging.INFO, logger="startup"):
+        _run_watchdog(orch, FakeProc(pid=1))
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    assert "health 타임아웃 10초" in text
+    assert "부팅 상한 300초" in text
+
+
+def test_t10a_retry_path_also_waits_while_alive(orch, monkeypatch):
+    """T10: main() 재시도 경로도 같은 규칙 — 첫 프로세스가 죽어 재시도한 둘째가 30초 안에 못 대답해도
+    살아 있으면 상한까지 기다리고(세 번째 start 0), 그 안에 대답하면 정상 진행."""
+    calls = []
+    p1 = FakeProc(pid=1, poll_value=3, calls=calls)
+    p2 = FakeProc(pid=2, poll_value=None, calls=calls)
+    wait_timeouts, watchdog_args = _wire_main(monkeypatch, orch, [p1, p2], [False, False, True], calls)
+
+    orch.main()
+
+    assert _count(calls, "start") == 2
+    assert wait_timeouts == [30, 30, orch.BACKEND_BOOT_MAX - 30]
+    assert watchdog_args == [p2]
+
+
+def test_t10b_both_alive_but_never_healthy_exits_after_boot_max(orch, monkeypatch):
+    """T10: 둘 다 살아 있는데 상한까지 대답 못 하면 — 첫째는 상한 뒤에 끝내고 재시도, 둘째도 상한까지 본 뒤 🚨 + 종료."""
+    calls = []
+    p1 = FakeProc(pid=1, poll_value=None, calls=calls)
+    p2 = FakeProc(pid=2, poll_value=None, calls=calls)
+    wait_timeouts, _ = _wire_main(monkeypatch, orch, [p1, p2], [False, False, False, False], calls)
+
+    with pytest.raises(SystemExit):
+        orch.main()
+
+    rest = orch.BACKEND_BOOT_MAX - 30
+    assert wait_timeouts == [30, rest, 30, rest]
+    assert p1.kill_count == 1
+    assert calls.index(("kill", 1)) < calls.index(("start", 2))
+    assert any(c[0] == "notify" and "시작 실패" in c[1] for c in calls)
+
+
+class _FakeLog:
+    def __init__(self):
+        self.closed = 0
+
+    def close(self):
+        self.closed += 1
+
+
+def test_t12_terminate_warns_if_still_alive_and_closes_log(orch, caplog):
+    """W11·W12: kill 뒤 10초에도 살아 있으면 「아직 살아 있음」 경고 · 붙여 둔 로그 핸들은 산 프로세스든
+    이미 죽은 프로세스든 닫는다 · 핸들이 없어도 조용히 넘어간다."""
+
+    class _Stubborn(FakeProc):
+        def kill(self):
+            self.kill_count += 1  # 죽지 않는다
+
+    stubborn = _Stubborn(pid=7)
+    stubborn._log_file = _FakeLog()
+    with caplog.at_level(logging.INFO, logger="startup"):
+        orch._terminate_proc(stubborn)
+    assert any("아직 살아 있음" in r.getMessage() for r in caplog.records)
+    assert stubborn._log_file.closed == 1
+
+    dead = FakeProc(pid=8, poll_value=3)
+    dead._log_file = _FakeLog()
+    orch._terminate_proc(dead)
+    assert dead.kill_count == 0
+    assert dead._log_file.closed == 1
+
+    orch._terminate_proc(FakeProc(pid=9))  # _log_file 없음 → 예외 없이
+
+
+def test_t12_start_backend_attaches_log_file(orch, monkeypatch, tmp_path):
+    """W12: start_backend 가 연 로그 파일을 프로세스에 붙여 둔다(나중에 _terminate_proc 가 닫도록)."""
+    made = []
+
+    class _Popen:
+        def __init__(self, *args, **kwargs):
+            self.pid = 4242
+            made.append(kwargs["stdout"])
+
+    monkeypatch.setattr(orch, "rotate_backend_log", lambda d: str(tmp_path / "backend.log"))
+    monkeypatch.setattr(orch.subprocess, "Popen", _Popen)
+    monkeypatch.setattr(orch.subprocess, "CREATE_NO_WINDOW", 0, raising=False)  # 리눅스 CI 엔 없는 상수
+
+    proc = orch.start_backend()
+    assert proc._log_file is made[0]
+    exited = FakeProc(pid=1, poll_value=0)
+    exited._log_file = proc._log_file
+    orch._terminate_proc(exited)
+    assert proc._log_file.closed

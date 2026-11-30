@@ -126,6 +126,8 @@ describe("PropertyTaxComplexPicker", () => {
     expect(
       await screen.findByText(/호 전체 공시가입니다/),
     ).toBeInTheDocument();
+    // 세션 533: 지분은 재산세에도 곱한다 — 캡션이 둘 다 말한다
+    expect(screen.getByText(/지분만큼 재산세와 종부세를 계산합니다/)).toBeInTheDocument();
   });
 
   it("items 가 빈 배열이면 데이터 없음 안내를 띄운다 (입력 강제 없음)", async () => {

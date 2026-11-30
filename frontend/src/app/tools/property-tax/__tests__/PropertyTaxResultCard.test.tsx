@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import PropertyTaxResultCard from "@/app/tools/property-tax/PropertyTaxResultCard";
 import type { PropertyTaxResult } from "@/lib/property-tax-types";
+import { calculatePropertyTax } from "@/lib/property-tax";
 
 // CopyButton 이 쓰는 sonner 토스트 모킹 (Toaster 미마운트)
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -10,7 +11,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 function buildTestResult(over: Partial<PropertyTaxResult>): PropertyTaxResult {
   return {
     branch: "single-house",
-    propertyTaxBase: 600_000_000, propertyTax: 1_000_000,
+    propertyTaxBase: 600_000_000, propertyTaxWhole: 1_000_000, propertyTax: 1_000_000,
     comprehensiveDeduction: 1_200_000_000, comprehensiveTaxBase: 0,
     comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
     totalTax: 1_000_000, ruralTax: 0, grandTotal: 1_000_000,
@@ -170,6 +171,55 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
   });
 });
 
+// 세션 533: 공동명의 지분을 넣으면 재산세·합계가 내 몫이라 이름표도 내 몫으로 (지분이 없으면 글자 그대로)
+describe("공동명의 지분 — 재산세 줄·합계 이름표", () => {
+  it("지분 50% → 재산세 줄 끝 「 · 내 지분 50%」 + 합계 「내가 내는 돈」", () => {
+    render(<PropertyTaxResultCard result={buildTestResult({
+      branch: "multi-house", propertyTaxWhole: 6_570_000, propertyTax: 3_285_000, grandTotal: 4_442_236,
+      appliedRate: { property: 0.004, comprehensive: 0.007, propertyFairMarketRatio: 0.6 },
+      notes: ["disclaimer", "ownership-applied"],
+    })} ownershipPercent={50} />);
+    expect(screen.getByText("재산세 (공정시장 60% × 0.4%) · 내 지분 50%")).toBeInTheDocument();
+    expect(screen.getByText("3,285,000원")).toBeInTheDocument();
+    expect(screen.getByText("내가 내는 돈 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    expect(screen.queryByText(/총 부담/)).not.toBeInTheDocument();
+    expect(screen.getByText("4,442,236원")).toBeInTheDocument();
+  });
+
+  it("지분 미입력(0)·100 → 이름표 그대로 (「총 부담」 · 지분 꼬리 없음)", () => {
+    for (const pct of [undefined, 0, 100]) {
+      const { unmount } = render(<PropertyTaxResultCard result={buildTestResult({
+        appliedRate: { property: 0.004, comprehensive: 0, propertyFairMarketRatio: 0.6 },
+      })} ownershipPercent={pct} />);
+      expect(screen.getByText("재산세 (공정시장 60% × 0.4%)")).toBeInTheDocument();
+      expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+      expect(screen.queryByText(/내 지분/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/내가 내는 돈/)).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  // 적대검증 🟠(세션 533): 지분 50 을 넣은 뒤 법인을 체크하면 엔진은 지분 1 로 계산한다(normalizeInput)
+  // → 이름표·복사 글은 엔진 결과(ownership-applied 안내)를 따라야 한다. 진짜 엔진 결과로 그린다.
+  it("지분 50 + 법인 → 엔진이 지분을 안 써서 「내 지분」·「내가 내는 돈」 0곳 · 「총 부담」 그대로", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true, writable: true });
+    const result = calculatePropertyTax({
+      publishedPriceWon: 1_500_000_000, houses: 2, isSingleHouseEligible: false,
+      ageYears: 0, holdYears: 0, ownershipRatio: 0.5, isCorporation: true,
+    });
+    expect(result.notes).not.toContain("ownership-applied");
+    render(<PropertyTaxResultCard result={result} ownershipPercent={50} />);
+    expect(screen.queryByText(/내 지분/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/공동명의 본인 지분: 50%/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/내가 내는 돈/)).not.toBeInTheDocument();
+    expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 총 부담: /);
+  });
+});
+
 describe("5종 특례주택 (PDF #12, 세션 112) — ResultCard 표시 행", () => {
   it("specialHouses + special-houses-applied note → '1세대1주택 5종 특례주택 적용:' 헤더 + 채수 표시", () => {
     render(<PropertyTaxResultCard
@@ -221,6 +271,21 @@ describe("PropertyTaxResultCard 결과 복사 버튼 (세션 265)", () => {
     expect(copied).toContain("1,000,000원");
     // 면책 문구 누락 방지 가드 (사용자 명시 요구)
     expect(copied).toContain("참고용");
+  });
+
+  it("지분 50% → 복사 글이 「내가 내는 돈(지분 50%)」 (둘째 줄 면책 그대로)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true, writable: true });
+    render(<PropertyTaxResultCard result={buildTestResult({
+      grandTotal: 4_442_236, notes: ["disclaimer", "ownership-applied"],
+    })} ownershipPercent={50} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toBe(
+      "[2u부동산] 보유세 내가 내는 돈(지분 50%): 4,442,236원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.",
+    );
   });
 
   it("empty 분기에서는 복사 버튼 미렌더 (결과 박스 자체 없음)", () => {

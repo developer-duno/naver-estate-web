@@ -1,7 +1,7 @@
 /**
  * 보유세 (재산세 + 종부세) 누진세율 + 누진공제 + 헬퍼 (2026 기준).
  * 권위 출처: 재산세(지방세법 §111·§111의2·§110③·시행령 §109) + 종부세(종합부동산세법 §8·§9·
- * §10·시행령 §4의2 + 국세청 종부세 법령 안내자료 PDF + 세액계산 흐름도 PDF + 세율 PDF +
+ * §10·시행령 §4의3 + 국세청 종부세 법령 안내자료 PDF + 세액계산 흐름도 PDF + 세율 PDF +
  * 합산배제 PDF). 조문별 정확한 근거는 각 상수·함수 주석에 개별 표기(세션 384 법령 재검증 —
  * 총괄 주석이 종부세 PDF만 가리켜 재산세 §111 출처가 불명확했던 것 정정, 세율값 자체는
  * 처음부터 정확했음. 세부담상한 조번호 §122→§10/§110③ 정정은 아래 상수 주석 참조).
@@ -137,18 +137,6 @@ export function applyBracket(taxBase: number, brackets: TaxBracket[]): { tax: nu
 }
 
 /**
- * 표준세율 적용 (누진공제 미차감) — 종부세 시행령 §4의2 "재산세 상당액" 산정 전용.
- * elitelaw.kr/23 계산례: "구간세율로 적용하지 않고(누진공제 미차감) 재산세 표준세율만 적용".
- * applyBracket() 과 달리 해당 구간 세율을 과세표준 전체에 곱하기만 한다 (누진공제 0).
- */
-export function applyStandardRate(taxBase: number, brackets: TaxBracket[]): { tax: number; rate: number } {
-  if (taxBase <= 0) return { tax: 0, rate: 0 };
-  const b = brackets.find((br) => taxBase <= br.max);
-  if (!b) return { tax: 0, rate: 0 };
-  return { tax: taxBase * b.rate, rate: b.rate };
-}
-
-/**
  * 1세대1주택 재산세 공정시장가액비율 (지방세법 시행령 §109).
  * 시가표준액 = 공시가격 (지방세법 §4 + 시행령 §109).
  * 9억 초과 1주택도 45% 적용 (한도 없음 — LBOX 직접 검증).
@@ -159,63 +147,45 @@ export function singleHouseFairMarketRatio(publishedPriceWon: number): number {
   return SINGLE_HOUSE_FMR_OVER;                                            // 6억 초과 45%
 }
 
+/** 공제할 재산세액 ⑧ 의 고정 세율 0.4% (종부세법 시행규칙 별지 제35호서식 작성방법 6) */
+export const PROPERTY_TAX_CREDIT_NUMERATOR_RATE = 0.004;
+
 /**
- * 종부세 공제할 재산세액 (이중과세 방지) — 종부세법 시행령 §4의2.
+ * 종부세 공제할 재산세액 (이중과세 방지) — 종부세법 시행령 §4의3 ①.
  *
- * 산식 (elitelaw.kr/23 구체 계산례 + 국세청 공식 흐름도 기반, 세션 384 재검증):
- *   공제할 재산세액 = 재산세 부과액 × (분자 ÷ 분모)
- *   분자 = applyStandardRate((공시가 - 종부세 기준금액) × 종부세FMR × 재산세FMR, propertyBrackets).tax
- *   분모 = applyStandardRate(공시가 × 재산세FMR, propertyBrackets).tax
+ * 식 (종부세법 시행규칙 별지 제35호서식 「공제할 재산세액」 작성방법 6·7, 세션 533 정정):
+ *   ⑩ 공제할 재산세액 = floor(⑦ × ⑧ / ⑨)
+ *   ⑦ = 내게 부과된 주택분 재산세 (공동명의면 집 전체 재산세 × 내 지분 · 과세표준 상한 반영 뒤)
+ *   ⑧ = (내 몫 공시가격 − 공제금액) × 종부세 공정비율 × 재산세 공정비율 × 0.4%
+ *       (작성방법 6 — 구간을 다시 고르지 않고 0.4% 한 가지만 곱한다)
+ *   ⑨ = 내 몫 공시가격 × 재산세 공정비율 에 재산세 표준세율표를 적용하고 누진공제까지 뺀 세액
+ *       (작성방법 7 — 「세율 − 누진공제」, applyBracket 과 같은 계산)
+ *   공제금액 = 1세대1주택 12억 / 일반 9억 / 법인 단일세율 0 (법인은 서식 글자에 없어 공제금액을 그대로 쓴 추론)
  *
- * ⚠ 세션 384 근본수정: 분자·분모는 "표준세율"(누진공제 미차감, applyStandardRate)로 계산한다.
- * 옛 버전(~세션 383)은 applyBracket(누진공제 차감)을 썼는데, elitelaw.kr/23 계산례가
- * "④ 구간세율로 적용하지 않고(3억 초과 구간 570,000원 누진공제 더하지 않음) 재산세
- * 표준세율만 적용"이라고 명시 — "표준세율"은 지자체 조례 가감 전 법정 기본세율이라는
- * 뜻일 뿐 "누진 여부"와 무관하다고 오독했던 게 착오였다. 실제로는 해당 구간 세율을
- * 과세표준 전체에 곱하고 누진공제는 빼지 않는 방식이 맞다(법령상 "표준세율로 계산한
- * 재산세 상당액" 문구 자체가 이 방식을 가리킴).
+ * 옛 풀이(세션 384~532)가 틀린 까닭: 국세청 안내의 「구간세율로 적용하지 않고 표준세율만」은 ⑧ 을
+ * 0.4% 한 가지로 계산하라는 뜻인데, 이를 ⑨ 에까지 넓혀 누진공제를 빼지 않았고 ⑧ 에는 거꾸로
+ * 구간 세율을 골랐다(두 군데 모두 서식과 다름).
  *
- * 권위 출처 (모두 직접 검증):
- *   - 종부세법 시행령 §4의2 (LBOX 법령 + elitelaw.kr/23 직접 fetch, 계산례 숫자 재검산)
- *   - 대법원 2019두39796 판결 — "재산세 표준세율로 계산한 재산세 상당액" 문구
- *   - 국세청 공식 흐름도 (nts.go.kr cntntsId=7735) — 종부세 = 산출세액 - 공제할 재산세액 - 세액공제
- *   - KILF 한국지방세연구원 — 법인에도 동일 적용
- *
- * ⚠ 근거 강도 재확인 완료 (세션 384 사후 적대적 검증 → 국세청 공식 자료로 최종 확정):
- * 사후 검증 1차에서 "누진공제 미차감" 방식이 elitelaw.kr 구체 계산례 1건에만 의존한다는
- * 한계가 지적됐으나, 이어서 국세청 공식 홈택스 페이지(nts.go.kr cntntsId=7739, "개인신고
- * 안내 - 종합부동산세")를 직접 재확인 — "주택분 재산세 표준세율만 적용하며, 구간세율로
- * 적용하지 않습니다"라는 문구를 국세청이 직접 명시. 또한 구 종합부동산세법 시행령 §4의2
- * 조문 원문("… × 재산세 표준세율" 형태, 뒤에 "− 누진공제" 항 자체가 없음)도 같은 결론을
- * 뒷받침 — 즉 elitelaw.kr 단일소스가 아니라 국세청 공식 문서 + 법조문 원문 + elitelaw.kr
- * 계산례 3건이 모두 일치. 로그인 필요한 홈택스 모의계산기(개별 사례 입력)까지 가지 않아도
- * 이 세 소스로 결론이 확정됐다고 판단해 반영.
- *
- * 적용: 1주택·다주택·법인 모든 분기 (comprehensiveTaxBase > 0 인 경우만)
- * 법인: 기준금액 = 0 (개인 공제 미적용 → 공시가 전체로 분자 산정)
- *
- * 분모 0 가드: 정상 입력에선 도달 불가하나 방어용으로 0 반환.
+ * ⑨ ≤ 0 이면 0 반환(정상 입력에선 도달하지 않는 방어).
  */
 export function comprehensivePropertyTaxCredit(args: {
-  publishedPriceWon: number;
+  publishedPriceWon: number;      // 내 몫 공시가격 (공동명의면 집 전체 × 지분)
   comprehensiveDeduction: number; // 1주택 12억 / 일반 9억 / 법인 0
   comprehensiveFmRatio: number;   // 종부세 공정시장가액비율 (현재 0.60)
   propertyFmRatio: number;        // 재산세 공정시장가액비율 (1주택 차등 0.43~0.45 또는 일반 0.60)
-  propertyTax: number;            // 실제 재산세 부과액 (이중과세분 비율 곱할 대상)
-  propertyBrackets: TaxBracket[]; // 1주택 SINGLE / 일반 GENERAL
+  propertyTax: number;            // ⑦ 내게 부과된 재산세 (내 몫)
 }): number {
-  const { publishedPriceWon, comprehensiveDeduction, comprehensiveFmRatio, propertyFmRatio, propertyTax, propertyBrackets } = args;
+  const { publishedPriceWon, comprehensiveDeduction, comprehensiveFmRatio, propertyFmRatio, propertyTax } = args;
 
-  // 분자: 종부세 과세표준 부분의 재산세 상당액 (표준세율, 누진공제 미차감)
-  const numeratorBase = Math.max(0, publishedPriceWon - comprehensiveDeduction) * comprehensiveFmRatio * propertyFmRatio;
-  const numerator = applyStandardRate(numeratorBase, propertyBrackets).tax;
+  // ⑧ 분자: 종부세 과세표준 부분의 재산세 상당액 (0.4% 고정)
+  const numerator = Math.max(0, publishedPriceWon - comprehensiveDeduction) * comprehensiveFmRatio * propertyFmRatio
+    * PROPERTY_TAX_CREDIT_NUMERATOR_RATE;
 
-  // 분모: 전체 주택의 재산세 상당액 (표준세율, 누진공제 미차감)
-  const denominatorBase = publishedPriceWon * propertyFmRatio;
-  const denominator = applyStandardRate(denominatorBase, propertyBrackets).tax;
+  // ⑨ 분모: 내 몫 주택의 재산세 상당액 (표준세율표 · 누진공제 차감)
+  const denominator = applyBracket(publishedPriceWon * propertyFmRatio, PROPERTY_TAX_BRACKETS_GENERAL).tax;
 
   if (denominator <= 0) return 0;
-  return Math.floor(propertyTax * (numerator / denominator));
+  return Math.floor((propertyTax * numerator) / denominator);
 }
 
 /** 1세대1주택 연령 세액공제율 (60세 20% / 65세 30% / 70세+ 40%) */

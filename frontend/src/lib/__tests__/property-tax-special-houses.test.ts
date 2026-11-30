@@ -326,6 +326,11 @@ describe("calculatePropertyTax — B-3 (공동명의) × 5종 (PDF #12) × PDF #
       specialHousesRateApply: { inheritedRA: { count: 1 } },
     }));
     expect(r.comprehensiveTax).toBeLessThan(rFull.comprehensiveTax); // 50% 지분 → 종부세 감소
+    // 값 단언(세션 533): 다운판정 뒤 BRACKETS_2 라 기대값 표 S1(30억·지분 50%)과 같은 값
+    // 재산세 내 몫 = floor(657만 × 0.5) · 공제 = floor(3,285,000 × 864,000 / 2,970,000) = 955,636
+    expect(r.propertyTax).toBe(3_285_000);
+    expect(r.comprehensivePropertyTaxCredit).toBe(955_636);
+    expect(r.comprehensiveTax).toBe(964_364);
   });
 
   // #B23-4: 트리플 — B-3 + 5종 (PDF #12) + PDF #13 4종 동시 입력 (1세대1주택 자격, 다주택 효과는 별도)

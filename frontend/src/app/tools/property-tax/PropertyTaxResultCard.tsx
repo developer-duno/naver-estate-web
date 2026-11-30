@@ -72,7 +72,9 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
   const showCompPropertyCredit = result.comprehensivePropertyTaxCredit > 0;
   const showCredit = result.comprehensiveTaxCredit > 0;
   const showExcluded = !empty && (excludedHouses ?? 0) > 0;
-  const showOwnership = !empty && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100;
+  // 엔진이 지분을 실제로 쓴 때만(ownership-applied) — 법인·부부 특례면 지분 칸 값이 남아 있어도 엔진은 지분 1 로 계산한다
+  const showOwnership = !empty && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100
+    && result.notes.includes("ownership-applied");
   const showSpouseJoint = !empty && isSpouseJointSingleHouse === true;
   const showCorpGeneral = !empty && result.branch === "corporation" && corporationGeneralRateCategory != null && corporationGeneralRateCategory !== "";
   // 5종 특례주택 표시 (count > 0 카테고리만, 행 폭증 방지)
@@ -125,8 +127,9 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
               <tr>
                 <td className="py-1.5 text-gray-600">
                   {formatPropertyRateLabel(result.appliedRate.property, "property", result.appliedRate.propertyFairMarketRatio)}
+                  {showOwnership && ` · 내 지분 ${ownershipPercent}%`}
                 </td>
-                <td className="py-1.5 text-right">{result.propertyTax.toLocaleString()}원</td>
+                <td className="py-1.5 text-right whitespace-nowrap">{result.propertyTax.toLocaleString()}원</td>
               </tr>
               <tr className={result.comprehensiveTax === 0 ? "text-gray-400" : ""}>
                 <td className="py-1.5">
@@ -164,10 +167,12 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
           </table>
           <div className="rounded-md bg-blue-50 border border-blue-200 px-3 py-3 text-center">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs text-blue-700">총 부담 (재산세 + 종부세 + 농특세)</div>
+              <div className="text-xs text-blue-700">
+                {showOwnership ? "내가 내는 돈" : "총 부담"} (재산세 + 종부세 + 농특세)
+              </div>
               <CopyButton
                 label="보유세 결과 복사"
-                text={`[2u부동산] 보유세 총 부담: ${result.grandTotal.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
+                text={`[2u부동산] 보유세 ${showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : "총 부담"}: ${result.grandTotal.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
               />
             </div>
             <div className="text-2xl font-bold text-blue-900 mt-1">

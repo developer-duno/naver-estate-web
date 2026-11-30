@@ -182,4 +182,18 @@ describe("DataFreshnessCard 컴포넌트", () => {
     // 미분양/시세이력/공공실거래/단지/동네 공식 통계 등 last_job=null 인 종목들 ≥ 1
     expect(screen.getAllByText("정기 작업 없음").length).toBeGreaterThanOrEqual(1);
   });
+
+  it("기준금리 줄: 법정 전환율 상한 5.25 는 「5.25%」로 — 5.3% 로 올리지 않는다 (세션 532 · B49)", async () => {
+    const fx: DataFreshnessResponse = {
+      ...baseFixture(),
+      legal_rates: { bok_base_rate: 3.25, bok_base_rate_date: "2026-11-26", legal_rent_conversion_cap: 5.25 },
+    };
+    mockGet.mockClear();
+    mockGet.mockResolvedValueOnce(fx);
+    renderCard();
+    const line = await screen.findByTestId("legal-rates-line");
+    expect(line).toHaveTextContent("기준금리 3.25%(2026-11-26)");
+    expect(line).toHaveTextContent("법정 전월세 전환율 상한 5.25%");
+    expect(line.textContent).not.toContain("5.3%");
+  });
 });

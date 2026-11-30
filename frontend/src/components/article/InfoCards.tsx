@@ -2,7 +2,7 @@
 
 import type { Article, Complex } from "@/types";
 import { M2_TO_PYEONG } from "@/lib/constants";
-import { formatDateFull, formatMaintenanceCost } from "@/lib/format";
+import { formatDateFull, formatMaintenanceCost, formatRatePercent } from "@/lib/format";
 import { complexPriceText, percentRangeText } from "@/lib/range-price";
 
 interface Props {
@@ -39,7 +39,7 @@ export default function InfoCards({ article: a, complex: c }: Props) {
   const regionConvLabel = `${a.region_rent_conversion_name ?? "시도"} 전환율(부동산원·종합주택)`;
   const showLegalCap = isWolse && a.legal_rent_conversion_cap != null;
   const legalCapText = showLegalCap
-    ? `${a.legal_rent_conversion_cap!.toFixed(1)}% (${
+    ? `${formatRatePercent(a.legal_rent_conversion_cap!)}% (${
         a.legal_rent_conversion_cap! < 10 && a.bok_base_rate != null
           ? `기준금리 ${a.bok_base_rate.toFixed(2)}%+2%p`
           : "연 10%"

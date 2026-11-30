@@ -25,6 +25,8 @@ aver-estate\pip-rollback-20261107.txt`)을 `RESTART_ARGS="-Requirements <그 파
   켜진 채 pip 하면 `.pyd` 잠김으로 반쯤 설치된다(`requirements.txt` 10~11행 주석 · 2026-09-25 8분 다운) · 정지 전 `pip freeze` 저장본이 되돌리기 목록(세션 499 맹점 🔴). 절차 전체(리허설 "Would install" 비교 → freeze → 한 번에 → exit 5 면 완주부터 → 창을 놓치면 다음 창)는 `restart_with_pip.ps1` 머리 주석이 정본(달력 행은 지워진다 — 세션 501 맹점 🟠2).
 - DB 마이그레이션 (`backend/db/migrations/V*.sql`)
 - backend 모듈 import 흐름 변경 (`main.py`, `routers/*`, `crawler/*`)
+- 감시기 변경 (`scripts/startup_orchestrator.py`) — 합쳐도 떠 있는 오케스트레이터는 옛 코드다. `Restart-Service naver-orchestrator`
+  뒤에야 반영되고, 판정은 `scripts/startup.log` 에 **새 코드만 찍는 줄**로 한다(#869 = 「부팅 상한 300초)」 — 세션 531·532)
 
 FE 만 변경된 PR (frontend/*) 은 본 룰 면제.
 

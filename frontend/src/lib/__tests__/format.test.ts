@@ -5,6 +5,7 @@ import {
   formatDateShort,
   formatKoreanPrice,
   formatMaintenanceCost,
+  formatRatePercent,
   formatWon,
   formatYearMonth,
   freshness,
@@ -193,5 +194,19 @@ describe("freshness", () => {
   it("값 없으면 undefined (호출부가 렌더 가드)", () => {
     expect(freshness(undefined)).toBeUndefined();
     expect(freshness("")).toBeUndefined();
+  });
+});
+
+// 이미 % 단위인 비율 — 첫째 자리로 나타낼 수 있으면 첫째까지, 아니면 둘째까지 (세션 532 · B49: 5.25 가 "5.3" 으로 올라가지 않게)
+describe("formatRatePercent", () => {
+  it.each([
+    [5, "5.0"],
+    [5.25, "5.25"],
+    [5.5, "5.5"],
+    [4.75, "4.75"],
+    [10, "10.0"],
+    [5.3, "5.3"],
+  ])("%s → %s", (v, want) => {
+    expect(formatRatePercent(v)).toBe(want);
   });
 });

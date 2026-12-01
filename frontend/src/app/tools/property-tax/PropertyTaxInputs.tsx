@@ -1,7 +1,7 @@
 "use client";
 
 import type { CorporationGeneralRateCategory, SpecialHousesInput, SpecialHousesRateApplyInput, HoldPeriodSpecialMode } from "@/lib/property-tax-types";
-import PropertyTaxAdvancedFields from "./PropertyTaxAdvancedFields";
+import PropertyTaxAdvancedFields, { type CoOwnerType } from "./PropertyTaxAdvancedFields";
 
 interface Props {
   publishedManwon: number;
@@ -13,6 +13,7 @@ interface Props {
   prevYearPropertyTaxBaseManwon: number;
   excludedHouses: number;
   ownershipPercent: number;
+  coOwnerType: CoOwnerType;
   isCorporation: boolean;
   isSpouseJointSingleHouse: boolean;
   corporationGeneralRateCategory: CorporationGeneralRateCategory | "";
@@ -31,6 +32,7 @@ interface Props {
   onPrevYearPropertyTaxBaseManwonChange: (v: number) => void;
   onExcludedHousesChange: (v: number) => void;
   onOwnershipPercentChange: (v: number) => void;
+  onCoOwnerTypeChange: (v: CoOwnerType) => void;
   onIsCorporationChange: (v: boolean) => void;
   onIsSpouseJointSingleHouseChange: (v: boolean) => void;
   onCorporationGeneralRateCategoryChange: (v: CorporationGeneralRateCategory | "") => void;
@@ -50,13 +52,13 @@ export default function PropertyTaxInputs(props: Props) {
   const {
     publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears,
     prevYearComprehensiveTaxManwon, prevYearPropertyTaxBaseManwon,
-    excludedHouses, ownershipPercent, isCorporation, isSpouseJointSingleHouse,
+    excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse,
     corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial,
     holdPeriodSpecialMode, originalAcquisitionYear,
     onPublishedManwonChange, onHousesChange, onIsSingleHouseEligibleChange,
     onAgeYearsChange, onHoldYearsChange,
     onPrevYearComprehensiveTaxManwonChange, onPrevYearPropertyTaxBaseManwonChange,
-    onExcludedHousesChange, onOwnershipPercentChange, onIsCorporationChange,
+    onExcludedHousesChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
     onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
     onHoldPeriodSpecialModeChange, onOriginalAcquisitionYearChange,
@@ -133,6 +135,7 @@ export default function PropertyTaxInputs(props: Props) {
         houses={houses}
         excludedHouses={excludedHouses}
         ownershipPercent={ownershipPercent}
+        coOwnerType={coOwnerType}
         isCorporation={isCorporation}
         isSingleHouseEligible={isSingleHouseEligible}
         isSpouseJointSingleHouse={isSpouseJointSingleHouse}
@@ -144,6 +147,7 @@ export default function PropertyTaxInputs(props: Props) {
         originalAcquisitionYear={originalAcquisitionYear}
         onExcludedHousesChange={onExcludedHousesChange}
         onOwnershipPercentChange={onOwnershipPercentChange}
+        onCoOwnerTypeChange={onCoOwnerTypeChange}
         onIsCorporationChange={onIsCorporationChange}
         onIsSpouseJointSingleHouseChange={onIsSpouseJointSingleHouseChange}
         onCorporationGeneralRateCategoryChange={onCorporationGeneralRateCategoryChange}

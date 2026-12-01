@@ -95,6 +95,8 @@
 | agent | `payment-safety-reviewer` | `routers/payment.py`·`routers/billing.py`·`crawler/billing_charge.py` 변경 시 — 서버측 금액재산정·PortOne 대조·웹훅 서명검증·3일 중단룰·TOCTOU 원자적 전환 검증 |
 | skill | `release-verify` | backend PR 머지 직후 — zombie cross-check(release.md §2, PR 성격별 3중/4중) |
 | skill | `live-verify` | "재시작 반영됐나"·정적분석으로 "재시작 불필요" 단정 시 — 라이브 실측 3대 방법 |
+| skill | `calc-shot` | 계산기(`/tools`) 계산 식·결과 카드·안내 글을 바꾼 PR 을 보여 드리기 전·합친 뒤 — 칸에 값 넣기 → 결과 숫자 읽기 → 전/후 사진·그림 페이지 (세션 536) |
+| skill | `hometax-check` | 보유세·종부세 계산 식을 바꾼 PR 을 합치기 전 — 홈택스 간이세액계산에 같은 사례를 넣어 원 단위 대조(로그인 없음 · 00~06시 금지) (세션 538) |
 
 > 안전장치(세션 309): `.claude/settings.json` deny(force-push·rm -rf·.env 읽기) + PostToolUse hook(backend .py 저장 시 ruff 경고형).
 >

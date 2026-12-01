@@ -193,7 +193,7 @@ do {
   $after = (Get-NetTCPConnection -LocalPort 8002 -State Listen -ErrorAction SilentlyContinue).OwningProcess
 } while (-not $after -and (Get-Date) -lt $deadline)
 "before=$before after=$after"                                 # 기대: 서로 다른 값 (같으면 재시작 미발생)
-Get-Content D:\naver-estate-web\scripts\startup.log -Tail 8   # 기대: 새 "백엔드 정상 시작 완료"
+Get-Content D:\naver-estate-web\scripts\startup.log -Tail 8 -Encoding UTF8   # 기대: 새 "백엔드 정상 시작 완료" (BOM 없는 UTF-8 — 빼면 PowerShell 5.1 에서 한글이 깨진다)
 Get-Content D:\naver-estate-web\scripts\orchestrator.pid      # 기대: 새 PID
 curl.exe -s https://api.2u.pe.kr/health/db                    # 기대: {"status":"ok","db":"ok"}
 ```
@@ -202,7 +202,7 @@ curl.exe -s https://api.2u.pe.kr/health/db                    # 기대: {"status
 시간 초과로 보여도 `startup.log` 끝이 「부팅 상한 300초까지 기다림」(재시작 직후 길)이나 「부팅 중 — N초째」(감시 고리)이면
 아직 부팅 중이다 — 다시 돌리지 않는다(infra.md §자동 시작 「11분」 줄).
 ① `Get-Service naver-orchestrator` 상태 확인(Stopped 면 `Start-Service`) ②
-`Get-Content scripts\startup.log -Tail 20` 으로 기동 실패 사유 확인 ③ `scripts\backend.log` 첫 줄
+`Get-Content scripts\startup.log -Tail 20 -Encoding UTF8` 으로 기동 실패 사유 확인 ③ `scripts\backend.log` 첫 줄
 (uvicorn 부팅 로그)이 갱신됐는지 — 셋 다 이상 없는데 포트만 없으면 DB 연결 실패로 기동이 막힌 것일 수 있으니
 `backend/.claude/details.md` §Supabase DB 전면 다운 런북과 재발 이력으로 넘어간다. **무작정 Restart-Service 재실행은 상황을 악화시킨다.**
 

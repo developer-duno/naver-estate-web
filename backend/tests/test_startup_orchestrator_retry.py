@@ -758,3 +758,67 @@ def test_t16_alert_worker_returns_at_once_keeps_order_and_survives_errors(orch, 
     assert finished.wait(5)
     assert got == ["a", "boom", "b"]
     assert orch._alert_worker.is_alive()
+    # daemon 이어야 감시기가 예외로 끝날 때 queue.get 에 걸린 뒷일꾼을 기다리며 영영 안 끝나는 일이 없다(검사 🟡2)
+    assert orch._alert_worker.daemon
+
+
+def _must_not_call(text):
+    raise AssertionError(f"이 길로 오면 안 되는 알림: {text}")
+
+
+def test_t17_watchdog_alerts_go_only_through_alert_queue(orch, monkeypatch):
+    """T17(검사 🟠1 가): 감시 고리의 알림 다섯 자리(다운·재시작 실패·🚨·스스로 복구 ✅·재시작 대기 안 복구 ✅)가
+    전부 _notify_bg(줄)로만 온다 — 하나라도 notify(막히는 바로 보내기)로 되돌리면 실패."""
+    clock = Clock()
+    first, later = _five_dying_restarts(clock)
+    later.append(SimProc(50, clock, ready_after=50, die_after=100))  # T7 과 같은 스스로 복구
+    later += [_dying(60 + i, clock) for i in range(5)]
+    later.append(SimProc(99, clock, ready_after=0))  # 1140초 🚨 + 쉬기 뒤 띄움 → 재시작 대기 안 복구
+    _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=25)
+    queued = []
+    monkeypatch.setattr(orch, "notify", _must_not_call)
+    monkeypatch.setattr(orch, "_notify_bg", queued.append)
+
+    _run_watchdog(orch, first)
+
+    kinds = ["🚨" if t.startswith(_CRIT) else "✅" for t in queued if t.startswith((_CRIT, _OK))]
+    assert kinds == ["🚨", "✅", "🚨", "✅"]
+    assert _n(queued, _DOWN) >= 1
+    assert _n(queued, _FAIL) >= 1
+
+
+def test_t18_final_start_failure_alert_is_sent_directly(orch, monkeypatch):
+    """T18(검사 🟠1 나): main() 이 끝내 실패할 때 「시작 실패」는 줄이 아니라 notify 로 바로 보낸다 —
+    줄의 뒷일꾼은 daemon 이라 sys.exit(1) 때 버려진다."""
+    calls = []
+    p1 = FakeProc(pid=1, poll_value=None, calls=calls)
+    p2 = FakeProc(pid=2, poll_value=None, calls=calls)
+    _wire_main(monkeypatch, orch, [p1, p2], [False, False, False, False], calls)
+    monkeypatch.setattr(orch, "_notify_bg", _must_not_call)
+
+    with pytest.raises(SystemExit):
+        orch.main()
+
+    assert sum(1 for c in calls if c[0] == "notify" and "시작 실패" in c[1]) == 1
+
+
+def test_t19_final_start_failure_alert_survives_terminate_error(orch, monkeypatch, caplog):
+    """T19(검사 🟡1): 종료 직전 둘째 끝내기가 예외(OSError)를 내도 「시작 실패」 알림 1통은 나가고 종료한다."""
+    calls = []
+    p1 = FakeProc(pid=1, poll_value=None, calls=calls)
+    p2 = FakeProc(pid=2, poll_value=None, calls=calls)
+    _wire_main(monkeypatch, orch, [p1, p2], [False, False, False, False], calls)
+    real_terminate = orch._terminate_proc
+
+    def flaky_terminate(proc):
+        if proc is p2:
+            raise OSError("끝내기 실패 흉내")
+        real_terminate(proc)
+
+    monkeypatch.setattr(orch, "_terminate_proc", flaky_terminate)
+
+    with caplog.at_level(logging.INFO, logger="startup"), pytest.raises(SystemExit):
+        orch.main()
+
+    assert sum(1 for c in calls if c[0] == "notify" and "시작 실패" in c[1]) == 1
+    assert any("끝내기 실패: OSError" in r.getMessage() for r in caplog.records)

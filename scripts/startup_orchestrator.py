@@ -391,7 +391,10 @@ def main():
         if not _wait_while_booting(backend_proc):
             logger.error("백엔드 시작 실패 (재시도 포함 2회) — 스크립트 종료")
             # 포트를 아직 못 잡은 채 살아 있는 둘째는 다음 기동의 _kill_port 도 놓친다 → 종료 전에 끝낸다(알림보다 먼저)
-            _terminate_proc(backend_proc)
+            try:
+                _terminate_proc(backend_proc)
+            except Exception as e:  # 끝내기가 실패해도 「시작 실패」 알림은 나가야 한다
+                logger.warning(f"종료 전 백엔드 프로세스 끝내기 실패: {type(e).__name__}")
             notify("🚨 naver-estate-web 백엔드 시작 실패 (재시도 포함 2회) — 수동 점검 필요")
             sys.exit(1)
 

@@ -20,6 +20,7 @@ import logging
 import os
 import subprocess
 import sys
+import threading
 import types
 from pathlib import Path
 
@@ -146,6 +147,11 @@ def orch(monkeypatch):
         raise OSError("시험 중 실제 네트워크 호출 금지")
 
     monkeypatch.setattr(mod.urllib.request, "urlopen", _no_network)
+
+    # 세션 536: 감시 고리 알림은 뒷일꾼 스레드가 보낸다 — 시험에선 「바로 부르기」로 바꿔 순서 단언을 그대로 쓴다
+    # (부를 때마다 mod.notify 를 찾으므로 각 시험이 꽂은 가짜 notify 로 간다). T16 만 진짜(_real_notify_bg)를 쓴다.
+    mod._real_notify_bg = mod._notify_bg
+    monkeypatch.setattr(mod, "_notify_bg", lambda text: mod.notify(text))
 
     yield mod
 
@@ -565,6 +571,8 @@ def test_t9_watchdog_start_log_shows_constants(orch, monkeypatch, caplog):
     text = "\n".join(r.getMessage() for r in caplog.records)
     assert "health 타임아웃 10초" in text
     assert "부팅 상한 300초" in text
+    # 세션 536 표식 — #869 표식 「부팅 상한 300초)」가 줄 끝에 그대로 남은 채 그 앞에 끼운다
+    assert "쉰 뒤 다시 판정 · 부팅 상한 300초)" in text
 
 
 def test_t10a_retry_path_also_waits_while_alive(orch, monkeypatch):
@@ -597,6 +605,10 @@ def test_t10b_both_alive_but_never_healthy_exits_after_boot_max(orch, monkeypatc
     assert p1.kill_count == 1
     assert calls.index(("kill", 1)) < calls.index(("start", 2))
     assert any(c[0] == "notify" and "시작 실패" in c[1] for c in calls)
+    # 세션 536(⑤): 종료 전에 둘째도 끝낸다 — 포트를 아직 못 잡은 채 살아 있으면 다음 기동의 _kill_port 가 놓친다
+    assert p2.kill_count == 1
+    fail_note = next(i for i, c in enumerate(calls) if c[0] == "notify" and "시작 실패" in c[1])
+    assert calls.index(("kill", 2)) < fail_note
 
 
 class _FakeLog:
@@ -650,3 +662,163 @@ def test_t12_start_backend_attaches_log_file(orch, monkeypatch, tmp_path):
     exited._log_file = proc._log_file
     orch._terminate_proc(exited)
     assert proc._log_file.closed
+
+
+# ── 세션 536(B44 후속): 쉰 뒤 다시 판정 · 복구 뒤 🚨 되돌림 시험 · 알림을 감시 고리 밖으로 ──────────
+# 바퀴 셈(T13·T14): 처음 프로세스 hang → 30·60·…·180초 6바퀴 뒤 재시작. 대답 못 하는 프로세스 하나는
+# 띄운 뒤 30초 대기 + 바퀴 9개(나이 60·90·…·300)에 끝난다 → 다섯 개 = 바퀴 45개 → 1680초(바퀴 51)에
+# 다섯째 「재시작 실패」 + 60초 쉬기 → 1770초가 바퀴 52.
+
+
+def _five_silent_restarts(clock, fifth):
+    """처음 프로세스는 180초에 hang 재시작, 그 뒤 넷은 살아 있지만 끝내 대답 못 함, 다섯째는 fifth."""
+    first = SimProc(1, clock, ready_after=0, hang_after=100)
+    return first, [SimProc(10 + i, clock) for i in range(4)] + [fifth, SimProc(99, clock, ready_after=0)]
+
+
+def test_t13_rest_then_rejudge_spares_proc_that_answers_while_resting(orch, monkeypatch):
+    """T13: 다섯째 「재시작 실패」로 60초 쉬는 동안(나이 330) 다섯째가 대답하기 시작하면, 쉰 뒤 죽이지 않고
+    다음 바퀴에 다시 본다 → 「복구 완료」. (1차 수리는 쉰 직후 그대로 죽였다 — 검사 🟡1.)"""
+    clock = Clock()
+    p5 = SimProc(14, clock, ready_after=330)
+    first, later = _five_silent_restarts(clock, p5)
+    notes, starts, sleeps = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=52)
+
+    _run_watchdog(orch, first)
+
+    assert len(starts) == 5
+    assert starts[-1] is p5
+    assert p5.kill_count == 0
+    assert sleeps.count(60) == 1
+    assert _n(notes, _FAIL) == 5
+    kinds = ["🚨" if t.startswith(_CRIT) else "✅" for t in notes if t.startswith((_CRIT, _OK))]
+    assert kinds == ["🚨", "✅"]
+
+
+def test_t14_rest_then_rejudge_kills_still_silent_proc_once_more_without_second_fail_alert(orch, monkeypatch):
+    """T14: 쉰 뒤에도 다섯째가 끝내 대답 못 하면 다음 바퀴(나이 390)에 끝내고 다시 띄운다 ·
+    「재시작 실패」는 프로세스당 한 번이라 5통 그대로 · 🚨 1통 · 60초 쉬기 1번."""
+    clock = Clock()
+    p5 = SimProc(14, clock)
+    first, later = _five_silent_restarts(clock, p5)
+    notes, starts, sleeps = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=52)
+
+    _run_watchdog(orch, first)
+
+    assert len(starts) == 6
+    assert p5.killed_at - p5.born == 390
+    assert _n(notes, _FAIL) == 5
+    assert _n(notes, _CRIT) == 1
+    assert sleeps.count(60) == 1
+
+
+def test_t15_recovery_inside_restart_wait_rearms_critical_and_ok_once(orch, monkeypatch):
+    """T15: 🚨 뒤 다음 재시작이 30초 대기 안에 대답(복구 갈래)하면 🚨 를 되돌리고 「다운」 표시도 꺼서 —
+    그 뒤 성공 바퀴가 이어져도 「복구 완료」는 1통 · 다시 다섯 번 실패하면 🚨 가 또 나간다(검사 🟡2 · M10)."""
+    clock = Clock()
+    first, later = _five_dying_restarts(clock)
+    # 510초 🚨 + 60초 쉬기 → 570초 띄움 → 576초 대답(재시작 대기 안 복구) · 606·636·666초 성공 바퀴 · 670초 죽음
+    later.append(SimProc(50, clock, ready_after=5, die_after=100))
+    # 696초 재시작 → 786·876·966·1056·1146초 실패 알림, 1146초가 다섯 번째(🚨) = 바퀴 26
+    later += [_dying(60 + i, clock) for i in range(5)]
+    later.append(_dying(99, clock))
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=26)
+
+    _run_watchdog(orch, first)
+
+    kinds = ["🚨" if t.startswith(_CRIT) else "✅" for t in notes if t.startswith((_CRIT, _OK))]
+    assert kinds == ["🚨", "✅", "🚨"]
+    assert _n(notes, _OK) == 1
+
+
+def test_t16_alert_worker_returns_at_once_keeps_order_and_survives_errors(orch, monkeypatch):
+    """T16: 감시 고리의 알림(_notify_bg)은 보내기가 막혀 있어도 곧바로 돌아오고, 뒷일꾼이 넣은 순서대로 보낸다 ·
+    한 통이 예외를 내도 뒷일꾼은 죽지 않고 다음 알림을 보낸다. (텔레그램 실패 한 통이 감시를 62~193초 붙잡던 것)"""
+    gate = threading.Event()
+    finished = threading.Event()
+    got = []
+
+    def blocked_notify(text):
+        gate.wait(5)  # 풀어 주기 전까지 막힌 텔레그램 흉내
+        got.append(text)
+        if text == "boom":
+            raise RuntimeError("보내기 실패 흉내")
+        if text == "b":
+            finished.set()
+        return True
+
+    monkeypatch.setattr(orch, "notify", blocked_notify)
+    send = orch._real_notify_bg
+    send("a")
+    send("boom")
+    send("b")
+    assert got == []  # 셋 다 보내기 전에 돌아왔다(감시 고리가 안 기다림)
+
+    gate.set()
+    assert finished.wait(5)
+    assert got == ["a", "boom", "b"]
+    assert orch._alert_worker.is_alive()
+    # daemon 이어야 감시기가 예외로 끝날 때 queue.get 에 걸린 뒷일꾼을 기다리며 영영 안 끝나는 일이 없다(검사 🟡2)
+    assert orch._alert_worker.daemon
+
+
+def _must_not_call(text):
+    raise AssertionError(f"이 길로 오면 안 되는 알림: {text}")
+
+
+def test_t17_watchdog_alerts_go_only_through_alert_queue(orch, monkeypatch):
+    """T17(검사 🟠1 가): 감시 고리의 알림 다섯 자리(다운·재시작 실패·🚨·스스로 복구 ✅·재시작 대기 안 복구 ✅)가
+    전부 _notify_bg(줄)로만 온다 — 하나라도 notify(막히는 바로 보내기)로 되돌리면 실패."""
+    clock = Clock()
+    first, later = _five_dying_restarts(clock)
+    later.append(SimProc(50, clock, ready_after=50, die_after=100))  # T7 과 같은 스스로 복구
+    later += [_dying(60 + i, clock) for i in range(5)]
+    later.append(SimProc(99, clock, ready_after=0))  # 1140초 🚨 + 쉬기 뒤 띄움 → 재시작 대기 안 복구
+    _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=25)
+    queued = []
+    monkeypatch.setattr(orch, "notify", _must_not_call)
+    monkeypatch.setattr(orch, "_notify_bg", queued.append)
+
+    _run_watchdog(orch, first)
+
+    kinds = ["🚨" if t.startswith(_CRIT) else "✅" for t in queued if t.startswith((_CRIT, _OK))]
+    assert kinds == ["🚨", "✅", "🚨", "✅"]
+    assert _n(queued, _DOWN) >= 1
+    assert _n(queued, _FAIL) >= 1
+
+
+def test_t18_final_start_failure_alert_is_sent_directly(orch, monkeypatch):
+    """T18(검사 🟠1 나): main() 이 끝내 실패할 때 「시작 실패」는 줄이 아니라 notify 로 바로 보낸다 —
+    줄의 뒷일꾼은 daemon 이라 sys.exit(1) 때 버려진다."""
+    calls = []
+    p1 = FakeProc(pid=1, poll_value=None, calls=calls)
+    p2 = FakeProc(pid=2, poll_value=None, calls=calls)
+    _wire_main(monkeypatch, orch, [p1, p2], [False, False, False, False], calls)
+    monkeypatch.setattr(orch, "_notify_bg", _must_not_call)
+
+    with pytest.raises(SystemExit):
+        orch.main()
+
+    assert sum(1 for c in calls if c[0] == "notify" and "시작 실패" in c[1]) == 1
+
+
+def test_t19_final_start_failure_alert_survives_terminate_error(orch, monkeypatch, caplog):
+    """T19(검사 🟡1): 종료 직전 둘째 끝내기가 예외(OSError)를 내도 「시작 실패」 알림 1통은 나가고 종료한다."""
+    calls = []
+    p1 = FakeProc(pid=1, poll_value=None, calls=calls)
+    p2 = FakeProc(pid=2, poll_value=None, calls=calls)
+    _wire_main(monkeypatch, orch, [p1, p2], [False, False, False, False], calls)
+    real_terminate = orch._terminate_proc
+
+    def flaky_terminate(proc):
+        if proc is p2:
+            raise OSError("끝내기 실패 흉내")
+        real_terminate(proc)
+
+    monkeypatch.setattr(orch, "_terminate_proc", flaky_terminate)
+
+    with caplog.at_level(logging.INFO, logger="startup"), pytest.raises(SystemExit):
+        orch.main()
+
+    assert sum(1 for c in calls if c[0] == "notify" and "시작 실패" in c[1]) == 1
+    assert any("끝내기 실패: OSError" in r.getMessage() for r in caplog.records)

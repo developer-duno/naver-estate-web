@@ -26,7 +26,8 @@ aver-estate\pip-rollback-20261107.txt`)을 `RESTART_ARGS="-Requirements <그 파
 - DB 마이그레이션 (`backend/db/migrations/V*.sql`)
 - backend 모듈 import 흐름 변경 (`main.py`, `routers/*`, `crawler/*`)
 - 감시기 변경 (`scripts/startup_orchestrator.py`) — 합쳐도 떠 있는 오케스트레이터는 옛 코드다. `Restart-Service naver-orchestrator`
-  뒤에야 반영되고, 판정은 `scripts/startup.log` 에 **새 코드만 찍는 줄**로 한다(#869 = 「부팅 상한 300초)」 — 세션 531·532)
+  뒤에야 반영되고, 판정은 `scripts/startup.log` 에 **새 코드만 찍는 줄**로 한다(#869 = 「부팅 상한 300초)」 — 세션 531·532 ·
+  세션 536 후속 = 같은 「Watchdog 시작」 줄에 「쉰 뒤 다시 판정」)
 
 FE 만 변경된 PR (frontend/*) 은 본 룰 면제.
 
@@ -180,25 +181,28 @@ Windows 에서 `TaskStop` 은 bash 껍데기만 끝내고 안쪽 스크립트가
 ```powershell
 # 비관리자 셸 그대로 실행 가능 — 서비스 DACL 에 사용자 시작/중지 권한 등록됨
 #   (install_orchestrator_service.ps1 1-b 단계)
-# 고정 Sleep 금지 — 포트가 뜰 때까지 폴링(최대 120초). 세션 397 실측: 서비스 "중지 대기"에만
+# 고정 Sleep 금지 — 포트가 뜰 때까지 폴링(최대 330초 = 네트워크 대기 10 + 부팅 상한 300 + 여유 20 · 세션 536,
+#   옛 120초는 과부하 날 부팅 61~206초를 못 덮었다). 세션 397 실측: 서비스 "중지 대기"에만
 #   약 1분, 기동까지 약 65초라 45초 시점의 빈 포트 출력을 "실패"로 오판해 재실행할 뻔했다.
 #   즉 판정 기준은 "얼마나 기다렸나"가 아니라 "포트 소유 PID 가 바뀌었나"다.
 $before = (Get-NetTCPConnection -LocalPort 8002 -State Listen -ErrorAction SilentlyContinue).OwningProcess
 Restart-Service naver-orchestrator        # nssm 이 orchestrator+uvicorn 트리 통째 종료 후 재기동
-$deadline = (Get-Date).AddSeconds(120)
+$deadline = (Get-Date).AddSeconds(330)
 do {
   Start-Sleep -Seconds 5
   $after = (Get-NetTCPConnection -LocalPort 8002 -State Listen -ErrorAction SilentlyContinue).OwningProcess
 } while (-not $after -and (Get-Date) -lt $deadline)
 "before=$before after=$after"                                 # 기대: 서로 다른 값 (같으면 재시작 미발생)
-Get-Content D:\naver-estate-web\scripts\startup.log -Tail 8   # 기대: 새 "백엔드 정상 시작 완료"
+Get-Content D:\naver-estate-web\scripts\startup.log -Tail 8 -Encoding UTF8   # 기대: 새 "백엔드 정상 시작 완료" (BOM 없는 UTF-8 — 빼면 PowerShell 5.1 에서 한글이 깨진다)
 Get-Content D:\naver-estate-web\scripts\orchestrator.pid      # 기대: 새 PID
 curl.exe -s https://api.2u.pe.kr/health/db                    # 기대: {"status":"ok","db":"ok"}
 ```
 
-**120초 안에 포트가 안 뜨면**(`$after` 가 빈값): 재실행하지 말고 **원인부터 본다.**
+**330초 안에 포트가 안 뜨면**(`$after` 가 빈값): 재실행하지 말고 **원인부터 본다.**
+시간 초과로 보여도 `startup.log` 끝이 「부팅 상한 300초까지 기다림」(재시작 직후 길)이나 「부팅 중 — N초째」(감시 고리)이면
+아직 부팅 중이다 — 다시 돌리지 않는다(infra.md §자동 시작 「11분」 줄).
 ① `Get-Service naver-orchestrator` 상태 확인(Stopped 면 `Start-Service`) ②
-`Get-Content scripts\startup.log -Tail 20` 으로 기동 실패 사유 확인 ③ `scripts\backend.log` 첫 줄
+`Get-Content scripts\startup.log -Tail 20 -Encoding UTF8` 으로 기동 실패 사유 확인 ③ `scripts\backend.log` 첫 줄
 (uvicorn 부팅 로그)이 갱신됐는지 — 셋 다 이상 없는데 포트만 없으면 DB 연결 실패로 기동이 막힌 것일 수 있으니
 `backend/.claude/details.md` §Supabase DB 전면 다운 런북과 재발 이력으로 넘어간다. **무작정 Restart-Service 재실행은 상황을 악화시킨다.**
 

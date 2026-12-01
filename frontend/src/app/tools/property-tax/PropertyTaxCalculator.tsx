@@ -6,6 +6,7 @@ import type { PropertyTaxInput, CorporationGeneralRateCategory, SpecialHousesInp
 import PropertyTaxInputs from "./PropertyTaxInputs";
 import PropertyTaxResultCard from "./PropertyTaxResultCard";
 import PropertyTaxComplexPicker from "./PropertyTaxComplexPicker";
+import { isCoOwnerFieldVisible, type CoOwnerType } from "./PropertyTaxAdvancedFields";
 
 export default function PropertyTaxCalculator() {
   const [publishedManwon, setPublishedManwon] = useState(0);
@@ -17,6 +18,8 @@ export default function PropertyTaxCalculator() {
   const [prevYearPropertyTaxBaseManwon, setPrevYearPropertyTaxBaseManwon] = useState(0);
   const [excludedHouses, setExcludedHouses] = useState(0);
   const [ownershipPercent, setOwnershipPercent] = useState(0);
+  // 세션 535: 함께 가진 사람 — 처음 값 = 같은 세대(사장님 결정 12-01 · 세금을 적게 잡지 않는 쪽)
+  const [coOwnerType, setCoOwnerType] = useState<CoOwnerType>("same-household");
   const [isCorporation, setIsCorporation] = useState(false);
   const [isSpouseJointSingleHouse, setIsSpouseJointSingleHouse] = useState(false);
   const [corporationGeneralRateCategory, setCorporationGeneralRateCategory] =
@@ -73,6 +76,7 @@ export default function PropertyTaxCalculator() {
     setPrevYearPropertyTaxBaseManwon(0);
     setExcludedHouses(0);
     setOwnershipPercent(0);
+    setCoOwnerType("same-household");
     setIsCorporation(false);
     setIsSpouseJointSingleHouse(false);
     setCorporationGeneralRateCategory("");
@@ -104,6 +108,7 @@ export default function PropertyTaxCalculator() {
       prevYearPropertyTaxBase: prevYearPropertyTaxBaseManwon > 0 ? prevYearPropertyTaxBaseManwon * 10_000 : undefined,
       excludedHouses,
       ownershipRatio: ownershipPercent > 0 && ownershipPercent <= 100 ? ownershipPercent / 100 : 1,
+      coOwnerType, // 지분 100%·법인·부부 특례면 normalizeInput 이 무시한다
       isCorporation,
       isSpouseJointSingleHouse,
       corporationGeneralRateCategory: corporationGeneralRateCategory || undefined,
@@ -122,7 +127,9 @@ export default function PropertyTaxCalculator() {
       "religious-joint-liability-cap",
     ];
     return { ...base, notes: [...base.notes, ...religiousNotes] };
-  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearComprehensiveTaxManwon, prevYearPropertyTaxBaseManwon, excludedHouses, ownershipPercent, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
+  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearComprehensiveTaxManwon, prevYearPropertyTaxBaseManwon, excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
+  // 결과 카드 요약 줄은 칸이 보일 때만 「함께 가진 사람」을 적는다
+  const coOwnerVisible = isCoOwnerFieldVisible({ houses, ownershipPercent, isCorporation, isSingleHouseEligible, isSpouseJointSingleHouse });
 
   return (
     <div className="space-y-4">
@@ -141,6 +148,7 @@ export default function PropertyTaxCalculator() {
         prevYearPropertyTaxBaseManwon={prevYearPropertyTaxBaseManwon}
         excludedHouses={excludedHouses}
         ownershipPercent={ownershipPercent}
+        coOwnerType={coOwnerType}
         isCorporation={isCorporation}
         isSpouseJointSingleHouse={isSpouseJointSingleHouse}
         corporationGeneralRateCategory={corporationGeneralRateCategory}
@@ -158,6 +166,7 @@ export default function PropertyTaxCalculator() {
         onPrevYearPropertyTaxBaseManwonChange={setPrevYearPropertyTaxBaseManwon}
         onExcludedHousesChange={setExcludedHouses}
         onOwnershipPercentChange={setOwnershipPercent}
+        onCoOwnerTypeChange={setCoOwnerType}
         onIsCorporationChange={handleIsCorporationChange}
         onIsSpouseJointSingleHouseChange={handleIsSpouseJointSingleHouseChange}
         onCorporationGeneralRateCategoryChange={setCorporationGeneralRateCategory}
@@ -180,6 +189,7 @@ export default function PropertyTaxCalculator() {
         result={result}
         excludedHouses={excludedHouses}
         ownershipPercent={ownershipPercent}
+        coOwnerType={coOwnerVisible ? coOwnerType : undefined}
         isSpouseJointSingleHouse={isSpouseJointSingleHouse}
         corporationGeneralRateCategory={corporationGeneralRateCategory}
         specialHouses={specialHouses}

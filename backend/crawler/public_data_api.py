@@ -42,10 +42,13 @@ def _normalize_apt_name(name: str) -> str:
 _QUOTA_REASON_CODE = "22"  # data.go.kr "일일 요청 한도 초과" (kapt_api.QUOTA_REASON_CODE 와 같은 값)
 
 # B47 잠깐 오류 코드(앞의 0 을 뗀 꼴) — 공공데이터포털 「오픈API 에러코드 안내」(2026-12-01 원문 확인,
-# https://www.data.go.kr/tcs/dss/selectErrCodePopupView.do): 01·04·05·23 은 「잠시 후 다시 호출」류.
-# 04 는 2026-11-28~30 새벽 실측(소급이 6초 만에 멈춤). 02·99 는 그 표에 없다(kapt_api 집합과 다름).
+# https://www.data.go.kr/tcs/dss/selectErrCodePopupView.do): 01·05·23 은 표에 「잠시 후 다시 호출」이라 적혀 있다.
+# 04 는 표에 「기관 API 응답 처리에 실패」라 적혀 있고, 2026-11-28~30 새벽 일시 오류로 실측돼 넣었다(소급이
+# 6초 만에 멈춤). 02·99 는 그 표에 없다(kapt_api 집합과 다름).
 _TRANSIENT_REASON_CODES = frozenset({"1", "4", "5", "23"})
-TRANSIENT_RETRY_DELAYS = (3, 10, 30)  # 한 논리 호출당 실제 호출 최대 4번
+# 잠깐 오류 코드는 한 호출에 3번까지 다시 부른다(HTTP 5xx·연결 실패 재시도와 섞이면 실제 호출은 최대 6번 ·
+# 회차 예산이 전체 상한)
+TRANSIENT_RETRY_DELAYS = (3, 10, 30)
 # 회차(주간·소급 배치)당 잠깐 오류 재시도 상한 — 04 응답도 하루 한도를 깎는다(로그 실측 9,999 → 9,997)
 TRANSIENT_RETRY_BUDGET = 200
 
@@ -95,6 +98,7 @@ class PublicDataAPI:
     # 멈췄다"와 "다른 이유로 실패했다"를 구분해 쉬운 말로 기록하기 위함.
     _last_failure_kind: str | None = None
     _transient_retries_used = 0  # B47: 이번 회차에 잠깐 오류(코드·HTTP 5xx·요청 예외)로 더 부른 횟수
+    _transient_budget_warned = False  # 이번 회차에 상한 경고를 이미 남겼나(회차마다 한 번)
     # 세션 421: 창구가 응답 헤더로 알려주는 "오늘 남은 횟수"(x-ratelimit-remaining)와 하루 한도
     # (x-ratelimit-limit) — 200 에도 429 에도 온다(실측). 이 열쇠는 KOSPI·mibunyang 과 같이 쓰므로
     # 우리 쪽 일일 게이트(_check_daily_limit)만으로는 남의 사용분이 안 보인다. 헤더를 읽기만 한다(추가 호출 0).
@@ -154,6 +158,7 @@ class PublicDataAPI:
         """회차 시작 — 잠깐 오류 재시도 몫을 되돌린다(캐시 비우기와 같은 자리에서 부른다)."""
         with cls._lock:
             cls._transient_retries_used = 0
+            cls._transient_budget_warned = False
 
     @classmethod
     def transient_retries_used(cls) -> int:
@@ -170,10 +175,14 @@ class PublicDataAPI:
     def _take_transient_retry(cls) -> bool:
         """재시도 몫 하나를 쓴다 — 회차 예산이 0 이면 False(그 자리에서 "transient" 로 실패)."""
         with cls._lock:
-            if cls._transient_retries_used >= TRANSIENT_RETRY_BUDGET:
-                return False
-            cls._transient_retries_used += 1
-            return True
+            if cls._transient_retries_used < TRANSIENT_RETRY_BUDGET:
+                cls._transient_retries_used += 1
+                return True
+            first, cls._transient_budget_warned = not cls._transient_budget_warned, True
+        if first:
+            logger.warning("[정부 실거래가] 잠깐 오류 재시도 상한 %d 에 닿음 — 이 회차의 남은 호출은 다시 부르지 않는다",
+                           TRANSIENT_RETRY_BUDGET)
+        return False
 
     @classmethod
     def _wait_transient(cls, code: str, tries: int) -> bool:
@@ -469,6 +478,7 @@ class PublicDataAPI:
             cls._daily_call_count = 0
             cls._last_failure_kind = None
             cls._transient_retries_used = 0
+            cls._transient_budget_warned = False
             cls._rate_limit = None
         with cls._trade_cache_lock:
             cls._trade_cache.clear()

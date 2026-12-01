@@ -235,6 +235,7 @@ def test_B47_봉투_04_두번_뒤_정상이면_3번_부르고_성공(_api_no_wai
     api, mock_session = _api_no_wait
     get = mock_session.return_value.get
     get.side_effect = [_response(200, _envelope("04"))] * 2 + [_response(200, _EMPTY_ENVELOPE)]
+    api._set_failure_kind("other")  # 앞 호출이 남긴 종류 — 성공하면 지워져야 한다
 
     assert api.get_all_apt_trades("11680", "202603") == []
     assert get.call_count == 3
@@ -300,6 +301,25 @@ def test_B47_회차_예산을_다쓰면_더_부르지_않고_되돌리면_다시
         assert api.get_apt_trades("11680", "202606") is None
         assert get.call_count == 3, "되돌리면 다시 재시도한다"
         assert api.transient_retries_used() == 2
+
+
+def test_B47_예산이_바닥나면_경고는_회차마다_한번(_api_no_wait, caplog):
+    api, mock_session = _api_no_wait
+    mock_session.return_value.get.return_value = _response(200, _envelope("04"))
+    marker = "잠깐 오류 재시도 상한"
+
+    def _warned() -> int:
+        return sum(marker in r.getMessage() for r in caplog.records)
+
+    with patch("crawler.public_data_api.TRANSIENT_RETRY_BUDGET", 2), \
+         caplog.at_level("WARNING", logger="crawler.public_data_api"):
+        for ymd in ("202603", "202604", "202605"):  # 첫 호출에서 바닥 · 뒤 두 호출도 바닥
+            api.get_apt_trades("11680", ymd)
+        assert _warned() == 1, "바닥난 뒤 같은 회차에서는 한 번만"
+
+        api.reset_transient_retry_budget()  # 다음 회차 — 표시도 되돌린다
+        api.get_apt_trades("11680", "202606")
+        assert _warned() == 2
 
 
 @pytest.mark.parametrize("status, kind", [(500, "transient"), (503, "transient"), (404, "other")])
@@ -661,6 +681,8 @@ def test_B47_소급배치_창구가_내내_04여도_다음_회차에_같은_단�
         get_calls.append(params["DEAL_YMD"])
         return _response(200, _envelope("04"))
 
+    with PublicDataAPI._lock:
+        PublicDataAPI._transient_retries_used = 200  # 지난 회차가 다 써 둔 몫 — 배치 시작이 되돌려야 한다
     with _real_api_patches(_get), \
          patch("crawler.quota_db.get_api_quota_status",
                return_value={"remaining": 5000, "count": 0, "limit": 9000}):

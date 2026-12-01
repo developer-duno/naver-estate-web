@@ -109,8 +109,15 @@ export function normalizeInput(input: PropertyTaxInput): PropertyTaxInput {
   const isSpouseJointSingleHouse =
     !isCorp && input.houses === 1 && input.isSpouseJointSingleHouse === true;
 
+  // 세션 535: 함께 가진 사람 — 법인 아님 · 부부 특례 아님 · 지분 < 1 일 때만 값(없으면 같은 세대), 그 밖에는 undefined
+  const coOwnerType = (!isCorp && !isSpouseJointSingleHouse && ownershipRatio < 1)
+    ? (input.coOwnerType ?? "same-household")
+    : undefined;
+  // 같은 세대 공유는 종부세 1세대1주택자가 아니므로 5종 특례주택(종부세법 §8④) 대상이 아님 → 입력을 비운다
+  const sameHouseholdShared = coOwnerType === "same-household";
+
   // 세션 112: 5종 특례주택 (PDF #12) — 법인·다주택·자격 미충족 시 undefined 강제
-  const specialHouses = normalizeSpecialHouses(input, isCorp, isSingleHouseEligible);
+  const specialHouses = sameHouseholdShared ? undefined : normalizeSpecialHouses(input, isCorp, isSingleHouseEligible);
 
   // 세션 113: PDF #13 4종 세율 특례주택 — 법인 시만 undefined 강제 (개인은 주택 수·자격 무관)
   const specialHousesRateApply = normalizeRateApply(input, isCorp);
@@ -119,6 +126,7 @@ export function normalizeInput(input: PropertyTaxInput): PropertyTaxInput {
     ...input,
     excludedHouses,
     ownershipRatio,
+    coOwnerType,
     isSingleHouseEligible,
     isCorporation: isCorp,
     isSpouseJointSingleHouse,

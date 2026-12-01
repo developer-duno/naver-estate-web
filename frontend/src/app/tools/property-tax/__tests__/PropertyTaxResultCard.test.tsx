@@ -71,13 +71,14 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
       appliedRate: { property: 0.004, comprehensive: 0.027, propertyFairMarketRatio: 0.6 },
       notes: ["disclaimer", "general-deduction-9e", "multi-heavy-25e"],
     })} />);
-    expect(screen.getByText(/다주택자/)).toBeInTheDocument();
+    // 세션 535: 옛 이름표 「다주택자 …」는 집 한 채 손님(1주택 체크 안 함·같은 세대 공유)에게도 떠서 「일반 과세」로 바꿨다
+    expect(screen.getByText("일반 과세 (공제 9억 · 3주택 이상은 과세표준 12억 초과분 중과)")).toBeInTheDocument();
+    expect(screen.queryByText(/다주택자/)).not.toBeInTheDocument();
     expect(screen.getByText(/재산세 \(공정시장 60% × 0.4%\)/)).toBeInTheDocument();
     expect(screen.getByText(/종부세 \(2.7%\)/)).toBeInTheDocument();
     expect(screen.getByText(/41,000,000원/)).toBeInTheDocument();
-    // 안내 제목(multi-heavy-25e)과 분기 라벨을 각각 글자 그대로 단언 — 옛 정규식은 안내 제목만 잡았다.
+    // 안내 제목(multi-heavy-25e)은 그대로
     expect(screen.getByText("⚠ 3주택 이상 + 과세표준 12억 초과 = 중과 세율")).toBeInTheDocument();
-    expect(screen.getByText(/3주택\+ 과세표준 12억 초과 중과/)).toBeInTheDocument();
   });
 
   it("ruralTax === 0 시 농특세 행 hidden (4행 → 3행)", () => {
@@ -217,6 +218,67 @@ describe("공동명의 지분 — 재산세 줄·합계 이름표", () => {
     fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 총 부담: /);
+  });
+});
+
+// 세션 535: 함께 가진 사람 요약 줄 · 부부 특례 합계 이름 「부부 합계」
+describe("함께 가진 사람 · 부부 합계", () => {
+  const ownershipResult = () => buildTestResult({
+    branch: "multi-house", propertyTax: 2_385_000, grandTotal: 3_793_070,
+    appliedRate: { property: 0.004, comprehensive: 0.007, propertyFairMarketRatio: 0.45 },
+    notes: ["disclaimer", "ownership-applied"],
+  });
+
+  it("칸이 보일 때(coOwnerType 넘어옴) → 요약 줄 끝 「 · 함께 가진 사람: …」", () => {
+    const { unmount } = render(<PropertyTaxResultCard result={ownershipResult()} ownershipPercent={50} coOwnerType="same-household" />);
+    expect(screen.getByText("공동명의 본인 지분: 50% · 함께 가진 사람: 같은 세대(배우자 등)")).toBeInTheDocument();
+    unmount();
+    render(<PropertyTaxResultCard result={ownershipResult()} ownershipPercent={50} coOwnerType="other-household" />);
+    expect(screen.getByText("공동명의 본인 지분: 50% · 함께 가진 사람: 다른 세대 사람")).toBeInTheDocument();
+  });
+
+  it("칸이 안 보일 때(coOwnerType 없음) → 요약 줄은 지분만", () => {
+    render(<PropertyTaxResultCard result={ownershipResult()} ownershipPercent={50} />);
+    expect(screen.getByText("공동명의 본인 지분: 50%")).toBeInTheDocument();
+    expect(screen.queryByText(/함께 가진 사람/)).not.toBeInTheDocument();
+  });
+
+  it("부부 특례 체크 → 합계 이름·복사 글 「부부 합계」 (「총 부담」 없음)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true, writable: true });
+    const result = calculatePropertyTax({
+      publishedPriceWon: 4_000_000_000, houses: 1, isSingleHouseEligible: true,
+      ageYears: 60, holdYears: 10, isSpouseJointSingleHouse: true,
+    });
+    render(<PropertyTaxResultCard result={result} isSpouseJointSingleHouse />);
+    expect(screen.getByText("부부 합계 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    expect(screen.queryByText(/총 부담/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 부부 합계: /);
+  });
+
+  // 적대검증 🟠1(세션 535): 부부 특례 체크가 남은 채 2주택·법인으로 바꾸면 엔진은 특례를 안 쓴다(normalizeInput)
+  // → 합계 이름·요약 줄·복사 글은 엔진 결과(spouse-joint-single-house-applied 안내)를 따라야 한다. 진짜 엔진 결과로 그린다.
+  it.each([
+    ["2주택", { houses: 2 as const, isCorporation: false }],
+    ["법인", { houses: 1 as const, isCorporation: true }],
+  ])("부부 특례 체크가 남아도 %s 이면 「총 부담」 · 요약 줄 없음 · 복사 글에 「부부 합계」 없음", async (_name, over) => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true, writable: true });
+    const result = calculatePropertyTax({
+      publishedPriceWon: 3_000_000_000, isSingleHouseEligible: true,
+      ageYears: 0, holdYears: 0, isSpouseJointSingleHouse: true, ...over,
+    });
+    expect(result.notes).not.toContain("spouse-joint-single-house-applied");
+    render(<PropertyTaxResultCard result={result} isSpouseJointSingleHouse />);
+    expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    expect(screen.queryByText(/부부 합계/)).not.toBeInTheDocument();
+    expect(screen.queryByText("부부 공동명의 1주택자 특례 적용 (1인 합산 12억 공제)")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 총 부담: /);
+    expect(writeText.mock.calls[0][0]).not.toContain("부부 합계");
   });
 });
 

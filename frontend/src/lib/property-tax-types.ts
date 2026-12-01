@@ -112,7 +112,8 @@ export type PropertyTaxNoticeKey =
   | "property-tax-base-cap-applied"   // 재산세 과세표준상한 5% 자동 적용됨 (전년도 과세표준 입력 시, 지방세법 §110③)
   | "exclusion-applied"           // 합산배제 신청 주택 N채 → effectiveHouses 산정 (B-2)
   | "ownership-applied"           // 공동명의 본인 지분 N% → 종부세 본인 몫 산정 (B-3)
-  | "ownership-single-house-warning" // 공동명의+1세대1주택자 — 명의자별 독립 1주택 자격 충족 필요 안내 (B-3)
+  | "ownership-single-house-warning" // 다른 세대와 공유 + 1세대1주택 체크 — 12억 공제 조건 안내 (B-3 · 세션 535 글 바로잡음)
+  | "co-owner-same-household-9e"  // 같은 세대와 공유 + 1세대1주택 체크 — 종부세는 1세대1주택자가 아니라 각자 9억·세액공제 없음 (세션 535)
   | "spouse-joint-single-house-applied" // 부부 공동명의 1주택자 특례 — 1인 합산 12억 공제 + 세액공제 80% (B-5)
   | "corporation-flat-rate-applied" // 법인 단일세율 적용 (2.7% / 5.0%) (B-4)
   | "corporation-no-credit"       // 법인 1주택 공제·세액공제 자동 차단 안내 (B-4)
@@ -148,6 +149,9 @@ export interface PropertyTaxInput {
   prevYearPropertyTaxBase?: number;  // 전년도 재산세 과세표준 (원, 옵션) — 재산세 과세표준상한 5% cap 자동 적용용 (지방세법 §110③)
   excludedHouses?: number;        // 합산배제 신청 주택 수 (옵션, 임대등록·종교/사원용 등) — 종부세 산정 전용
   ownershipRatio?: number;        // 공동명의 본인 지분 비율 (0 < x ≤ 1, 옵션) — 재산세(집 전체 세액 × 지분)·종부세 모두에 적용
+  // 함께 가진 사람 (옵션, 세션 535). 지분 < 100% 일 때만 뜻이 있음 · 안 주면 same-household(세금을 적게 잡지 않는 쪽).
+  // same-household = 같은 세대 공유 → 종부세 1세대1주택자 아님(각자 9억·세액공제 없음) / other-household = 지금 동작(12억)
+  coOwnerType?: "same-household" | "other-household";
   isCorporation?: boolean;        // 법인 보유 여부 (옵션) — 단일세율 + 공제·세액공제 자동 off
   isSpouseJointSingleHouse?: boolean; // 부부 공동명의 1주택자 특례 신청 (옵션, B-5) — 1인 합산 12억 공제 + 세액공제 80%
   corporationGeneralRateCategory?: CorporationGeneralRateCategory; // 법인 9종 일반 누진세율 특례 카테고리 (옵션, 세션 111). isCorporation=true && 카테고리 선택 시 단일세율 → 누진세율 + 공제 9억 + 세부담 상한 150%

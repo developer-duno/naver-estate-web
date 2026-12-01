@@ -1,13 +1,30 @@
 "use client";
 
-import type { CorporationGeneralRateCategory, SpecialHousesInput, SpecialHousesRateApplyInput, HoldPeriodSpecialMode } from "@/lib/property-tax-types";
+import type { CorporationGeneralRateCategory, SpecialHousesInput, SpecialHousesRateApplyInput, HoldPeriodSpecialMode, PropertyTaxInput } from "@/lib/property-tax-types";
 import RateApplyExclusionFields from "./RateApplyExclusionFields";
 import HoldPeriodSpecialFields from "./HoldPeriodSpecialFields";
+
+export type CoOwnerType = NonNullable<PropertyTaxInput["coOwnerType"]>;
+
+/** 「함께 가진 사람」 칸이 보이는 조건 (세션 535) — 법인 아님 · 부부 특례 체크 안 함 · 지분 1~99% · 1주택 · 1세대1주택 체크.
+ *  1주택 체크를 안 하면 어느 쪽이든 9억이라 칸이 필요 없다. 결과 카드 요약 줄도 같은 조건을 쓴다. */
+export function isCoOwnerFieldVisible(p: {
+  houses: number; ownershipPercent: number; isCorporation: boolean; isSingleHouseEligible: boolean; isSpouseJointSingleHouse: boolean;
+}): boolean {
+  return !p.isCorporation && !p.isSpouseJointSingleHouse && p.houses === 1 && p.isSingleHouseEligible
+    && p.ownershipPercent > 0 && p.ownershipPercent < 100;
+}
+
+export const CO_OWNER_LABEL: Record<CoOwnerType, string> = {
+  "same-household": "같은 세대(배우자 등)",
+  "other-household": "다른 세대 사람",
+};
 
 interface Props {
   houses: 1 | 2 | 3;
   excludedHouses: number;
   ownershipPercent: number;
+  coOwnerType: CoOwnerType;
   isCorporation: boolean;
   isSingleHouseEligible: boolean;
   isSpouseJointSingleHouse: boolean;
@@ -19,6 +36,7 @@ interface Props {
   originalAcquisitionYear: number;
   onExcludedHousesChange: (v: number) => void;
   onOwnershipPercentChange: (v: number) => void;
+  onCoOwnerTypeChange: (v: CoOwnerType) => void;
   onIsCorporationChange: (v: boolean) => void;
   onIsSpouseJointSingleHouseChange: (v: boolean) => void;
   onCorporationGeneralRateCategoryChange: (v: CorporationGeneralRateCategory | "") => void;
@@ -60,11 +78,11 @@ const INPUT_CLASS =
 
 export default function PropertyTaxAdvancedFields(props: Props) {
   const {
-    houses, excludedHouses, ownershipPercent, isCorporation,
+    houses, excludedHouses, ownershipPercent, coOwnerType, isCorporation,
     isSingleHouseEligible, isSpouseJointSingleHouse, corporationGeneralRateCategory,
     specialHouses, specialHousesRateApply, isReligiousSpecial,
     holdPeriodSpecialMode, originalAcquisitionYear,
-    onExcludedHousesChange, onOwnershipPercentChange, onIsCorporationChange,
+    onExcludedHousesChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
     onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
     onHoldPeriodSpecialModeChange, onOriginalAcquisitionYearChange,
@@ -75,8 +93,11 @@ export default function PropertyTaxAdvancedFields(props: Props) {
   const spouseJointDisabled = !(houses === 1 && isSingleHouseEligible && !isCorporation);
   // 부부 토글 켜진 동안 ownershipPercent 자동 disabled (1인 합산 납세이므로 지분 % 무의미)
   const ownershipDisabled = advancedDisabled || isSpouseJointSingleHouse;
-  // 5종 특례주택: 1주택 + 1세대1주택 자격 + 비법인 시만 활성 (PDF #12 본문 자격)
-  const specialHousesDisabled = !(houses === 1 && isSingleHouseEligible && !isCorporation);
+  // 세션 535: 「함께 가진 사람」 칸 — 같은 세대 공유로 계산되는 동안은 종부세 1세대1주택자가 아니다
+  const coOwnerVisible = isCoOwnerFieldVisible({ houses, ownershipPercent, isCorporation, isSingleHouseEligible, isSpouseJointSingleHouse });
+  const sameHouseholdShared = coOwnerVisible && coOwnerType === "same-household";
+  // 5종 특례주택: 1주택 + 1세대1주택 자격 + 비법인 시만 활성 (PDF #12 본문 자격) · 같은 세대 공유면 대상 아님(넣어도 안 먹음)
+  const specialHousesDisabled = !(houses === 1 && isSingleHouseEligible && !isCorporation) || sameHouseholdShared;
 
   return (
     <details className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
@@ -171,6 +192,30 @@ export default function PropertyTaxAdvancedFields(props: Props) {
           </p>
         </div>
 
+        {/* 세션 535: 함께 가진 사람 — 같은 세대면 각자 9억·세액공제 없음 / 다른 세대면 12억 (지분 + 1세대1주택 체크일 때만) */}
+        {coOwnerVisible && (
+          <fieldset>
+            <legend className="block text-sm font-medium text-gray-700 mb-1.5">함께 가진 사람</legend>
+            <div className="flex flex-wrap gap-2">
+              {(Object.keys(CO_OWNER_LABEL) as CoOwnerType[]).map((v) => (
+                <label key={v} className="flex items-center gap-2 min-h-11 px-3 rounded-md border border-gray-300 bg-white cursor-pointer hover:bg-gray-50">
+                  <input
+                    type="radio"
+                    name="coOwnerType"
+                    value={v}
+                    checked={coOwnerType === v}
+                    onChange={() => onCoOwnerTypeChange(v)}
+                  />
+                  <span className="text-sm">{CO_OWNER_LABEL[v]}</span>
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              같은 세대가 함께 가진 집은 각자 9억 원을 빼고 계산합니다. 다른 세대와 함께 가졌고 내가 1세대 1주택이면 12억 원을 뺍니다. 배우자는 따로 살아도 같은 세대로 봅니다.
+            </p>
+          </fieldset>
+        )}
+
         <label className="flex items-start gap-2 min-h-11">
           <input
             type="checkbox"
@@ -180,7 +225,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             className="mt-1"
           />
           <span className={`text-sm ${spouseJointDisabled ? "text-gray-400" : "text-gray-700"}`}>
-            부부 공동명의 1주택자 특례 신청 (1인 합산 12억 공제 + 세액공제 80%)
+            부부 공동명의 1주택자 특례 신청 (1인 합산 12억 공제 + 세액공제 최대 80%)
             <span className="block text-xs text-gray-500 mt-0.5">
               {spouseJointDisabled
                 ? "1주택 + 1세대1주택자 자격 충족 시만 활성화 (법인 제외)"
@@ -195,9 +240,11 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             1세대1주택 5종 특례주택 (PDF #12 — 1주택 + 특례주택 = 1주택 자격 인정)
           </legend>
           <p className="mt-1 mb-2 text-xs text-gray-500">
-            {specialHousesDisabled
-              ? "1주택 + 1세대1주택자 자격 충족 + 비법인 시만 활성화 (PDF #12 거주자 1주택 전제)"
-              : "5종 중 본인 케이스 1~2개만 입력 가능 (모르면 비움 → 미적용). 신청 시 12억 공제 + 세액공제 80% (안분). 매년 9.16~9.30 신청 (별지 제24호 서식). 자격 본인 책임."}
+            {sameHouseholdShared
+              ? "같은 세대가 함께 가진 집은 이 특례 대상이 아닙니다"
+              : specialHousesDisabled
+                ? "1주택 + 1세대1주택자 자격 충족 + 비법인 시만 활성화 (PDF #12 거주자 1주택 전제)"
+                : "5종 중 본인 케이스 1~2개만 입력 가능 (모르면 비움 → 미적용). 신청 시 12억 공제 + 세액공제 최대 80% (안분). 매년 9.16~9.30 신청 (별지 제24호 서식). 자격 본인 책임."}
           </p>
           <details className="rounded border border-gray-200 px-2 py-1.5 text-xs bg-white">
             <summary className="cursor-pointer text-gray-700">5종 자격 안내 펼치기 (PDF #12 본문)</summary>

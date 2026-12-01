@@ -26,19 +26,19 @@ description: 세금 계산기(보유세·종부세 우선) 값이 맞는지 국�
 | `def.js` → `def2.js` → `def3.js` → `console-err.js` | 공용 함수 심기(칸 채우기 `H` · 한 사례 입력·등록·계산 `runCase` · 결과 창 읽기 `full` · 새 창 콘솔 오류만 기록) — **이 순서로 한 번씩** |
 | `cases/*.js` | 사례 예시 3개(혼자 1주택 · 지분 50% 1주택 아님 · 부부공동명의 특례) |
 
-사례 객체 칸(`def2.js` 머리 주석이 정본): `name` · `one`(1세대1주택 "여"/"부") · `price`(원) · `jnt`(공동명의 "여"/"부") · `eq`(내 지분 %) · `bh`(생년월일 `19660101`) · `acq`(취득일) · `actl`(실제 재산세 내 몫, 원) · `spcs`(재산세 특례 "부"면) · `type`(주택유형 라디오 id) · `pre`(그 밖의 칸 — `["r", 라디오id]`·`["f", 칸id, 값]` 목록 · 부부공동명의 특례 칸은 `cases/E-couple-special.js`).
+사례 객체 칸(정본 = `def2.js` 의 `runCase` 가 읽는 칸 — 머리 주석의 `mrdc` 는 안 쓰인다 · `calc:true` 는 `full()` 이 넣어 주므로 사례 파일에 안 적는다): `name` · `one`(1세대1주택 "여"/"부") · `price`(원) · `jnt`(공동명의 "여"/"부") · `eq`(내 지분 %) · `bh`(생년월일 `19660101`) · `acq`(취득일) · `actl`(실제 재산세 내 몫, 원) · `spcs`(재산세 특례 "부"면) · `type`(주택유형 라디오 id) · `pre`(그 밖의 칸 — `["r", 라디오id]`·`["f", 칸id, 값]` 목록 · 부부공동명의 특례 칸은 `cases/E-couple-special.js`).
 
 ## 절차
 
-1. **시각** `date` — 00:00~06:00 이면 멈춘다. 저장 폴더 = `D:/tmp/<세션>-hometax/`(레포 밖).
+1. **시각** `date` — 00:00~06:00 이면 멈춘다. 저장 폴더 = `D:/tmp/<세션>-hometax/`(레포 밖) — **`mkdir -p D:/tmp/<세션>-hometax` 를 3번 전에 먼저**(3번의 `> …/srv.out` 은 셸이 서버보다 먼저 열어서, 폴더가 없으면 서버가 아예 안 뜬다).
 2. **사례 정하기** — 바뀐 식이 닿는 사례 + 안 바뀌어야 하는 대조 사례. 우리 값은 `calc-shot` 로 먼저 뽑아 둔다(화면이 낸 값을 정답으로 삼지 않는다 — 기준은 홈택스).
 3. **서버 띄우기**(백그라운드 · 토큰은 아무 글자 8자):
    ```bash
    PW_EXE=<chrome-headless-shell.exe> node .claude/skills/hometax-check/srv.js <토큰> D:/tmp/<세션>-hometax/ > D:/tmp/<세션>-hometax/srv.out 2>&1
    ```
    `nav.log` 에 `READY` 가 찍히면 다음.
-4. **이동·심기**: `sh send.sh nav.js <토큰>`(NO MENU 면 `nav2.js`) → `def.js` → `def2.js` → `def3.js` → `console-err.js`. (⚠ 파일 이름 `con.js` 는 쓰지 않는다 — `CON` 은 Windows 예약 이름이라 git 이 못 연다 · 세션 538)
-5. **사례마다** `sh send.sh cases/<사례>.js <토큰> > D:/tmp/<세션>-hometax/res<사례>.txt` — 결과 JSON 의 `result` 줄(⑥·⑦·⑫·⑬)과 그림 `ht-<이름>-3result.png` 을 남긴다. `NOPOP`·`POPEMPTY` 면 같은 사례를 한 번 더(결과 창이 본문 없이 멈추는 일이 있다).
+4. **이동·심기**(4·5·6번의 `send.sh` 는 `( cd .claude/skills/hometax-check && … )` 안에서 — 파일 경로가 스킬 폴더 기준이다): `sh send.sh nav.js <토큰>`(NO MENU 면 `nav2.js` · 그것도 NO MENU 면 8초 쉬고 `nav2.js` 한 번 더 · 그래도 안 되면 멈추고 보고) → `def.js` → `def2.js` → `def3.js` → `console-err.js`. (⚠ 파일 이름 `con.js` 는 쓰지 않는다 — `CON` 은 Windows 예약 이름이라 git 이 못 연다 · 세션 538)
+5. **사례마다** `sh send.sh cases/<사례>.js <토큰> > D:/tmp/<세션>-hometax/res<사례>.txt` — 결과 JSON 의 `result` 줄(⑥·⑦·⑫·⑬)과 그림 `ht-<이름>-3result.png` 을 남긴다. `NOPOP`·`POPEMPTY` 면 같은 사례를 한 번 더(결과 창이 본문 없이 멈추는 일이 있다) · 두 번째도 같으면 그 사례는 표에 「홈택스 값 없음」으로 적고 다음 사례로. `console-err.js` 를 보낸 뒤로는 새 창 열림이 `nav.log` 에 안 남는다(콘솔 오류만 모음 — 페이지 열기 수는 결과 JSON 의 `pages` 로 센다).
 6. **끄기·뒷정리**: `printf QUIT > q.txt && sh send.sh q.txt <토큰>` → `netstat -ano | grep -c ":18731.*LISTENING"` = 0 · `tasklist | grep -c chrome-headless-shell` = 0 · 레포 `git status --short` 빈 출력.
 7. **대조 표** — 사례 · 넣은 값 · 홈택스(⑥ ⑦ ⑫ ⑬) · 우리 · 「처음 갈리는 줄」. 갈리면 홈택스 결과 창의 줄을 위에서부터 따라가 처음 다른 칸을 적고, 공식 서식·조문의 식으로 어느 쪽이 맞는지 판정한다(숫자만 다시 넣는 검산 금지). 보고 틀 = 메모리 `reviews/s536/review-hometax.md`.
 

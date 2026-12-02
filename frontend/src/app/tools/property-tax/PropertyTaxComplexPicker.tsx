@@ -35,8 +35,8 @@ function toPyeongLabel(m2: number): string {
  *
  * 흐름: 단지 선택(즐겨찾기/비교 후보 + DB 검색) → 평형 선택 → 공시가격 자동 채움.
  *
- * 🔴 지분 이중곱 금지 — property-tax.ts:115 엔진이 이미 publishedPriceWon * ownershipRatio 를
- * 계산하므로, 여기서는 price_median(호 전체)을 그대로 넘긴다. 지분율을 또 곱하면 제곱 축소 결함.
+ * 🔴 지분 이중곱 금지 — property-tax.ts calculatePropertyTax 가 이미 지분(ownershipRatio)을 곱해
+ * 종부세 진입값과 재산세 내 몫을 계산하므로, 여기서는 price_median(호 전체)을 그대로 넘긴다. 지분율을 또 곱하면 제곱 축소 결함.
  * ownershipPercent > 0 이면 "호 전체 공시가" 경고 캡션만 띄운다.
  */
 export default function PropertyTaxComplexPicker({ ownershipPercent, publishedManwon, onFill }: Props) {
@@ -260,7 +260,7 @@ export default function PropertyTaxComplexPicker({ ownershipPercent, publishedMa
           </p>
           {ownershipPercent > 0 && (
             <p className="text-xs text-amber-700">
-              호 전체 공시가입니다 — 재산세는 본인 지분 고지 기준이니 공동명의면 지분 공시가로 직접 수정하세요
+              호 전체 공시가입니다 — 공동명의면 이 값은 그대로 두세요. 아래 칸에 넣은 지분만큼 재산세와 종부세를 계산합니다.
             </p>
           )}
         </div>

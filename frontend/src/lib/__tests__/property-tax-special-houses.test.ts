@@ -266,10 +266,11 @@ describe("calculatePropertyTax — B-3 (공동명의) × 5종 (PDF #12) × PDF #
   it("#B23-1 공동명의 50% × 일시적2주택 1채 — 안분 분자에 본인 지분 50% 만 반영", () => {
     // 본인 1주택 20억 × 50% = 10억 effectivePublished + 일시적2주택 1×5억 = 5억
     // 안분 분모 = 10억 + 5억 = 15억, 분자 = 10억, 비율 = 0.667
+    // 세션 535: 다른 세대와 함께 가진 경우만 1세대1주택자 + 5종 특례 대상(종부세법 시행령 §2의3① · 법 §8④)
     const rJoint = calculatePropertyTax(buildInput({
       publishedPriceWon: 2_000_000_000,
       ageYears: 65, holdYears: 10,
-      ownershipRatio: 0.5,
+      ownershipRatio: 0.5, coOwnerType: "other-household",
       specialHouses: { temporary2: { count: 1, publishedAverage: 50_000 } },
     }));
     // 단독명의 동일 지분 (10억 단독) + 5종 5억 → 안분 비율 = 0.667 동일
@@ -278,12 +279,36 @@ describe("calculatePropertyTax — B-3 (공동명의) × 5종 (PDF #12) × PDF #
       ageYears: 65, holdYears: 10,
       specialHouses: { temporary2: { count: 1, publishedAverage: 50_000 } },
     }));
-    // 공동명의 case는 1세대1주택자 이므로 ownership-applied + ownership-single-house-warning Notice 푸시
+    // 다른 세대 공유 + 1세대1주택 체크 → ownership-applied + ownership-single-house-warning Notice 푸시
     expect(rJoint.notes).toContain("ownership-applied");
     expect(rJoint.notes).toContain("ownership-single-house-warning");
+    expect(rJoint.notes).not.toContain("co-owner-same-household-9e");
     expect(rJoint.notes).toContain("special-houses-applied");
-    // 종부세 1주택 자격은 effectiveHousesAfterExclusion === 1 이므로 양쪽 모두 12억 공제 적용
+    // 다른 세대 공유는 1세대1주택자 → 양쪽 모두 12억 공제 적용
     expect(rJoint.comprehensiveDeduction).toBe(rSingle.comprehensiveDeduction);
+    expect(rJoint.comprehensiveDeduction).toBe(1_200_000_000);
+  });
+
+  // 세션 535: 같은 세대가 함께 가진 집은 1세대1주택자가 아니라 5종 특례주택 입력을 무시(normalize 에서 비움)
+  it("#B23-1b 공동명의 50% · 같은 세대 × 일시적2주택 1채 — 5종 무시 · 9억 공제 · 5종 안 넣은 것과 같은 값", () => {
+    const rSame = calculatePropertyTax(buildInput({
+      publishedPriceWon: 2_000_000_000,
+      ageYears: 65, holdYears: 10,
+      ownershipRatio: 0.5, coOwnerType: "same-household",
+      specialHouses: { temporary2: { count: 1, publishedAverage: 50_000 } },
+    }));
+    const rNoSpecial = calculatePropertyTax(buildInput({
+      publishedPriceWon: 2_000_000_000,
+      ageYears: 65, holdYears: 10,
+      ownershipRatio: 0.5, coOwnerType: "same-household",
+    }));
+    expect(rSame.notes).toContain("co-owner-same-household-9e");
+    expect(rSame.notes).not.toContain("ownership-single-house-warning");
+    expect(rSame.notes).not.toContain("special-houses-applied");
+    expect(rSame.notes).not.toContain("special-houses-credit-prorated");
+    expect(rSame.comprehensiveDeduction).toBe(900_000_000);
+    expect(rSame.comprehensiveTaxCredit).toBe(0);
+    expect(rSame).toEqual(rNoSpecial);
   });
 
   // #B23-2: B-5 부부 공동명의 1주택 특례 우선 적용 시 ownership ratio 강제 1.0 + 5종 안분 비활성
@@ -326,6 +351,11 @@ describe("calculatePropertyTax — B-3 (공동명의) × 5종 (PDF #12) × PDF #
       specialHousesRateApply: { inheritedRA: { count: 1 } },
     }));
     expect(r.comprehensiveTax).toBeLessThan(rFull.comprehensiveTax); // 50% 지분 → 종부세 감소
+    // 값 단언(세션 533): 다운판정 뒤 BRACKETS_2 라 기대값 표 S1(30억·지분 50%)과 같은 값
+    // 재산세 내 몫 = floor(657만 × 0.5) · 공제 = floor(3,285,000 × 864,000 / 2,970,000) = 955,636
+    expect(r.propertyTax).toBe(3_285_000);
+    expect(r.comprehensivePropertyTaxCredit).toBe(955_636);
+    expect(r.comprehensiveTax).toBe(964_364);
   });
 
   // #B23-4: 트리플 — B-3 + 5종 (PDF #12) + PDF #13 4종 동시 입력 (1세대1주택 자격, 다주택 효과는 별도)
@@ -337,7 +367,7 @@ describe("calculatePropertyTax — B-3 (공동명의) × 5종 (PDF #12) × PDF #
       houses: 1,
       isSingleHouseEligible: true,
       ageYears: 65, holdYears: 10,
-      ownershipRatio: 0.5,
+      ownershipRatio: 0.5, coOwnerType: "other-household", // 세션 535: 다른 세대 공유만 1세대1주택자
       specialHouses: { inherited: { count: 1, publishedAverage: 50_000 } },
       specialHousesRateApply: { inheritedRA: { count: 1 } },
     }));
@@ -347,5 +377,25 @@ describe("calculatePropertyTax — B-3 (공동명의) × 5종 (PDF #12) × PDF #
     expect(r.notes).toContain("rate-apply-exclusion-applied");
     expect(r.notes).toContain("rate-apply-exclusion-no-effect"); // 1주택이라 PDF #13 효과 없음
     expect(r.branch).toBe("single-house"); // 1세대1주택 자격 유지
+  });
+
+  // 세션 535: 같은 트리플을 같은 세대 공유로 → 1세대1주택자 아님 · 5종 무시 · 일반 과세(multi-house)
+  it("#B23-4b 트리플 · 같은 세대 공유 — 5종 무시 · 9억 공제 · branch multi-house", () => {
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 3_000_000_000,
+      houses: 1,
+      isSingleHouseEligible: true,
+      ageYears: 65, holdYears: 10,
+      ownershipRatio: 0.5, coOwnerType: "same-household",
+      specialHouses: { inherited: { count: 1, publishedAverage: 50_000 } },
+      specialHousesRateApply: { inheritedRA: { count: 1 } },
+    }));
+    expect(r.notes).toContain("co-owner-same-household-9e");
+    expect(r.notes).not.toContain("ownership-single-house-warning");
+    expect(r.notes).not.toContain("special-houses-applied");
+    expect(r.notes).toContain("rate-apply-exclusion-no-effect");
+    expect(r.comprehensiveDeduction).toBe(900_000_000);
+    expect(r.comprehensiveTaxCredit).toBe(0);
+    expect(r.branch).toBe("multi-house");
   });
 });

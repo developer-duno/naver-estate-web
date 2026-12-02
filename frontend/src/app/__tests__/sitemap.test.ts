@@ -94,7 +94,7 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       expect(new Set(times).size).toBeGreaterThan(1);
       // 세션 513: /terms·/privacy 도 2026-11-16 에 고쳐 홈과 같은 날이 됐다 → 비교 상대를 /help 로
       expect(byPath.get("/")!).toBeGreaterThan(byPath.get("/help")!);
-      expect(byPath.get("/privacy")!).toBe(new Date("2026-11-16").getTime());
+      expect(byPath.get("/privacy")!).toBe(new Date("2026-11-23").getTime()); // 세션 528: 개정 예고 문단을 지운 날
       expect(byPath.get("/terms")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/broker/jeonse")!).toBe(new Date("2026-11-16").getTime());
       // 세션 517 — /checklist(월세 카드)·/broker(월세 단추)는 2026-11-17
@@ -104,6 +104,12 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)·후순위 장(새 틀 띠)은 2026-11-20
       expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
       expect(byPath.get("/tools/second-mortgage")!).toBe(new Date("2026-11-20").getTime());
+      // 세션 531 — 취득세·양도세 장 안내 글 정정은 2026-11-20
+      for (const p of ["/tools/acquisition-tax", "/tools/transfer-tax"]) {
+        expect(byPath.get(p)!).toBe(new Date("2026-11-20").getTime());
+      }
+      // 세션 534 — 보유세 장 안내 글(양도세 도구의 보유 기간 세는 법 설명)을 고친 날 2026-12-01
+      expect(byPath.get("/tools/property-tax")!).toBe(new Date("2026-12-01").getTime());
       expect(byPath.get("/checklist/jeonse-tenant")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/checklist/jeonse-landlord")!).toBe(new Date("2026-11-16").getTime());
       for (const p of [

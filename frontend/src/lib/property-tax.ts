@@ -4,7 +4,7 @@
  * 로 실제 산정 — 세션 384: "단순화로 0 가정"이던 옛 주석은 v3-A ② 구현 이후 stale, 정정).
  * 손님 상담용 추정치이며 정밀 세무신고 대체 아님.
  * 권위 출처: 국세청 PDF 16개 + 지방세법(§111·§111의2·시행령 §109·§110③) + 종부세법(§8·§9·
- * 시행령 §4의2) + 합산배제 + 세율표. 조문별 상세는 property-tax-brackets.ts 참조.
+ * 시행령 §4의3) + 합산배제 + 세율표. 조문별 상세는 property-tax-brackets.ts 참조.
  */
 
 import { validateAmount } from "./brokerage";
@@ -99,9 +99,19 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     (sh?.postCompletionUnsold?.publishedAverage ?? 0) * (sh?.postCompletionUnsold?.count ?? 0)
   ) * 10000; // 만원→원
   const isSingleSpecialHouseEligible = !isSpouseJointSingle && specialHousesCount > 0; // B-5 우선: 부부 공동명의 시 안분 비활성
+  // B-3 공동명의: 입력 공시가격 = 집 한 채 전체. ratio 는 종부세 진입값(effectivePublished)과
+  // 재산세 내 몫(1단계 끝 propertyTax = 집 전체 재산세 × ratio) 모두에 적용한다(세션 533 사장님 결정 「전부 내 몫으로」).
+  // B-5 특례 적용 시: 1인 합산 납세 → ratio=1 강제 (인별 과세 우회), ownership-applied 미푸시
+  const ownershipRatio = isSpouseJointSingle ? 1 : (input.ownershipRatio ?? 1);
+  const effectivePublished = input.publishedPriceWon * ownershipRatio;
+  // 세션 535: 같은 세대가 함께 가진 집은 종부세 1세대1주택자가 아니다(시행령 §2의3① 「세대원 중 1명만」) → 각자 9억·세액공제 없음.
+  // 재산세 1주택 특례(isSingleProperty)는 그대로 — 같은 세대 공동소유는 1개 주택으로 본다(지방세법 시행령 §110의2④ 단서).
+  // 주택 수·1주택 체크는 일부러 안 본다(같은 세대 공유는 언제나 9억) — 화면은 PropertyTaxCalculator 가 2주택 이상에서 1주택 체크를 꺼서 이 조합에 못 닿는다 (세션 536)
+  const sameHouseholdShared = !isSpouseJointSingle && ownershipRatio < 1 && input.coOwnerType !== "other-household";
   // 종부세 1주택 공제: 본인 단독 1세대1주택 OR 부부 공동명의 1주택 특례 OR 5종 특례주택 자격 (PDF: 1인 합산 12억)
   // 1주택 자격 판정은 합산배제(B-2) 만 적용 — PDF #13 세율 다운판정은 자격 무관 (세율 분기만 영향)
-  const isSingleComprehensive = (input.isSingleHouseEligible || isSpouseJointSingle || isSingleSpecialHouseEligible) && effectiveHousesAfterExclusion === 1;
+  const isSingleComprehensive = (input.isSingleHouseEligible || isSpouseJointSingle || isSingleSpecialHouseEligible) &&
+    effectiveHousesAfterExclusion === 1 && !sameHouseholdShared;
   if (excludedHouses > 0) notes.push("exclusion-applied");
   if (sh) {
     if (isSingleSpecialHouseEligible) notes.push("special-houses-applied");
@@ -113,15 +123,11 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     else if (rawInput.houses !== 1) notes.push("special-houses-multi-house-blocked");
   }
 
-  // B-3 공동명의: ratio 는 종부세 진입값 (effectivePublished) 에만 적용. 재산세는 영향 없음 (사용자 입력 = 본인 지분 공시가 가정).
-  // B-5 특례 적용 시: 1인 합산 납세 → ratio=1 강제 (인별 과세 우회), ownership-applied 미푸시
-  const ownershipRatio = isSpouseJointSingle ? 1 : (input.ownershipRatio ?? 1);
-  const effectivePublished = input.publishedPriceWon * ownershipRatio;
   if (isSpouseJointSingle) {
     notes.push("spouse-joint-single-house-applied");
   } else if (ownershipRatio < 1) {
     notes.push("ownership-applied");
-    if (input.isSingleHouseEligible) notes.push("ownership-single-house-warning");
+    if (input.isSingleHouseEligible) notes.push(sameHouseholdShared ? "co-owner-same-household-9e" : "ownership-single-house-warning");
   }
 
   // B-4 법인: 종부세 단일세율 (2.7%/5.0%) + 공제 0원 + 1주택 공제·세액공제 자동 차단 (normalize 에서 isSingleHouseEligible=false 강제됨)
@@ -152,7 +158,10 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   const useSingleRate = isSingleProperty && input.publishedPriceWon <= 900_000_000;
   const propertyBrackets = useSingleRate ? PROPERTY_TAX_BRACKETS_SINGLE : PROPERTY_TAX_BRACKETS_GENERAL;
   const propertyResult = applyBracket(propertyTaxBase, propertyBrackets);
-  const propertyTax = Math.floor(propertyResult.tax);
+  // 1주택 특례(공정비율·특례세율) 판정은 집 전체 가격 그대로, 세액에만 지분을 곱한다(지방세법 §113 ③).
+  const propertyTaxWhole = Math.floor(propertyResult.tax);           // 집 한 채 전체 재산세
+  // 내 몫 재산세 (지분이 없으면 같은 값) · +1e-6 = 소수 오차로 1원 모자라는 것 보정(4,770,000 × 0.41 → 1,955,700)
+  const propertyTax = Math.floor(propertyTaxWhole * ownershipRatio + 1e-6);
   if (useSingleRate) notes.push("single-house-special-rate");
 
   // ===== 2단계: 종합부동산세 (종부세법 §8 §9) =====
@@ -174,14 +183,14 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     notes.push("consult-experts");
     return {
       branch: isCorp ? "corporation" : "below-threshold",
-      propertyTaxBase, propertyTax,
+      propertyTaxBase, propertyTaxWhole, propertyTax,
       comprehensiveDeduction, comprehensiveTaxBase: 0,
       comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
       totalTax: propertyTax, ruralTax: 0,
       grandTotal: propertyTax,
       uncappedGrandTotal: propertyTax,
       wasCapped: baseCap.wasCapped,
-      effectiveRate: input.publishedPriceWon > 0 ? propertyTax / input.publishedPriceWon : 0,
+      effectiveRate: effectivePublished > 0 ? propertyTax / effectivePublished : 0,
       appliedRate: { property: propertyResult.rate, comprehensive: 0, propertyFairMarketRatio },
       notes,
     };
@@ -201,19 +210,18 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   const compResult = applyBracket(comprehensiveTaxBase, comprehensiveBrackets);
   const comprehensiveTaxBeforeDeduction = Math.floor(compResult.tax);
 
-  // 3주택+ 25억 초과 중과 안내 (개인 + 법인 카테고리 ① 둘 다 BRACKETS_3 진입, effectiveHouses 기준)
+  // 3주택+ 과세표준 12억 초과 중과 안내 (개인 + 법인 카테고리 ① 둘 다 BRACKETS_3 진입, effectiveHouses 기준)
   const usesHeavyBrackets = !isCorp ? (effectiveHouses >= 3) : (isCorpGeneral && corpCategory === "public-charity-other" && effectiveHouses >= 3);
   if (usesHeavyBrackets && comprehensiveTaxBase > 1_200_000_000) notes.push("multi-heavy-25e");
 
-  // ===== 3단계: 공제할 재산세액 (종부세법 시행령 §4의2) — v3-A ② =====
-  // 1주택·다주택·법인 모두 적용 (KILF + 국세청 공식). 분자·분모 누진세율 (대법원 2019두39796).
+  // ===== 3단계: 공제할 재산세액 (종부세법 시행령 §4의3 ① · 시행규칙 별지 제35호서식) =====
+  // 1주택·다주택·법인 모두 적용. ⑦ = 내 몫 재산세, 식은 brackets.ts comprehensivePropertyTaxCredit 주석.
   const propertyTaxCreditAmount = comprehensivePropertyTaxCredit({
     publishedPriceWon: effectivePublished,
     comprehensiveDeduction,
     comprehensiveFmRatio: FAIR_MARKET_RATIO,
     propertyFmRatio: propertyFairMarketRatio,
     propertyTax,
-    propertyBrackets,
   });
   const comprehensiveTaxAfterPropertyCredit = Math.max(0, comprehensiveTaxBeforeDeduction - propertyTaxCreditAmount);
   if (propertyTaxCreditAmount > 0) notes.push("comprehensive-property-tax-credit");
@@ -268,7 +276,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
 
   return {
     branch: isCorp ? "corporation" : (isSingleComprehensive ? "single-house" : "multi-house"),
-    propertyTaxBase, propertyTax,
+    propertyTaxBase, propertyTaxWhole, propertyTax,
     comprehensiveDeduction, comprehensiveTaxBase,
     comprehensiveTaxBeforeDeduction,
     comprehensivePropertyTaxCredit: propertyTaxCreditAmount,
@@ -277,7 +285,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     grandTotal,
     uncappedGrandTotal,
     wasCapped: baseCap.wasCapped || cap.wasCapped,
-    effectiveRate: input.publishedPriceWon > 0 ? grandTotal / input.publishedPriceWon : 0,
+    effectiveRate: effectivePublished > 0 ? grandTotal / effectivePublished : 0,
     appliedRate: { property: propertyResult.rate, comprehensive: compResult.rate, propertyFairMarketRatio },
     notes,
   };

@@ -13,9 +13,11 @@ cloudflared.exe 가 lawbrain·luxury·sangse 등 다른 프로젝트 터널까�
 
 import logging
 import os
+import queue
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 
@@ -36,10 +38,13 @@ PID_FILE = os.path.join(SCRIPTS_DIR, "orchestrator.pid")
 # ── 타임아웃 설정 ──────────────────────────────────────────
 INITIAL_DELAY = 10  # 부팅 후 네트워크 안정화 대기 (초)
 BACKEND_HEALTH_TIMEOUT = 30
-# 첫 health 대기가 끝났는데 프로세스가 아직 살아 있으면(=부팅 중) 겹쳐 띄우지 않고 더 기다리는 시간.
-# 재부팅 직후 콜드 부팅 43초 실측(2026-09-27 01:02 — 첫 프로세스가 30초 뒤 포트를 잡아
-# 겹쳐 띄운 둘째가 10048 로 죽었다).
-BACKEND_HEALTH_GRACE = 60
+# 새로 띄운 프로세스가 health 에 한 번도 성공하지 못한 채 살아 있을 때 기다려 주는 상한(초).
+# 그 안에서는 부팅 중으로 보고 죽이지 않는다 — 2026-11-30 과부하 날 부팅 61~206초 실측 + 여유
+# (옛 「30초 + 60초」는 그 안에 못 끝나 부팅 중인 프로세스를 되풀이해 죽였다: 11-19 48번·11-30 13번).
+BACKEND_BOOT_MAX = 300
+# health 한 번의 타임아웃(초). 옛 3초는 /health 가 21초 걸린 날(11-30 10:26) 3번 연속 실패 → 재시작의 계기였다.
+HEALTH_CHECK_TIMEOUT = 10
+HEALTH_URL = f"http://127.0.0.1:{BACKEND_PORT}/health"
 WATCHDOG_INTERVAL = 30
 
 # ── 로깅 설정 ──────────────────────────────────────────────
@@ -93,41 +98,65 @@ def start_backend() -> subprocess.Popen:
         stderr=subprocess.STDOUT,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
+    proc._log_file = log_file  # 재시작 때 _terminate_proc 가 닫는다(재시작마다 핸들이 쌓이지 않게)
     logger.info(f"백엔드 프로세스 시작됨 (PID: {proc.pid})")
     return proc
 
 
-def wait_for_backend(timeout: int = BACKEND_HEALTH_TIMEOUT) -> bool:
-    """백엔드 health check 대기."""
+def wait_for_backend(timeout: int = BACKEND_HEALTH_TIMEOUT, proc=None) -> bool:
+    """백엔드 health check 대기. proc 를 주면 그 프로세스가 죽는 즉시 False(남은 시간을 안 기다림)."""
     logger.info(f"백엔드 health check 대기 (최대 {timeout}초)...")
-    url = f"http://localhost:{BACKEND_PORT}/health"
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        try:
-            resp = urllib.request.urlopen(url, timeout=3)
-            if resp.status == 200:
-                logger.info("백엔드 health check 성공")
-                return True
-        except Exception:
-            pass
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if proc is not None and proc.poll() is not None:
+            logger.error(f"백엔드 프로세스가 응답 전에 종료됨 (returncode={proc.returncode})")
+            return False
+        if _check_health():
+            logger.info("백엔드 health check 성공")
+            return True
         time.sleep(2)
     logger.error("백엔드 health check 타임아웃")
     return False
 
 
+def _wait_while_booting(proc) -> bool:
+    """방금 띄운 프로세스를 기다린다. 30초 안에 대답하면 True. 못 해도 살아 있으면 부팅 중 —
+    겹쳐 띄우지 않고 BACKEND_BOOT_MAX 까지 기다린다. 죽었으면 바로 False."""
+    started = time.monotonic()
+    if wait_for_backend(BACKEND_HEALTH_TIMEOUT, proc):
+        return True
+    if proc.poll() is not None:
+        return False
+    remaining = int(BACKEND_BOOT_MAX - (time.monotonic() - started))
+    logger.info(
+        f"백엔드 응답 대기 {BACKEND_HEALTH_TIMEOUT}초 초과 — 프로세스는 살아 있어 "
+        f"부팅 상한 {BACKEND_BOOT_MAX}초까지 기다림(겹쳐 띄우지 않음, 느린 부팅 대비)"
+    )
+    return remaining > 0 and wait_for_backend(remaining, proc)
+
+
 def _terminate_proc(proc) -> None:
-    """추적 중인 백엔드 프로세스가 살아 있으면 끝낸다(이미 죽었으면 아무것도 안 함).
+    """추적 중인 백엔드 프로세스가 살아 있으면 끝낸다(이미 죽었으면 끝내기는 건너뜀).
 
     _kill_port 는 포트를 잡은 프로세스만 죽이므로, 아직 포트를 안 잡은 채 부팅 중인
     프로세스는 놓친다 → 새로 띄운 프로세스와 겹쳐 포트 충돌(10048)이 난다. 다시 띄우기
-    전에 내 프로세스부터 끝내 한 번에 하나만 돌게 한다."""
-    if proc is None or proc.poll() is not None:
+    전에 내 프로세스부터 끝내 한 번에 하나만 돌게 한다. 끝에 start_backend 가 붙여 둔 로그 파일을 닫는다."""
+    if proc is None:
         return
-    try:
-        proc.kill()
-        proc.wait(timeout=10)
-    except Exception as e:
-        logger.warning(f"백엔드 프로세스 {proc.pid} 종료 실패: {e}")
+    if proc.poll() is None:
+        try:
+            proc.kill()
+            proc.wait(timeout=10)
+        except Exception as e:
+            logger.warning(f"백엔드 프로세스 {proc.pid} 종료 실패: {e}")
+        if proc.poll() is None:
+            logger.warning(f"백엔드 프로세스 {proc.pid} 가 10초 뒤에도 아직 살아 있음 — 포트 정리에서 다시 처리")
+    log_file = getattr(proc, "_log_file", None)
+    if log_file is not None:
+        try:
+            log_file.close()
+        except Exception:
+            pass
 
 
 def _kill_port(port: int):
@@ -161,18 +190,73 @@ def _kill_port(port: int):
     logger.warning(f"포트 {port} 해제 대기 타임아웃")
 
 
+def _still_booting(ever_healthy: bool, started_at: float) -> bool:
+    """한 번도 health 에 성공하지 못한 새 프로세스가 아직 부팅 상한 안이면 True(죽이지 않고 기다린다)."""
+    return not ever_healthy and time.monotonic() - started_at < BACKEND_BOOT_MAX
+
+
+# 감시 고리의 알림은 줄에 넣고 뒷일꾼 스레드 하나가 차례로 보낸다 — 텔레그램 한 통이 62~193초 걸린 날(11-30 등
+# SSLError 11번) 그동안 멈춘 서버를 끝내지 못하던 것을 막는다. 감시기가 끝날 때 줄에 남은 알림은 버려진다
+# (그래서 main() 의 마지막 「시작 실패」 알림만 notify 로 바로 보낸다).
+_alert_queue = queue.Queue()
+_alert_worker = None
+
+
+def _alert_loop() -> None:
+    while True:
+        text = _alert_queue.get()
+        try:
+            notify(text)
+        except Exception as e:  # 한 통이 실패해도 스레드는 살아 다음 알림을 보낸다
+            logger.warning(f"알림 보내기 실패(감시는 계속): {type(e).__name__}")
+
+
+def _notify_bg(text: str) -> None:
+    """감시 고리용 알림 — 줄에 넣고 곧바로 돌아온다(보내는 일은 뒷일꾼이 순서대로)."""
+    global _alert_worker
+    if _alert_worker is None or not _alert_worker.is_alive():
+        _alert_worker = threading.Thread(target=_alert_loop, name="alert-worker", daemon=True)
+        _alert_worker.start()
+    _alert_queue.put(text)
+
+
+def _report_restart_failure(backend_fail_count: int, critical_alerted: bool) -> tuple[int, bool]:
+    """지난 재시작이 끝내 대답하지 못했을 때(새 프로세스가 죽었거나 부팅 상한을 넘김) 알린다.
+    연속 5회면 60초 쉬고 🚨 1통(되돌려질 때까지 1번만)."""
+    logger.error("백엔드 재시작 실패")
+    _notify_bg("⚠ 백엔드 재시작 실패")
+    if backend_fail_count >= 5:
+        logger.error("연속 5회 재시작 실패 — 60초 대기 후 재시도")
+        if not critical_alerted:
+            _notify_bg("\U0001f6a8 백엔드 5회 연속 재시작 실패 — 점검 필요")
+            critical_alerted = True
+        time.sleep(60)
+        backend_fail_count = 0
+    return backend_fail_count, critical_alerted
+
+
 def watchdog(backend_proc: subprocess.Popen):
     """백엔드 생존 감시 + 자동 재시작. 다운 감지 시 텔레그램 알림.
     터널은 nssm 서비스 cloudflared-naver 가 자체 watchdog 으로 감시한다."""
-    logger.info("Watchdog 시작 (30초 간격 감시)")
+    logger.info(
+        f"Watchdog 시작 ({WATCHDOG_INTERVAL}초 간격 · health 타임아웃 {HEALTH_CHECK_TIMEOUT}초 · "
+        f"쉰 뒤 다시 판정 · 부팅 상한 {BACKEND_BOOT_MAX}초)"
+    )
     backend_fail_count = 0
     health_fail_count = 0
     critical_alerted = False  # 🚨 5회 연속 실패 알림 1회만 — 복구 시 리셋
+    down_alerted = False  # 「⚠ 백엔드 다운」을 보냈고 아직 「✅ 복구 완료」를 안 보냄
+    # 이 프로세스가 health 에 한 번이라도 성공했나 — main() 이 성공을 확인하고 넘긴 프로세스는 True 로 시작.
+    # False 인 동안(재시작으로 띄운 뒤 아직 대답 전)은 부팅 상한까지 죽이지 않는다.
+    ever_healthy = True
+    started_at = time.monotonic()
+    boot_wait_logged = False
+    fail_reported = False  # 이 프로세스의 「재시작 실패」를 이미 알림 — 다시 띄울 때 되돌린다
 
     while True:
         time.sleep(WATCHDOG_INTERVAL)
 
-        # 백엔드 다운 판정: 프로세스 종료 OR health 무응답 연속 3회
+        # 백엔드 다운 판정: 프로세스 종료 OR health 무응답 연속 3회(부팅 중이면 상한까지 봐줌)
         proc_dead = backend_proc.poll() is not None
         health_ok = _check_health()
         if health_ok:
@@ -180,48 +264,71 @@ def watchdog(backend_proc: subprocess.Popen):
         else:
             health_fail_count += 1
 
-        if proc_dead or health_fail_count >= 3:
-            backend_fail_count += 1
-            reason = "프로세스 종료" if proc_dead else "health 무응답 (hang)"
-            # 다운이 프로세스 종료면 returncode(종료 코드/신호)를 남겨 원인 단서 확보.
-            # 무로그 크래시(SIGTERM 등 신호로 죽어 트레이스백 없음) 재발 시 정상 exit vs
-            # signal kill 구분 (세션 341 반복다운 진단 안전망). 음수 = 신호(Windows 는
-            # 종료 코드 그대로), None = 아직 안 죽음(health hang 케이스).
-            rc = backend_proc.returncode if proc_dead else None
-            logger.warning(
-                f"백엔드 다운 감지 ({reason}, returncode={rc}) — 재시작 "
-                f"(연속 실패: {backend_fail_count})"
-            )
-            notify(f"⚠ 백엔드 다운 ({reason}) — 재시작 시도 중")
+        if health_ok and not proc_dead:
+            # 실패 수는 health 가 실제로 성공했을 때만 0 으로 — 재시작이 이어지면 1·2·3·4·5 로 올라 🚨 에 닿는다
+            backend_fail_count = 0
+            ever_healthy = True
+            if down_alerted:  # 재시작 30초 대기 뒤에 스스로 살아남 — 같은 다운 건에 1통만
+                _notify_bg("✅ 백엔드 복구 완료")
+                down_alerted = False
+                critical_alerted = False
+            continue
+        if not proc_dead and health_fail_count < 3:
+            continue
+        if not proc_dead and _still_booting(ever_healthy, started_at):
+            if not boot_wait_logged:
+                logger.info(
+                    f"부팅 중 — {int(time.monotonic() - started_at)}초째, 상한 {BACKEND_BOOT_MAX}초까지 기다림"
+                )
+                boot_wait_logged = True
+            continue
 
-            _terminate_proc(backend_proc)
-            _kill_port(BACKEND_PORT)
-            backend_proc = start_backend()
-            health_fail_count = 0
-            if not wait_for_backend():
-                logger.error("백엔드 재시작 실패")
-                notify("⚠ 백엔드 재시작 실패")
-                if backend_fail_count >= 5:
-                    logger.error("연속 5회 재시작 실패 — 60초 대기 후 재시도")
-                    if not critical_alerted:
-                        notify("\U0001f6a8 백엔드 5회 연속 재시작 실패 — 점검 필요")
-                        critical_alerted = True
-                    time.sleep(60)
-                    backend_fail_count = 0
-                continue
+        if not ever_healthy and not fail_reported:  # 지난 재시작이 끝내 대답 못 함 — 프로세스당 1번만 알림
+            fail_reported = True
+            rested = backend_fail_count >= 5
+            backend_fail_count, critical_alerted = _report_restart_failure(backend_fail_count, critical_alerted)
+            if rested and backend_proc.poll() is None:
+                continue  # 60초 쉬는 동안 대답하기 시작했을 수 있다 — 죽이지 않고 다음 바퀴에 다시 판정
+        backend_fail_count += 1
+        reason = "프로세스 종료" if proc_dead else "health 무응답 (hang)"
+        # 다운이 프로세스 종료면 returncode(종료 코드/신호)를 남겨 원인 단서 확보.
+        # 무로그 크래시(SIGTERM 등 신호로 죽어 트레이스백 없음) 재발 시 정상 exit vs
+        # signal kill 구분 (세션 341 반복다운 진단 안전망). 음수 = 신호(Windows 는
+        # 종료 코드 그대로), None = 아직 안 죽음(health hang 케이스).
+        rc = backend_proc.returncode if proc_dead else None
+        logger.warning(
+            f"백엔드 다운 감지 ({reason}, returncode={rc}) — 재시작 "
+            f"(연속 실패: {backend_fail_count})"
+        )
+        _notify_bg(f"⚠ 백엔드 다운 ({reason}) — 재시작 시도 중")
+        down_alerted = True
+
+        _terminate_proc(backend_proc)
+        _kill_port(BACKEND_PORT)
+        backend_proc = start_backend()
+        started_at = time.monotonic()
+        ever_healthy = False
+        boot_wait_logged = False
+        fail_reported = False
+        health_fail_count = 0
+        if wait_for_backend(BACKEND_HEALTH_TIMEOUT, backend_proc):
+            ever_healthy = True
             backend_fail_count = 0
             critical_alerted = False
-            notify("✅ 백엔드 복구 완료")
-        else:
-            backend_fail_count = 0
+            down_alerted = False
+            _notify_bg("✅ 백엔드 복구 완료")
+        elif backend_proc.poll() is None:
+            # 살아 있으면 「재시작 실패」를 알리지 않고 고리로 돌아가 부팅 상한까지 지켜본다.
+            # 죽었으면 다음 바퀴의 「프로세스 종료」 판정에서 「재시작 실패」를 알리고 다시 띄운다.
+            logger.info(
+                f"백엔드 응답 대기 {BACKEND_HEALTH_TIMEOUT}초 초과 — 프로세스는 살아 있어 부팅 상한까지 기다림"
+            )
 
 
 def _check_health() -> bool:
-    """백엔드 /health 응답 확인 (3초 타임아웃)."""
+    """백엔드 /health 응답 확인 (HEALTH_CHECK_TIMEOUT 초 · localhost 대신 127.0.0.1 로 바로)."""
     try:
-        resp = urllib.request.urlopen(
-            f"http://localhost:{BACKEND_PORT}/health", timeout=3
-        )
+        resp = urllib.request.urlopen(HEALTH_URL, timeout=HEALTH_CHECK_TIMEOUT)
         return resp.status == 200
     except Exception:
         return False
@@ -272,24 +379,22 @@ def main():
     # 나는 경우 대비, 세션 359 실측: 동시 세션 8개+로 CPU 91% 부하 시 재기동
     # 4회 중 3회 실패). watchdog(153행)과 달리 이 시점은 재시도·알림 안전망
     # 밖이라 여기서 실패하면 무통지로 스크립트가 통째로 죽는다.
-    # 첫 대기가 끝나도 프로세스가 살아 있으면 부팅 중인 것 — 겹쳐 띄우지 않고 더 기다린다
+    # 첫 대기가 끝나도 프로세스가 살아 있으면 부팅 중인 것 — 겹쳐 띄우지 않고 부팅 상한까지 기다린다
     # (2026-09-27 재부팅 직후 실사고: 포트 미점유라 _kill_port 가 놓친 첫 프로세스가 살아남아
-    # 둘째와 포트 충돌).
+    # 둘째와 포트 충돌 · 2026-11-30 과부하 날 부팅 61~206초). 재시도도 같은 규칙.
     backend_proc = start_backend()
-    ok = wait_for_backend()
-    if not ok and backend_proc.poll() is None:
-        logger.info(
-            f"백엔드 응답 대기 {BACKEND_HEALTH_TIMEOUT}초 초과 — 프로세스는 살아 있어 "
-            f"{BACKEND_HEALTH_GRACE}초 더 기다림(겹쳐 띄우지 않음, 재부팅 직후 느린 부팅 대비)"
-        )
-        ok = wait_for_backend(BACKEND_HEALTH_GRACE)
-    if not ok:
+    if not _wait_while_booting(backend_proc):
         logger.warning("백엔드 첫 시작 실패 — 프로세스·포트 정리 후 1회 재시도")
         _terminate_proc(backend_proc)
         _kill_port(BACKEND_PORT)
         backend_proc = start_backend()
-        if not wait_for_backend():
+        if not _wait_while_booting(backend_proc):
             logger.error("백엔드 시작 실패 (재시도 포함 2회) — 스크립트 종료")
+            # 포트를 아직 못 잡은 채 살아 있는 둘째는 다음 기동의 _kill_port 도 놓친다 → 종료 전에 끝낸다(알림보다 먼저)
+            try:
+                _terminate_proc(backend_proc)
+            except Exception as e:  # 끝내기가 실패해도 「시작 실패」 알림은 나가야 한다
+                logger.warning(f"종료 전 백엔드 프로세스 끝내기 실패: {type(e).__name__}")
             notify("🚨 naver-estate-web 백엔드 시작 실패 (재시도 포함 2회) — 수동 점검 필요")
             sys.exit(1)
 

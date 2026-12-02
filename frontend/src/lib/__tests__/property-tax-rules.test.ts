@@ -113,3 +113,26 @@ describe("normalizeInput — 5종 특례주택 (PDF #12, 세션 112)", () => {
     expect(r.specialHouses?.inherited).toEqual({ count: 1, publishedAverage: 30_000 });
   });
 });
+
+// 세션 535: 함께 가진 사람 — 법인 아님 · 부부 특례 아님 · 지분 < 1 일 때만 값(없으면 같은 세대)
+describe("normalizeInput — coOwnerType (함께 가진 사람)", () => {
+  const single: PropertyTaxInput = { ...baseInput, houses: 1, isSingleHouseEligible: true };
+  const sh = { temporary2: { count: 1, publishedAverage: 50_000 } };
+
+  it("지분 < 1 · 미입력 → same-household / 다른 세대 입력은 그대로", () => {
+    expect(normalizeInput({ ...single, ownershipRatio: 0.5 }).coOwnerType).toBe("same-household");
+    expect(normalizeInput({ ...single, ownershipRatio: 0.5, coOwnerType: "other-household" }).coOwnerType).toBe("other-household");
+  });
+
+  it("지분 100% · 부부 특례 · 법인 → undefined", () => {
+    expect(normalizeInput({ ...single, coOwnerType: "other-household" }).coOwnerType).toBeUndefined();
+    expect(normalizeInput({ ...single, ownershipRatio: 0.5, isSpouseJointSingleHouse: true, coOwnerType: "same-household" }).coOwnerType).toBeUndefined();
+    expect(normalizeInput({ ...single, ownershipRatio: 0.5, isCorporation: true, coOwnerType: "same-household" }).coOwnerType).toBeUndefined();
+  });
+
+  it("같은 세대 공유면 5종 특례주택 입력을 비우고, 다른 세대면 그대로 둔다", () => {
+    expect(normalizeInput({ ...single, ownershipRatio: 0.5, specialHouses: sh }).specialHouses).toBeUndefined();
+    expect(normalizeInput({ ...single, ownershipRatio: 0.5, coOwnerType: "other-household", specialHouses: sh }).specialHouses).toEqual(sh);
+    expect(normalizeInput({ ...single, specialHouses: sh }).specialHouses).toEqual(sh);
+  });
+});

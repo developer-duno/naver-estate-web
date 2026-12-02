@@ -90,13 +90,15 @@ test("single-house (공시 15억 + 1세대1주택 + 70세 + 15년) → 세액공
 });
 
 // ── 케이스 6: multi-house 분기 (공시 30억 + 3주택+) ──
-// 3주택+ + 25억 초과 → 중과 누진 진입
-test("multi-house (공시 30억 + 3주택+) → 다주택 9억 공제 + 25억 초과 중과", async ({ page }) => {
+// 3주택+ + 과세표준 12억 초과 → 중과 누진 진입
+test("multi-house (공시 30억 + 3주택+) → 다주택 9억 공제 + 과세표준 12억 초과 중과", async ({ page }) => {
   await page.goto("/tools/property-tax");
   await fillBaseInputs(page, { publishedManwon: 300_000, houses: 3 });
-  await expect(page.getByText(/다주택자.*공제 9억.*3주택.*25억 초과/)).toBeVisible();
+  // 세션 535: 분기 이름표 「다주택자 …」 → 「일반 과세 …」
+  await expect(page.getByText(/분기: 일반 과세.*공제 9억.*3주택 이상은 과세표준 12억 초과분 중과/)).toBeVisible();
   await expect(page.getByText(/일반 종부세 공제 9억/)).toBeVisible();
-  await expect(page.getByText(/3주택 이상.*25억 초과.*중과/)).toBeVisible();
+  // 안내 제목은 글자 그대로 (새 이름표에도 「3주택 이상 … 12억 초과 … 중과」가 들어 있어 정규식은 두 곳을 잡는다)
+  await expect(page.getByText("⚠ 3주택 이상 + 과세표준 12억 초과 = 중과 세율", { exact: true })).toBeVisible();
   // 세부담 상한 150% 황색 박스 항상 표시 (empty 제외)
   await expect(page.getByText(/세부담 상한 150% 미반영/).first()).toBeVisible();
 });
@@ -115,8 +117,9 @@ test("B-2 합산배제 (3주택 중 1채 임대) → exclusion-applied notice + 
 });
 
 // ── 케이스 8: B-3 공동명의 (1세대1주택 + 50%) ──
-// ownership input 50 입력 시 종부세 7.5억 < 12억 공제 → 종부세 0
-test("B-3 공동명의 (1세대1주택 + 50%) → ownership-applied + warning notice", async ({ page }) => {
+// ownership input 50 입력 시 종부세 7.5억 < 9억 공제 → 종부세 0
+// 세션 535: 「함께 가진 사람」 칸 — 처음 값 같은 세대(각자 9억 안내) → 다른 세대를 누르면 12억 조건 안내
+test("B-3 공동명의 (1세대1주택 + 50%) → ownership-applied + 함께 가진 사람 칸 + 안내 전환", async ({ page }) => {
   await page.goto("/tools/property-tax");
   await fillBaseInputs(page, {
     publishedManwon: 150_000, houses: 1, isSingleHouseEligible: true,
@@ -126,8 +129,14 @@ test("B-3 공동명의 (1세대1주택 + 50%) → ownership-applied + warning no
   await page.getByLabel(/공동명의 본인 지분/).fill("50");
   // Notices 라벨 (고유 단어 "공동명의 본인 지분 반영")
   await expect(page.getByText(/공동명의 본인 지분 반영/)).toBeVisible();
-  // single-house-warning 도 표시
-  await expect(page.getByText(/공동명의.*1세대1주택 자격.*명의자별 독립 자격/)).toBeVisible();
+  // 함께 가진 사람 칸 — 처음 값 같은 세대 → 같은 세대 안내
+  await expect(page.getByRole("group", { name: "함께 가진 사람" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "같은 세대(배우자 등)" })).toBeChecked();
+  await expect(page.getByText("같은 세대가 함께 가진 집 — 각자 9억 원 공제", { exact: true })).toBeVisible();
+  // 다른 세대를 고르면 12억 조건 안내로 바뀐다(둘이 함께 뜨지 않음)
+  await page.getByRole("radio", { name: "다른 세대 사람" }).check();
+  await expect(page.getByText("다른 세대와 함께 가진 집 — 12억 원 공제 조건", { exact: true })).toBeVisible();
+  await expect(page.getByText("같은 세대가 함께 가진 집 — 각자 9억 원 공제", { exact: true })).toHaveCount(0);
 });
 
 // ── 케이스 9: B-4 법인 (2주택 단일세율 2.7%) ──

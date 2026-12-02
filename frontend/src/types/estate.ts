@@ -142,7 +142,7 @@ export interface Article {
   /** 공식 기준값 — 매물 상세 응답에만(세션 473) */
   legal_rent_conversion_cap?: number;             // 법정 전월세 전환율 상한(%) = min(기준금리+2, 10)
   bok_base_rate?: number;                         // 한국은행 기준금리(%)
-  bok_base_rate_date?: string;                    // "2026-08-27"
+  bok_base_rate_date?: string;                    // 금통위 결정일 "YYYY-MM-DD"
   region_rent_conversion_rate?: number | null;    // 부동산원 시도 전월세전환율(%)
   region_rent_conversion_period?: string | null;  // "2026.01"
   region_rent_conversion_name?: string | null;    // 시도 짧은 이름 "경남"

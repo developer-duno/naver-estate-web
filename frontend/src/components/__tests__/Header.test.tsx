@@ -402,4 +402,28 @@ describe("Header 계산기 그룹 (모바일)", () => {
       expect(acquisitionLinks.length).toBeGreaterThanOrEqual(1);
     });
   });
+
+  // 3a 검사 후속(세션 531) — 서랍에서 지금 장의 계산기 줄만 활성 색(text-brand-orange + bg-white/10)이 붙는다
+  it("지금 장(/tools/property-tax)의 서랍 줄에만 활성 색 클래스가 붙는다", async () => {
+    nav.pathname = "/tools/property-tax";
+    try {
+      render(<Header />);
+      await waitFor(() => {
+        expect(screen.getByText("로그인")).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
+      await waitFor(() => {
+        expect(document.querySelectorAll("nav").length).toBeGreaterThan(1);
+      });
+      const drawer = document.querySelectorAll("nav")[1];
+      const current = drawer.querySelector('a[href="/tools/property-tax"]')!;
+      expect(current.classList.contains("text-brand-orange")).toBe(true);
+      expect(current.classList.contains("bg-white/10")).toBe(true);
+      const other = drawer.querySelector('a[href="/tools/acquisition-tax"]')!;
+      expect(other.classList.contains("text-brand-orange")).toBe(false);
+      expect(other.classList.contains("bg-white/10")).toBe(false);
+    } finally {
+      nav.pathname = "/";
+    }
+  });
 });

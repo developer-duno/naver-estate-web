@@ -108,7 +108,7 @@ def test_article_fields_wolse_full(db):
     assert f["article_rent_conversion_rate"] == 4.8
     assert f["article_rent_conversion_basis"] == "네이버 시세 전세가 기준(같은 평형, 2026.10.08)"
     assert (f["region_rent_conversion_rate"], f["region_rent_conversion_name"], f["region_rent_conversion_period"]) == (5.9, "경남", "2026.01")
-    assert (f["legal_rent_conversion_cap"], f["bok_base_rate"], f["bok_base_rate_date"]) == (5.0, 3.0, "2026-08-27")
+    assert (f["legal_rent_conversion_cap"], f["bok_base_rate"], f["bok_base_rate_date"]) == (5.25, 3.25, "2026-11-26")
 
 
 def test_article_fields_ambiguous_pyeong_is_none(db):
@@ -149,7 +149,7 @@ def test_article_fields_non_wolse_has_only_constants(db):
     f = article_region_fields(db, _wolse("90013", kind="전세"), c)
     assert f["region_rent_conversion_rate"] is None
     assert f["article_rent_conversion_rate"] is None
-    assert f["legal_rent_conversion_cap"] == 5.0
+    assert f["legal_rent_conversion_cap"] == 5.25
 
 
 def test_article_fields_gwangju_uses_name_not_prefix(db):
@@ -198,7 +198,7 @@ def test_article_detail_200_when_table_missing(client, db, approved_headers):
     body = res.json()
     assert body["article_no"] == "A90021"
     assert body["region_rent_conversion_rate"] is None
-    assert body["legal_rent_conversion_cap"] == 5.0
+    assert body["legal_rent_conversion_cap"] == 5.25
 
 
 def test_freshness_200_when_table_missing(client, db):

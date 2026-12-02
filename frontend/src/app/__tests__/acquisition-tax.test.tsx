@@ -42,11 +42,11 @@ describe("/tools/acquisition-tax 페이지", () => {
     expect(within(result).getByText("면책 안내")).toBeInTheDocument();
   });
 
-  it("85m² 이하 1주택 → 농특세 비과세 안내 노출", () => {
+  it("85㎡ 이하 주택 → 농특세 비과세 안내 노출", () => {
     render(<AcquisitionTaxToolPage />);
     fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "50000" } });
     const result = screen.getByRole("status");
-    expect(within(result).getByText("85m² 비과세")).toBeInTheDocument();
+    expect(within(result).getByText("85㎡ 이하 농어촌특별세 비과세")).toBeInTheDocument();
   });
 
   it("다주택 라디오 선택 시 조정대상지역 체크 활성화", () => {

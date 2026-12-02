@@ -65,10 +65,12 @@ export function singleHouseProrateBranch(input: TransferInput, gain: number): Tr
   const taxBase = Math.max(0, taxableGain - longTermDeduction - BASIC_DEDUCTION);
   const baseTax = Math.floor(applyProgressive(taxBase));
   const appliedRate = PROGRESSIVE_BRACKETS.find((b) => taxBase <= b.max)?.rate ?? 0;
+  const notes: TransferNoticeKey[] = ["disclaimer", prorateNote];
+  if (baseTax > 0) notes.push("local-income-tax");
   return buildResult({
     branch: "single-house-prorate", gain, taxableGain, longTermDeduction, taxBase,
     baseTax, totalTax: baseTax, appliedTable, appliedRate,
-    notes: ["disclaimer", prorateNote, "local-income-tax"],
+    notes,
   });
 }
 

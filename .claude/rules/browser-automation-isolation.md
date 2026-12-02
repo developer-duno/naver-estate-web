@@ -9,7 +9,7 @@
 
 (상세: .claude/rules-detail/browser-automation-isolation.md §chrome-devtools MCP 영속 프로필)
 
-## 시작 전 체크 (예외 0)
+## 시작 전 체크
 
 1. **자동화 브라우저로 대상 사이트 접속 → 로그인 상태부터 확인.**
    - 비로그인 = 분리 확인 완료, 진행.

@@ -14,11 +14,11 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 
 - 단지 화면은 로그인 벽 없이 열리고, 비로그인 API 응답은 네이버 재료 칸을 뺀다(`backend/routers/public_fields.py`). 단지·지역 화면은 2026-10-29(PR 3c-2 #782)부터 검색 색인이 열려 있다(등급 기준·스위치·AI 학습 봇 차단 = `.claude/rules/seo-metadata.md` 룰 5). 비로그인 화면은 빠진 네이버 칸을 "-"·"없음"·"실패"로 그리지 말고 그 행·상자를 숨긴다(비교표 선례 `frontend/src/app/compare/page.tsx` `NAVER_ROW_LABELS`, 세션 490).
 
-## 디자인·UX 리뉴얼 (완료 — 세션 188~244, PR 0~7 전량 머지)
+## 디자인 원칙
 
 **진실의 원천**: [docs/superpowers/specs/2026-05-20-2upekr-redesign-design.md](docs/superpowers/specs/2026-05-20-2upekr-redesign-design.md) (역사 기록·디자인 원칙 참조용).
 
-PR 0~7 전부 머지 (#28~#94). 후속 UI 작업은 spec 의 디자인 원칙을 따른다 = Claude 디자인 5색 + Pretendard 단일 + shadcn/Radix (모방 전략) + 사용자 명시 잣대 "사용자가 쓰기 쉽게"·"기능 다 만들지 말고 GitHub 가져다 쓴다" + 네이버 크롤링 IP 차단 방지.
+후속 UI 작업은 spec 의 디자인 원칙을 따른다 = Claude 디자인 5색 + Pretendard 단일 + shadcn/Radix (모방 전략) + 사용자 명시 잣대 "사용자가 쓰기 쉽게"·"기능 다 만들지 말고 GitHub 가져다 쓴다" + 네이버 크롤링 IP 차단 방지.
 
 `frontend/.claude/{ui-patterns,hooks-and-state,pages-and-mb,tools-lineup}.md` 의 UI 컴포넌트·페이지 박제는 **UI 변경 시 함께 갱신**. spec 와 drift 시 spec 우선.
 
@@ -122,20 +122,6 @@ repo 에 박혀 git 으로 전파되는 도메인 특화 자산. description 매
 
 (상세: .claude/rules-detail/CLAUDE-root.md §프로젝트 자율자산 표·안전장치)
 
-### 플랜·검증 (글로벌 스킬 — 타이핑 0 자동 발동)
-
-(상세: .claude/rules-detail/CLAUDE-root.md §플랜·검증 스킬 표)
-
-## 자율 발동 도구 (타이핑 0 — Claude 스스로 판단해 발동)
-
-**진실의 원천**: `~/.claude/rules/auto-tool-usage.md` (글로벌, 자동 로드). 사용자가 `/명령어` 를 타이핑하지 않아도 Claude 가 작업 성격을 보고 아래 스킬을 자동 발동한다. 메커니즘 = 스킬 `description` 매칭 (공식 model-invocation) + UserPromptSubmit 훅 매 턴 상기.
-
-(상세: .claude/rules-detail/CLAUDE-root.md §자율 발동 스킬 표)
-
-**역할 분리 (충돌 방지)**: goal-setting=단발 목표 / loop-goal=여러 이슈 루프 / ulw-safe=실행 안전 엔진. 한 task 에 `/goal`·`ralph`·`ulw-safe` 중 1개만 (auto-tool-usage.md §충돌 회피).
-
-(상세: .claude/rules-detail/CLAUDE-root.md §loop-goal 산출물)
-
 ## 양쪽 영향 체크리스트 (FE↔BE 동기화)
 
 ### FE → BE (frontend 변경 시 확인)
@@ -151,7 +137,3 @@ repo 에 박혀 git 으로 전파되는 도메인 특화 자산. description 매
 - [ ] serializers 변경 시 → FE `types/` 인터페이스 동기화 (필드 추가/삭제)
 - [ ] `.env` 변경 시 → `.env.local` (FE) + Vercel 환경변수 동기화
 - [ ] V021+ 마이그레이션 시 → FE 영향 검토 (테이블 컬럼 변경 시 타입·UI 영향)
-
-## 세션 종료 시 마무리
-
-**진실의 원천**: `.claude/rules/planning.md` "세션 종료 시 마무리" 섹션. 핵심 = 진행 박제는 글로벌 메모리에만 (`~/.claude/projects/.../memory/session{N}_summary.md`), CLAUDE.md 진행 박제 금지.

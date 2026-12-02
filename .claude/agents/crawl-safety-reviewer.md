@@ -1,6 +1,6 @@
 ---
 name: crawl-safety-reviewer
-description: 네이버 크롤링·crawler·routers/live 코드 변경 시 throttle 경유·IP차단 방지 룰을 검증하는 read-only 리뷰어. infra.md §IP차단 방지 절대규칙 자동 감시. Use proactively when crawler/ 또는 routers/live 코드가 변경될 때.
+description: 네이버 크롤링·crawler·routers/live 코드 변경 시 throttle 경유·IP차단 방지 룰을 검증하는 read-only 리뷰어. infra.md §IP 차단 방지 규칙 자동 감시. Use proactively when crawler/ 또는 routers/live 코드가 변경될 때.
 tools: Glob, Grep, Read
 model: opus
 effort: medium
@@ -53,6 +53,6 @@ effort: medium
 
 ## 참고
 
-- infra.md §IP차단 방지 (절대 규칙): `.claude/rules/infra.md`
+- infra.md §IP 차단 방지: `.claude/rules/infra.md`
 - codes.md §크롤 지표 컬럼: `.claude/rules/codes.md`
 - AdaptiveThrottle 구현: `backend/crawler/utils.py` — class:63 / `wait()`:79 / `on_rate_limit()`:91 / `get_shared_throttle()`:132

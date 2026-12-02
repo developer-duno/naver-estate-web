@@ -74,7 +74,7 @@ URL이 고정(api.2u.pe.kr)이므로 Vercel 재배포 불필요.
 - **처방 = 자가회복 대기 우선**(실사고 2건 29분·34분 자가회복). ⛔ 성급한 backend 재시작 금지 — 재시작은 DB 를 못 살리고, 부팅 스윕(시작 5분 경과 running 잡)이 외부 프로세스의 잡까지 cancelled 로 오염시킨다.
 - 컴퓨트 Micro→Small·V048 freshness 인덱스·UptimeRobot 5분 감시는 세션 381 에 적용 완료. "OOM 크래시"는 확정이 아니라 **가설** — 재발 시 대시보드 → Observability → Logs → Postgres Logs 에서 `out of memory`/`PANIC`/`FATAL` 원문부터 확인해 승격한다.
 
-## 텔레그램 알림 문구 — 전부 쉬운 우리말 (전 창구 공통, 예외 0)
+## 텔레그램 알림 문구 — 전부 쉬운 우리말 (전 창구 공통)
 
 > 사장님 지시(2026-09-15): *"텔레그램 알림은 일반인이 봐도 무엇이 어떻게 잘못되었는지
 > 손쉽게 알 수 있어야 해. 그 부분을 절대로 간과하면 안 돼. 어려운 말은 금지야."*
@@ -189,7 +189,7 @@ naver 의 `CHILDCARE_DETAIL_API_KEY` == mibunyang 의 `CHILDCARE_BASIC_API_KEY` 
 
 (상세: .claude/rules-detail/infra.md §네이버 크롤링 시간 분리 표)
 
-### IP 차단 방지 (절대 규칙)
+### IP 차단 방지
 
 같은 집 서버 IP 로 네이버를 크롤링하므로, 짧은 시간에 대량 요청하면 IP 가 차단된다.
 

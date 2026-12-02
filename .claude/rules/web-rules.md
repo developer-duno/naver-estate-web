@@ -69,7 +69,7 @@
 - 입력 검증: FastAPI `Query()` + `Literal[]` 사용
 - SQL 파라미터화: `text().bindparams()` 또는 ORM 조건
 
-## DON'T (절대 하지 말 것)
+## 하지 말 것
 - `<Link>`로 `<tr>` 감싸지 않기 (hydration 에러)
 - `shared/` 코드 수정하지 않기
 - 비동기 콜백에서 언마운트 체크 없이 setState 호출하지 않기

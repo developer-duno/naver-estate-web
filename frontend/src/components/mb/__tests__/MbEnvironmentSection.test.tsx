@@ -223,3 +223,21 @@ describe("MbEnvironmentSection — 대기질 3년 평균 (air_annual)", () => {
     expect(screen.queryByText(/대기질/)).not.toBeInTheDocument();
   });
 });
+
+describe("MbEnvironmentSection — 어린이집 0 은 숨긴다 (세션 542 · B55)", () => {
+  // 12-03 수집에서 창구 코드가 어긋난 시군구가 0 으로 덮였다 — 「0개」는 틀린 값이라 보육 칸을 빼고 그린다.
+  it("childcare_count 가 0 이면 보육 칸이 없다", () => {
+    const apt = makeApt({ infra: { childcare_count: 0, childcare_nearest_name: "" } });
+    render(<EnvironmentSection apartment={apt} />);
+    expect(screen.queryByText("보육")).not.toBeInTheDocument();
+    expect(screen.queryByText("어린이집 (1km)")).not.toBeInTheDocument();
+    expect(screen.queryByText("0개")).not.toBeInTheDocument();
+  });
+
+  it("childcare_count 가 1 이상이면 보육 칸이 그대로 보인다", () => {
+    const apt = makeApt({ infra: { childcare_count: 3 } });
+    render(<EnvironmentSection apartment={apt} />);
+    expect(screen.getByText("보육")).toBeInTheDocument();
+    expect(screen.getByText("어린이집 (1km)").nextElementSibling?.textContent).toBe("3개");
+  });
+});

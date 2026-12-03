@@ -3,7 +3,7 @@
 세션 40 재작성:
 - 기존 버그: params["stcode"] = "" 빈 문자열이 ERROR-100 유발 (4개월 silent failure)
 - 수정: childcare_api.py에서 stcode 키 자체 제거 → arcode만으로 시군구 전체 상세 응답
-- 시군구당 030 1회 호출 → 응답 캐싱 → 같은 시군구 단지는 재사용
+- 시군구당 030 1회 호출(짝 코드가 있으면 2회 — 세션 542) → 응답 캐싱 → 같은 시군구 단지는 재사용
 - 치명적 에러(쿼터 초과/인증 실패)는 ChildcareAPIError로 배치 중단
 """
 
@@ -43,9 +43,16 @@ def collect_childcare_data(batch_size: int = 0):
     전 단지를 돌아도 호출 상한 = 단지가 걸친 (region,gu) 조합 수 = 248개
     (2026-09-05 prod 실측) 로, CPMS 일 1,000콜 공유 쿼터 안에서 여유롭다.
     옛 배치 100 은 전 단지 한 바퀴에 30개월이 걸려 실익이 없었다(사장님 결정 2026-09-05).
+    세션 542(B55): 짝 코드가 있는 시군구(`childcare_api.CHILDCARE_ALT_CODES` 45곳)는 2콜이라
+    상한 = 248 + 45 = 293콜. 창구가 0건을 준 시군구는 값을 덮지 않고 실패로 센다.
     """
     db = SessionLocal()
-    from crawler.childcare_api import ChildcareAPI, ChildcareAPIError, resolve_sigungu_code
+    from crawler.childcare_api import (
+        ChildcareAPI,
+        ChildcareAPIError,
+        childcare_query_codes,
+        resolve_sigungu_code,
+    )
 
     job = _record_job(db, "childcare", "collect_childcare")
     try:
@@ -80,8 +87,11 @@ def collect_childcare_data(batch_size: int = 0):
         apt_ids = [row[0] for row in apts]
         infra_map = _prefetch_infra_map(db, apt_ids)
 
-        # 시군구별 어린이집 캐시: {sigungu_code: [facilities]}
-        gu_cache: dict[str, list[dict]] = {}
+        # 시군구별 어린이집 캐시: {sigungu_code: [facilities]} — None = 창구 0건·조회 실패(덮지 않음)
+        gu_cache: dict[str, list[dict] | None] = {}
+        # 값을 덮지 않은 시군구 코드 (세션 542 · B55 — 회차 끝 로그 한 줄)
+        zero_codes: list[str] = []
+        error_codes: list[str] = []
         # collected=전체 기록 수, collected_with_matches=반경 1km 내 매칭 >0인 수
         # (세션 41: empty 시군구를 count=0으로 기록해도 silent failure 감지가 무력화되지 않도록 분리)
         collected, collected_with_matches, failed = 0, 0, 0
@@ -95,23 +105,32 @@ def collect_childcare_data(batch_size: int = 0):
                     continue
 
                 if sigungu_code not in gu_cache:
+                    codes = "+".join(childcare_query_codes(sigungu_code))
                     try:
-                        gu_cache[sigungu_code] = (
-                            ChildcareAPI.get_childcare_list(sigungu_code)
-                        )
+                        found = ChildcareAPI.get_sigungu_facilities(sigungu_code)
                         logger.info(
                             "[childcare] %s %s (code=%s) → %d건",
-                            region, gu, sigungu_code, len(gu_cache[sigungu_code]),
+                            region, gu, codes, len(found),
                         )
+                        if not found:
+                            zero_codes.append(sigungu_code)
                     except ChildcareAPIError:
                         raise
                     except Exception:
-                        logger.exception("[childcare] %s API 조회 실패", sigungu_code)
-                        gu_cache[sigungu_code] = []
+                        logger.exception("[childcare] %s API 조회 실패", codes)
+                        found = []
+                        error_codes.append(sigungu_code)
+                    gu_cache[sigungu_code] = found or None
 
                 facilities = gu_cache[sigungu_code]
-                # empty facilities여도 find_nearest가 count=0 반환 → count=0으로 정상 기록
-                # (세션 41: 제주시 등 CPMS가 시군구 0건 반환하는 케이스 구제)
+                if facilities is None:
+                    # 시군구 전체가 0곳인 곳은 현실에 없다 → 0건·조회 실패는 창구 문제로 본다.
+                    # 옛 동작(빈 목록 → count=0 기록 + 갱신 시각)은 짝 코드를 몰라 0건을 받은
+                    # 광주·전남·전북·제주 등 367단지를 「어린이집 0곳」으로 덮었다(세션 542 · B55).
+                    # 그 시군구 단지는 childcare_* 칸도 갱신 시각도 안 건드리고 실패로 센다.
+                    failed += 1
+                    continue
+                # 시군구는 1건 이상인데 반경 1km 안에 0곳이면 find_nearest 가 count=0 → 정상 기록
                 result = ChildcareAPI.find_nearest(lat, lng, facilities)
 
                 infra = infra_map.get(apt_id)
@@ -152,6 +171,17 @@ def collect_childcare_data(batch_size: int = 0):
                 failed += 1
 
         db.commit()
+
+        if zero_codes:
+            logger.warning(
+                "[childcare] 창구가 0건을 준 시군구 %d곳 — 값을 덮지 않음: %s",
+                len(zero_codes), ", ".join(zero_codes),
+            )
+        if error_codes:
+            logger.warning(
+                "[childcare] 조회가 실패한 시군구 %d곳 — 값을 덮지 않음: %s",
+                len(error_codes), ", ".join(error_codes),
+            )
 
         # silent success 가드 (세션 39 + 41 재설계)
         # 매칭 >0인 단지가 0이고, 적어도 하나의 시군구를 조회한 경우 → 전역 장애

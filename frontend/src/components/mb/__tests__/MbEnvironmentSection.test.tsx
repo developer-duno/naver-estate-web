@@ -240,4 +240,10 @@ describe("MbEnvironmentSection — 어린이집 0 은 숨긴다 (세션 542 · B
     expect(screen.getByText("보육")).toBeInTheDocument();
     expect(screen.getByText("어린이집 (1km)").nextElementSibling?.textContent).toBe("3개");
   });
+
+  it("childcare_count 가 1 이어도 보인다(1곳뿐인 단지가 숨으면 안 된다)", () => {
+    const apt = makeApt({ infra: { childcare_count: 1 } });
+    render(<EnvironmentSection apartment={apt} />);
+    expect(screen.getByText("어린이집 (1km)").nextElementSibling?.textContent).toBe("1개");
+  });
 });

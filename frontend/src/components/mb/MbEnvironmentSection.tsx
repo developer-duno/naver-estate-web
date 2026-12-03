@@ -132,7 +132,9 @@ export function EnvironmentSection({ apartment: a }: { apartment: MbApartment })
         </div>
       )}
 
-      {infra?.childcare_count != null && (
+      {/* 0 은 숨긴다(세션 542 · 사장님 결정 2026-12-04) — 12-03 수집에서 창구 코드가 어긋난 34 시군구가
+          0 으로 덮여 「0개」가 틀린 값이었다(백로그 B55). 수집기 수리·다시 받기 뒤 0 표시를 되살릴지 다시 정한다. */}
+      {infra?.childcare_count != null && infra.childcare_count > 0 && (
         <div className="mb-4">
           <h4 className="text-sm font-semibold text-gray-700 mb-2">보육</h4>
           <dl className="grid grid-cols-2 md:grid-cols-4 gap-3">

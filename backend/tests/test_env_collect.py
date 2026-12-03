@@ -465,7 +465,7 @@ class TestCollectChildcareData:
         """030 응답은 받았으나 반경 내 매칭이 전무하면 CrawlJob failed 로 알린다"""
         _add_apartment(db, "APT1", "서울특별시", "강남구", lat=37.5, lng=127.0)
 
-        # 030 은 빈 리스트(시군구 0건) -> find_nearest count=0
+        # 030 은 빈 리스트(시군구 0건) -> 세션 542 부터 덮지 않고 실패로 센다(find_nearest 안 감)
         empty_nearest = {"count": 0, "nearest_dist": None, "nearest_name": "",
                          "nearest_capacity": 0, "nearest_type": "",
                          "nearest_teachers": 0}
@@ -809,3 +809,90 @@ def test_환경수집_모듈에_날짜_건너뛰기_흔적_없음():
         src = inspect.getsource(mod)
         for needle in ("_is_skip_day", "weekday(", "date.today("):
             assert needle not in src, f"{mod.__name__} 에 날짜 건너뛰기 흔적: {needle}"
+
+
+# ── 창구 0건 시군구는 값을 덮지 않는다 + 짝 코드 합치기 (세션 542 · B55) ──
+
+_OLD_CC_TIME = datetime(2026, 11, 1, 0, 0, 0)
+
+
+def _add_apt_with_childcare(db, apt_id, region, gu, lat, lng, count=5):
+    """옛 어린이집 값이 이미 들어 있는 단지 (팩토리) — 덮였는지 가르는 기준값"""
+    db.add(Apartment(id=apt_id, name=f"단지{apt_id}", region=region, gu=gu, latitude=lat, longitude=lng))
+    db.add(Infra(apartment_id=apt_id, childcare_count=count, childcare_nearest_name="옛어린이집",
+                 childcare_updated_at=_OLD_CC_TIME))
+    db.commit()
+
+
+def _cc(name, lat, lng):
+    return {"name": name, "lat": lat, "lng": lng, "capacity": 30, "type_name": "민간", "teachers": 4}
+
+
+class TestChildcareZeroGuard:
+    """광주 서구(29140 → 짝 12240)·서울 강남(11680, 짝 없음) 두 단지로 흐름 전체를 본다.
+
+    resolve·find_nearest·짝 표는 진짜, 창구(get_childcare_list)만 코드별 가짜.
+    강남은 늘 정상이라 잡이 silent failure 가드로 빠지지 않고, 실패 수 =
+    total_items - processed_items 로 「덮지 않은 단지」를 센다.
+    """
+
+    SEOUL_OK = {"11680": [_cc("강남어린이집", 37.5005, 127.0005)]}
+
+    def _run(self, db, data, errors=None):
+        _add_apt_with_childcare(db, "APT_GJ", "광주", "서구", 35.152, 126.89)
+        _add_apt_with_childcare(db, "APT_SEOUL", "서울", "강남구", 37.5, 127.0, count=1)
+        called = []
+
+        def _list(code):
+            called.append(code)
+            if errors and code in errors:
+                raise errors[code]
+            return data.get(code, [])
+
+        with patch("crawler.childcare_api.ChildcareAPI.get_childcare_list", side_effect=_list):
+            from crawler.env_childcare import collect_childcare_data
+            collect_childcare_data()
+        infra = db.get(Infra, "APT_GJ")
+        db.refresh(infra)
+        job = db.query(CrawlJob).filter_by(job_type="childcare").one()
+        return infra, job, called
+
+    def test_둘_다_0건이면_옛_값과_갱신시각_그대로_실패로_센다(self, db, caplog):
+        """③ 29140·12240 둘 다 0건 → 광주 단지 childcare_* · 갱신 시각 그대로 + 실패 1"""
+        with caplog.at_level("WARNING"):
+            infra, job, called = self._run(db, self.SEOUL_OK)
+        assert sorted(called) == ["11680", "12240", "29140"], f"짝 코드까지 1번씩 불러야 한다: {called}"
+        assert infra.childcare_count == 5, "창구 0건인데 옛 값을 0 으로 덮었다"
+        assert infra.childcare_nearest_name == "옛어린이집"
+        assert infra.childcare_updated_at == _OLD_CC_TIME, "덮지 않았는데 갱신 시각이 찍혔다"
+        assert (job.status, job.processed_items, job.total_items) == ("completed", 1, 2)
+        assert "창구가 0건을 준 시군구 1곳 — 값을 덮지 않음: 29140" in caplog.text
+
+    def test_조회_예외면_덮지_않는다(self, db, caplog):
+        """④ 조회 예외(치명 오류 아님) → 그 시군구 단지는 옛 값 그대로 + 실패 1"""
+        with caplog.at_level("WARNING"):
+            infra, job, _ = self._run(db, self.SEOUL_OK, errors={"12240": RuntimeError("응답 깨짐")})
+        assert infra.childcare_count == 5
+        assert infra.childcare_updated_at == _OLD_CC_TIME
+        assert job.total_items - job.processed_items == 1
+        assert "조회가 실패한 시군구 1곳 — 값을 덮지 않음: 29140" in caplog.text
+
+    def test_단독_짝_코드만_값이면_그_값으로_기록(self, db):
+        """② 29140 = 0건 · 12240 = 반경 안 1곳 → 광주 단지 count=1 · 갱신 시각 새로"""
+        data = {**self.SEOUL_OK, "12240": [_cc("서구어린이집", 35.1525, 126.8905)]}
+        infra, _, _ = self._run(db, data)
+        assert (infra.childcare_count, infra.childcare_nearest_name) == (1, "서구어린이집")
+        assert infra.childcare_updated_at > _OLD_CC_TIME
+
+    def test_공존_두_코드에_같은_시설이_있으면_한_번만_센다(self, db):
+        """① 두 코드가 같은 시설을 함께 돌려줘도 반경 개수는 부풀지 않는다 (2곳 → 2, 3 아님)"""
+        same = _cc("같은어린이집", 35.1521, 126.8901)
+        data = {**self.SEOUL_OK, "29140": [same], "12240": [dict(same), _cc("다른", 35.1529, 126.8909)]}
+        infra, _, _ = self._run(db, data)
+        assert infra.childcare_count == 2
+
+    def test_시군구는_있는데_반경_안_0곳이면_count_0_기록(self, db):
+        """시군구 1건 이상 + 반경 1km 안 0곳 = 확정된 참값 → count=0 + 갱신 시각 (옛 동작 유지)"""
+        infra, _, _ = self._run(db, {**self.SEOUL_OK, "12240": [_cc("먼어린이집", 35.30, 127.10)]})
+        assert infra.childcare_count == 0
+        assert infra.childcare_updated_at > _OLD_CC_TIME

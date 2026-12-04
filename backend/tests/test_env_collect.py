@@ -462,25 +462,39 @@ class TestCollectChildcareData:
         assert job.processed_items == 1
 
     def test_매칭_0건_silent_failure_감지(self, db):
-        """030 응답은 받았으나 반경 내 매칭이 전무하면 CrawlJob failed 로 알린다"""
+        """시군구 조회는 1건 이상인데 반경 1km 안 매칭이 전무하면 CrawlJob failed 로 알린다"""
         _add_apartment(db, "APT1", "서울특별시", "강남구", lat=37.5, lng=127.0)
 
-        # 030 은 빈 리스트(시군구 0건) -> 세션 542 부터 덮지 않고 실패로 센다(find_nearest 안 감)
-        empty_nearest = {"count": 0, "nearest_dist": None, "nearest_name": "",
-                         "nearest_capacity": 0, "nearest_type": "",
-                         "nearest_teachers": 0}
+        # 시설 1곳(부산 근처 — 반경 밖) -> find_nearest(진짜)가 count=0 -> collected=1, with_matches=0
+        far = [{"name": "먼곳", "lat": 35.0, "lng": 129.0, "capacity": 10, "current": 5,
+                "type_name": "민간", "teachers": 2, "status": "정상"}]
         with patch("crawler.childcare_api.resolve_sigungu_code", return_value="11680"), \
              patch("crawler.childcare_api.ChildcareAPI.get_childcare_list",
-                   return_value=[]), \
-             patch("crawler.childcare_api.ChildcareAPI.find_nearest",
-                   return_value=empty_nearest):
+                   return_value=far):
             from crawler.env_childcare import collect_childcare_data
             collect_childcare_data()
 
-        # silent failure 가드: with_matches==0 and gu_cache>0 -> failed
+        # silent failure 가드: with_matches==0 and gu_cache>0 -> failed (collected==0 으로 좁히면 completed 로 샌다)
         job = db.query(CrawlJob).filter_by(job_type="childcare").one()
         assert job.status == "failed"
         assert "매칭 0건" in job.error_message
+        assert "collected=1" in job.error_message
+
+    def test_창구_전부_0건이면_failed(self, db):
+        """시군구 조회가 0건(창구 빈 응답)뿐이면 값을 덮지 않고 CrawlJob failed 로 알린다"""
+        _add_apartment(db, "APT1", "서울특별시", "강남구", lat=37.5, lng=127.0)
+
+        with patch("crawler.childcare_api.resolve_sigungu_code", return_value="11680"), \
+             patch("crawler.childcare_api.ChildcareAPI.get_childcare_list",
+                   return_value=[]):
+            from crawler.env_childcare import collect_childcare_data
+            collect_childcare_data()
+
+        job = db.query(CrawlJob).filter_by(job_type="childcare").one()
+        assert job.status == "failed"
+        assert "매칭 0건" in job.error_message
+        assert "API empty 1개" in job.error_message
+        assert "collected=0" in job.error_message
 
     def test_시군구_코드_매핑_없으면_실패_카운트(self, db):
         """resolve_sigungu_code -> None 이면 그 단지는 failed, API 호출 안 함"""

@@ -5,11 +5,15 @@
     `CHILDCARE_ALT_CODES` 의 짝을 같이 불러 합친다. 이 스크립트는 그 표의 짝이 실제로 값을 주는지
     (특히 미실측인 전북 12곳·서귀포) 한 번에 본다.
 
-예상 호출 수 = 1 + 짝 45곳 × 2 + 2 = **93콜**(대조 강남 11680 1 · 짝마다 원래 코드와 짝 코드 1씩 ·
-    짝 모르는 계룡 44250·증평 43745 지금 코드 1씩). 429·네트워크 재시도가 붙으면 조금 더(한 코드 최대 3).
+예상 호출 수 = 1 + 짝 45곳 × 2 + 2 + 2 = **95콜**(대조 강남 11680 1 · 짝마다 원래 코드와 짝 코드 1씩 ·
+    짝 모르는 계룡 44250·증평 43745 지금 코드 1씩 · 제주 옛 북제주군 49710·남제주군 49730 1씩).
+    429·네트워크 재시도가 붙으면 조금 더(한 코드 최대 3).
     하루 1,000콜을 미분양과 나눠 쓴다 — 04:30 에 미분양이 남은 몫을 다 쓰므로 00:05~04:15 에만 돈다.
 
-쓰는 법(운영 폴더 backend 에서):
+쓰는 법:
+    합치기 전(워크트리 파일을 운영 폴더 backend 에서 runpy 로 — 워크트리엔 .env 가 없어 열쇠가 안 읽힌다):
+    ( cd /d/naver-estate-web/backend && PYTHONUTF8=1 python -c "import db.database, runpy; runpy.run_path(r'D:/naver-estate-web/.claude/worktrees/s542-b55/backend/scripts/probe_childcare_codes.py', run_name='__main__')" )
+    합친 뒤(운영 폴더 backend 에서):
     ( cd /d/naver-estate-web/backend && PYTHONUTF8=1 python scripts/probe_childcare_codes.py )
 
 종료 코드: 0 = 끝까지 · 1 = 치명 오류(쿼터·열쇠 — 그 자리에서 멈춤) · 2 = 시간 창 밖(호출 0) ·
@@ -34,20 +38,40 @@ from crawler.childcare_api import (  # noqa: E402
 
 CONTROL = [("대조: 서울 강남구(정상이어야 함)", "11680")]
 NO_PAIR = [("충남 계룡시 지금(짝 모름)", "44250"), ("충북 증평군 지금(짝 모름)", "43745")]
+JEJU_OLD = [("제주 옛 북제주군", "49710"), ("제주 옛 남제주군", "49730")]
 
 
 def build_probes() -> list[tuple[str, str]]:
-    """(설명, 코드) 목록 — 대조 1 + 짝마다 원래·짝 2 + 짝 모르는 곳 2"""
+    """(설명, 코드) 목록 — 대조 1 + 짝마다 원래·짝 2 + 짝 모르는 곳 2 + 제주 옛 코드 2"""
     names = {code: f"{region} {gu}" for region, m in _load_sigungu_map().items() for gu, code in m.items()}
     probes = list(CONTROL)
     for code, alt in CHILDCARE_ALT_CODES.items():
         name = names.get(code, code)
         probes += [(f"{name} 코드표", code), (f"{name} 짝", alt)]
-    return probes + NO_PAIR
+    return probes + NO_PAIR + JEJU_OLD
 
 
-def main() -> int:
-    now = datetime.datetime.now()
+def _has_xy(r: dict) -> bool:
+    return bool((r.get("la") or "").strip() and (r.get("lo") or "").strip())
+
+
+def first_addr(raw: list[dict]) -> str:
+    """첫 item(좌표 있는 줄 우선)의 주소·시군구 값 앞 30자 — 없으면 「-」.
+
+    칸 이름 미확인(추정): 응답 태그 중 이름(소문자로 바꿔)에 addr 또는 sigun 이 든 첫 칸(빈 값은 건너뜀).
+    """
+    if not raw:
+        return "-"
+    item = ([r for r in raw if _has_xy(r)] or raw)[0]
+    for key, val in item.items():
+        low = key.lower()
+        if ("addr" in low or "sigun" in low) and (val or "").strip():
+            return val.strip()[:30]
+    return "-"
+
+
+def main(now: datetime.datetime | None = None) -> int:
+    now = now or datetime.datetime.now()
     if not (datetime.time(0, 5) <= now.time() <= datetime.time(4, 15)):
         print(f"지금 {now:%H:%M} — 00:05~04:15 에만 돌린다(미분양 04:30 하루 할당 소진 · 그 뒤엔 쿼터 오류만 남) · 호출 0")
         return 2
@@ -57,19 +81,22 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     probes = build_probes()
     print(f"부를 코드 {len(probes)}개")
-    print("설명 | 코드 | 받은 줄 | 좌표 있는 줄")
+    print("설명 | 코드 | 받은 줄 | 좌표 있는 줄 | 주소 첫 값")
     zero_pairs: list[str] = []
+    xy_by_code: dict[str, int] = {}
     for label, code in probes:
         try:
             raw = ChildcareAPI._call_api({"arcode": code})
         except ChildcareAPIError as e:
             print(f"{label} | {code} | 치명 오류(쿼터·열쇠) — 멈춤: {str(e)[:60]}")
             return 1
-        with_xy = sum(1 for r in raw if (r.get("la") or "").strip() and (r.get("lo") or "").strip())
-        print(f"{label} | {code} | {len(raw)} | {with_xy}")
+        with_xy = sum(1 for r in raw if _has_xy(r))
+        xy_by_code[code] = with_xy
+        print(f"{label} | {code} | {len(raw)} | {with_xy} | {first_addr(raw)}")
         if label.endswith(" 짝") and with_xy == 0:
             zero_pairs.append(code)
     print(f"좌표 있는 줄이 0 인 짝 코드 {len(zero_pairs)}개: {', '.join(zero_pairs) or '없음'}")
+    print("제주 옛 코드 좌표 있는 줄: " + " · ".join(f"{c} {xy_by_code.get(c, 0)}" for _, c in JEJU_OLD))
     return 0
 
 

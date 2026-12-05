@@ -55,18 +55,26 @@ def _has_xy(r: dict) -> bool:
     return bool((r.get("la") or "").strip() and (r.get("lo") or "").strip())
 
 
-def first_addr(raw: list[dict]) -> str:
-    """첫 item(좌표 있는 줄 우선)의 주소·시군구 값 앞 30자 — 없으면 「-」.
+_ADDR_FIRST = {"craddr": 0, "sigunname": 1}
 
-    칸 이름 미확인(추정): 응답 태그 중 이름(소문자로 바꿔)에 addr 또는 sigun 이 든 첫 칸(빈 값은 건너뜀).
+
+def _addr_keys(item: dict) -> list[str]:
+    """이름(소문자로 바꿔)에 addr 또는 sigun 이 든 칸 — craddr → sigunname → 나머지(응답 순서)"""
+    keys = [k for k in item if "addr" in k.lower() or "sigun" in k.lower()]
+    return sorted(keys, key=lambda k: _ADDR_FIRST.get(k, 2))
+
+
+def first_addr(raw: list[dict]) -> str:
+    """주소·시군구 값 앞 30자 — 좌표 있는 item 들 → 나머지 item 들 순서로 훑어 처음 찾은 값, 없으면 「-」.
+
+    12-06 실측 확정(craddr·sigunname): 주소 = craddr · 시군구 = sigunname(빈 값은 건너뜀).
+    표 한 줄이 안 깨지게 줄바꿈·공백 묶음은 공백 하나로, `|` 는 `/` 로 바꾼다.
     """
-    if not raw:
-        return "-"
-    item = ([r for r in raw if _has_xy(r)] or raw)[0]
-    for key, val in item.items():
-        low = key.lower()
-        if ("addr" in low or "sigun" in low) and (val or "").strip():
-            return val.strip()[:30]
+    for item in [r for r in raw if _has_xy(r)] + [r for r in raw if not _has_xy(r)]:
+        for key in _addr_keys(item):
+            val = (item[key] or "").strip()
+            if val:
+                return " ".join(val.split()).replace("|", "/")[:30]
     return "-"
 
 

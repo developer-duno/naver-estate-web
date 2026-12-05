@@ -235,6 +235,11 @@ def _report_restart_failure(backend_fail_count: int, critical_alerted: bool) -> 
     return backend_fail_count, critical_alerted
 
 
+def _log_recovery(down_at: float, restart_count: int) -> None:
+    """복구를 로그에도 남긴다 — 텔레그램이 못 나가는 날(SSLError)에도 서버가 몇 초 못 썼는지 잴 수 있게(B56 ②)."""
+    logger.info(f"백엔드 복구 완료 — 다운 판정부터 {int(time.monotonic() - down_at)}초 (재시작 {restart_count}번)")
+
+
 def watchdog(backend_proc: subprocess.Popen):
     """백엔드 생존 감시 + 자동 재시작. 다운 감지 시 텔레그램 알림.
     터널은 nssm 서비스 cloudflared-naver 가 자체 watchdog 으로 감시한다."""
@@ -246,6 +251,8 @@ def watchdog(backend_proc: subprocess.Popen):
     health_fail_count = 0
     critical_alerted = False  # 🚨 5회 연속 실패 알림 1회만 — 복구 시 리셋
     down_alerted = False  # 「⚠ 백엔드 다운」을 보냈고 아직 「✅ 복구 완료」를 안 보냄
+    down_at = 0.0  # 이번 다운 건을 처음 판정한 시각(monotonic) — 같은 건 안에서 재시작을 거듭해도 그대로
+    restart_count = 0  # 이번 다운 건에서 띄운 횟수
     # 이 프로세스가 health 에 한 번이라도 성공했나 — main() 이 성공을 확인하고 넘긴 프로세스는 True 로 시작.
     # False 인 동안(재시작으로 띄운 뒤 아직 대답 전)은 부팅 상한까지 죽이지 않는다.
     ever_healthy = True
@@ -269,6 +276,7 @@ def watchdog(backend_proc: subprocess.Popen):
             backend_fail_count = 0
             ever_healthy = True
             if down_alerted:  # 재시작 30초 대기 뒤에 스스로 살아남 — 같은 다운 건에 1통만
+                _log_recovery(down_at, restart_count)
                 _notify_bg("✅ 백엔드 복구 완료")
                 down_alerted = False
                 critical_alerted = False
@@ -301,11 +309,15 @@ def watchdog(backend_proc: subprocess.Popen):
             f"(연속 실패: {backend_fail_count})"
         )
         _notify_bg(f"⚠ 백엔드 다운 ({reason}) — 재시작 시도 중")
+        if not down_alerted:  # 이번 다운 건의 첫 판정 — 시각을 잡고 띄운 횟수를 새로 센다
+            down_at = time.monotonic()
+            restart_count = 0
         down_alerted = True
 
         _terminate_proc(backend_proc)
         _kill_port(BACKEND_PORT)
         backend_proc = start_backend()
+        restart_count += 1
         started_at = time.monotonic()
         ever_healthy = False
         boot_wait_logged = False
@@ -316,6 +328,7 @@ def watchdog(backend_proc: subprocess.Popen):
             backend_fail_count = 0
             critical_alerted = False
             down_alerted = False
+            _log_recovery(down_at, restart_count)
             _notify_bg("✅ 백엔드 복구 완료")
         elif backend_proc.poll() is None:
             # 살아 있으면 「재시작 실패」를 알리지 않고 고리로 돌아가 부팅 상한까지 지켜본다.

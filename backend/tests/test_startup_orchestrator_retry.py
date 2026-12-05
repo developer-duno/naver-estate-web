@@ -772,6 +772,22 @@ def test_t7b_self_recovery_next_tick_logs_seconds_since_first_down(orch, monkeyp
     assert _n(notes, _OK) == 1
 
 
+def test_t7c_second_down_case_restarts_clock_and_count(orch, monkeypatch, caplog):
+    """T7c(B56 ② · 검사 rv-c 🟡): 복구 뒤 새 다운 건이 오면 시각·횟수를 새로 잡는다(옛 시각·누적 횟수가 남지 않음).
+    첫 건: 180초 다운 → p1 이 5초 뒤 대답 = 6초 · 1번 / 둘째 건: p1 이 100초 뒤 hang → 다시 띄운 p2 가 7초 뒤 대답 = 8초 · 1번."""
+    clock = Clock()
+    p1 = SimProc(2, clock, ready_after=5, hang_after=100)
+    p2 = SimProc(3, clock, ready_after=7)
+    first, later = _hang_then(clock, [p1, p2])
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=16)
+
+    with caplog.at_level(logging.INFO, logger="startup"):
+        _run_watchdog(orch, first)
+
+    assert starts == [p1, p2]
+    assert _recovery_logs(caplog) == [f"{_RECOVERY_LOG}6초 (재시작 1번)", f"{_RECOVERY_LOG}8초 (재시작 1번)"]
+
+
 def test_t16_alert_worker_returns_at_once_keeps_order_and_survives_errors(orch, monkeypatch):
     """T16: 감시 고리의 알림(_notify_bg)은 보내기가 막혀 있어도 곧바로 돌아오고, 뒷일꾼이 넣은 순서대로 보낸다 ·
     한 통이 예외를 내도 뒷일꾼은 죽지 않고 다음 알림을 보낸다. (텔레그램 실패 한 통이 감시를 62~193초 붙잡던 것)"""

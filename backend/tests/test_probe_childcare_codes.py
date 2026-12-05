@@ -28,7 +28,7 @@ def _run(fake, monkeypatch, capsys):
 
 
 def _item(addr: str | None = None, xy: bool = True) -> dict:
-    """창구 응답 item 한 개 팩토리 — 주소 칸 이름은 추정(craddr)"""
+    """창구 응답 item 한 개 팩토리 — 주소 칸 이름 craddr(12-06 실측 확정)"""
     item = {"crname": "가나어린이집", "la": "37.5" if xy else "", "lo": "127.0" if xy else ""}
     if addr is not None:
         item["craddr"] = addr
@@ -76,3 +76,38 @@ def test_시간_창_밖이면_호출_0(monkeypatch, capsys, hour):
     with patch.object(probe.ChildcareAPI, "_call_api") as mock_call:
         assert probe.main(now=datetime.datetime(2026, 12, 5, hour, 30)) == 2
     mock_call.assert_not_called()
+
+
+def test_빈_주소_칸은_건너뛰고_다음_칸(monkeypatch, capsys):
+    """craddr 가 공백뿐이면 건너뛰고 sigunname 값을 쓴다(빈 값 건너뛰기 — 검사관 변이 V6 구멍)"""
+    item = {**_item("   "), "sigunname": "강남구"}
+    _, _, out = _run(lambda c: [item] if c == "11680" else [], monkeypatch, capsys)
+
+    assert next(x for x in out if "| 11680 |" in x).endswith("| 1 | 1 | 강남구")
+
+
+def test_좌표_있는_item_에_주소가_없으면_다른_item_주소(monkeypatch, capsys):
+    """좌표 있는 item 에 주소 칸이 없어도 좌표 없는 item 의 주소를 찾아 쓴다(「-」 아님)"""
+    def fake(c):
+        return [_item("좌표없는주소", xy=False), _item()] if c == "11680" else []
+
+    _, _, out = _run(fake, monkeypatch, capsys)
+
+    assert next(x for x in out if "| 11680 |" in x).endswith("| 2 | 1 | 좌표없는주소")
+
+
+def test_주소에_세로줄_줄바꿈이_있어도_표_한_줄(monkeypatch, capsys):
+    """주소의 `|` 는 `/` 로, 줄바꿈은 공백으로 — 표 줄이 갈라지거나 칸이 늘지 않는다"""
+    _, _, out = _run(lambda c: [_item("서울|강남\n구\r동")] if c == "11680" else [], monkeypatch, capsys)
+
+    line = next(x for x in out if "| 11680 |" in x)
+    assert line == "대조: 서울 강남구(정상이어야 함) | 11680 | 1 | 1 | 서울/강남 구 동"
+    assert len(out) == 2 + 95 + 2  # 머리 두 줄 + 코드 95줄 + 끝 두 줄 — 조각 줄이 안 생긴다
+
+
+def test_주소와_시군구가_둘_다_있으면_주소_먼저(monkeypatch, capsys):
+    """같은 item 에 sigunname 이 craddr 보다 앞에 와도 craddr 값을 쓴다(검사관 rv-a 변이 V1 구멍)"""
+    item = {"sigunname": "강남구", **_item("서울 강남구 X")}
+    _, _, out = _run(lambda c: [item] if c == "11680" else [], monkeypatch, capsys)
+
+    assert next(x for x in out if "| 11680 |" in x).endswith("| 1 | 1 | 서울 강남구 X")

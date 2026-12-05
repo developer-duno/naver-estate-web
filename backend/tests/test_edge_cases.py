@@ -40,12 +40,17 @@ def _add_article(db, no, cpx="C001", trade="m", price=50000, active=True, **kw):
 
 # === 1. Concurrency ===
 
-def test_cache_ttl_boundary():
+def test_cache_ttl_boundary(monkeypatch):
+    # 시각을 밖에서 넣는다 — 실제 sleep 은 PC 부하에 따라 늘어 경계가 흔들린다(B58)
+    clock = [1000.0]
+    monkeypatch.setattr("services.cache.time.time", lambda: clock[0])
     cache = TTLCache(ttl=1)
     cache.set("k", "v")
-    time.sleep(0.9)
+    clock[0] = 1000.9
     assert cache.get("k") == "v"
-    time.sleep(0.2)
+    clock[0] = 1001.0  # 정확히 ttl 이 지난 순간부터 만료
+    assert cache.get("k") is None
+    clock[0] = 1001.1
     assert cache.get("k") is None
 
 

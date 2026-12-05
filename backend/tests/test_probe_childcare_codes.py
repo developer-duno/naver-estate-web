@@ -103,3 +103,11 @@ def test_주소에_세로줄_줄바꿈이_있어도_표_한_줄(monkeypatch, cap
     line = next(x for x in out if "| 11680 |" in x)
     assert line == "대조: 서울 강남구(정상이어야 함) | 11680 | 1 | 1 | 서울/강남 구 동"
     assert len(out) == 2 + 95 + 2  # 머리 두 줄 + 코드 95줄 + 끝 두 줄 — 조각 줄이 안 생긴다
+
+
+def test_주소와_시군구가_둘_다_있으면_주소_먼저(monkeypatch, capsys):
+    """같은 item 에 sigunname 이 craddr 보다 앞에 와도 craddr 값을 쓴다(검사관 rv-a 변이 V1 구멍)"""
+    item = {"sigunname": "강남구", **_item("서울 강남구 X")}
+    _, _, out = _run(lambda c: [item] if c == "11680" else [], monkeypatch, capsys)
+
+    assert next(x for x in out if "| 11680 |" in x).endswith("| 1 | 1 | 서울 강남구 X")

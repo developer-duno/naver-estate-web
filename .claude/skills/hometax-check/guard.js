@@ -8,6 +8,7 @@ const MIN_TOKEN = 16;
 function resolveToken(arg, dir) {
   if (typeof arg === "string" && arg.length >= MIN_TOKEN) return { token: arg, generated: false, short: false };
   const token = crypto.randomBytes(16).toString("hex");
+  // mode 0o600 은 Windows 에선 무시된다(Node 문서 · 읽기 전용 여부만 반영) — 저장 폴더를 사용자 폴더(레포 밖)에 두는 것이 실제 방어
   fs.writeFileSync(dir + "token.txt", token + "\n", { mode: 0o600 });
   return { token, generated: true, short: !!arg && arg !== "-" };
 }

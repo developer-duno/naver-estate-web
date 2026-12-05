@@ -179,3 +179,23 @@ describe("MbInfraOverlay — dist 단위 변환 경계", () => {
     expect(screen.getByText("1.0km")).toBeInTheDocument();
   });
 });
+
+describe("MbInfraOverlay — 어린이집 0 은 값 없음 (세션 542 · B55)", () => {
+  it("childcare_count 가 0 이고 이름이 비면 '정보 없음'을 보이고 '0개'는 안 보인다", () => {
+    const apt = detailApt({
+      infra: { childcare_count: 0, childcare_nearest_name: "", childcare_nearest_dist: undefined },
+    } as Partial<MbApartment>);
+    render(<MbInfraOverlay apt={apt} layer="childcare" />);
+    expect(screen.getByText(/이 단지는 해당 정보가 없습니다/)).toBeInTheDocument();
+    expect(screen.queryByText("0개")).not.toBeInTheDocument();
+  });
+
+  it("childcare_count 가 1 이면 '1개'를 그대로 보인다", () => {
+    const apt = detailApt({
+      infra: { childcare_count: 1, childcare_nearest_name: "햇빛어린이집", childcare_nearest_dist: 300 },
+    } as Partial<MbApartment>);
+    render(<MbInfraOverlay apt={apt} layer="childcare" />);
+    expect(screen.getByText("주변 어린이집")).toBeInTheDocument();
+    expect(screen.getByText("1개")).toBeInTheDocument();
+  });
+});

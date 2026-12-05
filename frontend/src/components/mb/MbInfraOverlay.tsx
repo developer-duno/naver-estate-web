@@ -98,7 +98,9 @@ function AirInfo({ apt, loading, error }: LayerProps) {
 }
 
 function ChildcareInfo({ apt, loading, error }: LayerProps) {
-  const count = apt.infra?.childcare_count;
+  // 0 은 값 없음으로 다룬다(세션 542 · 백로그 B55 — 창구 코드 결함으로 0 이 틀린 값) → 「해당 정보가 없습니다」
+  const rawCount = apt.infra?.childcare_count;
+  const count = rawCount ? rawCount : null;
   const dist = apt.infra?.childcare_nearest_dist;
   const name = apt.infra?.childcare_nearest_name;
   if (count == null && !name) return error ? errorRow() : loading ? loadingRow() : noData();

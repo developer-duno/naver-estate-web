@@ -1,6 +1,6 @@
 // 홈택스 조사용 단일 브라우저 조종 서버 (127.0.0.1 전용 · 새 격리 context · 쿠키/저장소 미열람) — s535·s536 srv.js 를 스킬로 옮김
 // 쓰는 법: node srv.js <토큰 16자 이상 | -> <저장 폴더(끝에 /)>   · 환경 변수 PW_EXE(브라우저 exe) · PW_MODULES(node_modules 폴더)
-// 토큰을 안 주거나 짧으면 무작위 토큰을 만들어 표준 출력과 <저장 폴더>/token.txt 에 적는다 · 요청은 POST "/" + X-Token 머리만 받는다(브라우저 요청 403)
+// 토큰을 안 주거나 짧으면 무작위 토큰을 만들어 <저장 폴더>/token.txt 에만 적는다(표준 출력엔 값을 안 찍는다 — srv.out 에 남지 않게) · 요청은 POST "/" + X-Token 머리만 받는다(브라우저 요청 403)
 const http = require("http");
 const fs = require("fs");
 const { resolveToken, checkRequest, MIN_TOKEN } = require("./guard.js");
@@ -11,7 +11,7 @@ fs.mkdirSync(DIR, { recursive: true });
 const tok = resolveToken(process.argv[2], DIR);
 const TOKEN = tok.token;
 if (tok.short) console.log("경고: 토큰이 " + MIN_TOKEN + "자보다 짧아 쓰지 않고 무작위 토큰을 만들었습니다");
-if (tok.generated) console.log("TOKEN " + TOKEN + " (" + DIR + "token.txt 에도 적음)");
+if (tok.generated) console.log("TOKEN 만듦 (" + DIR + "token.txt 에 적음)");
 globalThis.__nav = 0;
 globalThis.__dlg = [];
 globalThis.__acceptRe = /세액계산 하시겠습니까/;

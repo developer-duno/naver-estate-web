@@ -1,12 +1,17 @@
 // 홈택스 조사용 단일 브라우저 조종 서버 (127.0.0.1 전용 · 새 격리 context · 쿠키/저장소 미열람) — s535·s536 srv.js 를 스킬로 옮김
-// 쓰는 법: node srv.js <토큰> <저장 폴더(끝에 /)>   · 환경 변수 PW_EXE(브라우저 exe) · PW_MODULES(node_modules 폴더)
+// 쓰는 법: node srv.js <토큰 16자 이상 | -> <저장 폴더(끝에 /)>   · 환경 변수 PW_EXE(브라우저 exe) · PW_MODULES(node_modules 폴더)
+// 토큰을 안 주거나 짧으면 무작위 토큰을 만들어 표준 출력과 <저장 폴더>/token.txt 에 적는다 · 요청은 POST "/" + X-Token 머리만 받는다(브라우저 요청 403)
 const http = require("http");
 const fs = require("fs");
+const { resolveToken, checkRequest, MIN_TOKEN } = require("./guard.js");
 const { chromium } = require((process.env.PW_MODULES || "D:/naver-estate-web/frontend/node_modules") + "/playwright-core");
 const EXE = process.env.PW_EXE || "C:/Users/user/AppData/Local/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-win64/chrome-headless-shell.exe";
-const TOKEN = process.argv[2] || "x";
 const DIR = process.argv[3] || "D:/tmp/hometax/";
 fs.mkdirSync(DIR, { recursive: true });
+const tok = resolveToken(process.argv[2], DIR);
+const TOKEN = tok.token;
+if (tok.short) console.log("경고: 토큰이 " + MIN_TOKEN + "자보다 짧아 쓰지 않고 무작위 토큰을 만들었습니다");
+if (tok.generated) console.log("TOKEN " + TOKEN + " (" + DIR + "token.txt 에도 적음)");
 globalThis.__nav = 0;
 globalThis.__dlg = [];
 globalThis.__acceptRe = /세액계산 하시겠습니까/;
@@ -28,7 +33,8 @@ globalThis.__acceptRe = /세액계산 하시겠습니까/;
   context.on("page", (p) => { fs.appendFileSync(DIR + "nav.log", "NEWPAGE\n"); hook(p); });
   const shot = async (name, full) => { await page.screenshot({ path: DIR + name, fullPage: !!full }); return name; };
   const server = http.createServer(async (req, res) => {
-    if (req.url !== "/" + TOKEN) { res.writeHead(404); return res.end(); }
+    const code = checkRequest(req, TOKEN);
+    if (code) { res.writeHead(code); return res.end(); }
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", async () => {

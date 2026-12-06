@@ -474,3 +474,37 @@ def test_collect_officetel_presale_address_missing_is_none(db):
         .first()
     )
     assert job.status == "completed"
+
+
+# ── 창구 실패 = failed, 진짜 0건 = completed (세션 548 · B55) ──
+# 옛 _call 은 창구 실패(None)를 빈 결과로 바꿔 이 잡이 「완료 0/0」으로 끝나고 알림이 없었다.
+# fetch_* 는 진짜로 두고 창구(call_api)만 가짜로 둔다.
+
+
+def _run_officetel_with_call_api(resp):
+    from crawler.applyhome_officetel_api import ApplyhomeOfficetelAPI
+    from crawler.service_applyhome_officetel import collect_officetel_presale
+
+    with (
+        patch.dict(os.environ, {"PUBLIC_DATA_API_KEY": "fake-key-for-test"}),
+        patch.object(ApplyhomeOfficetelAPI, "call_api", return_value=resp),
+    ):
+        collect_officetel_presale(scheduler_job_id="test_officetel")
+
+
+def _last_officetel_job(db):
+    return db.query(CrawlJob).filter(CrawlJob.job_type == "officetel_presale").order_by(CrawlJob.id.desc()).first()
+
+
+def test_창구_응답_없음이면_failed_우리말_사유(db):
+    _run_officetel_with_call_api(None)
+    job = _last_officetel_job(db)
+    assert job.status == "failed"
+    assert job.error_message == "청약홈 창구 응답 없음(오피스텔 공고 상세) — 키·한도·접속 확인"
+
+
+def test_정상_응답_0건이면_completed(db):
+    _run_officetel_with_call_api({"data": [], "totalCount": 0})
+    job = _last_officetel_job(db)
+    assert job.status == "completed"
+    assert job.total_items == 0

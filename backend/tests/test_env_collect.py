@@ -146,6 +146,101 @@ class TestCollectEmergencyData:
         assert job.processed_items == 1
 
 
+# ── collect_emergency_data 목록 덜 받음 = 덮어쓰기 0 (세션 548 · B55) ──
+
+
+class TestEmergencyPartialListNoOverwrite:
+    """진짜 get_emergency_list 를 거쳐(창구 call_api 만 가짜) 덜 받은 회차가 infra 를 안 건드리는지."""
+
+    _OLD = datetime(2026, 11, 2, 3, 0, 0)
+
+    @classmethod
+    def _add_with_existing(cls, db):
+        db.add(Apartment(id="APT1", name="단지APT1", region="서울특별시", gu="강남구",
+                         latitude=37.5, longitude=127.0))
+        db.add(Infra(apartment_id="APT1", emergency_hospital=7, emergency_hospital_dist=321.0,
+                     emergency_beds=12, emergency_level="지역응급의료센터",
+                     emergency_updated_at=cls._OLD))
+        db.commit()
+
+    @staticmethod
+    def _page(n, start, total):
+        items = [{"dutyName": f"병원{i}", "hpid": f"H{i}", "dutyAddr": "서울", "dutyEmclsName": "x",
+                  "wgs84Lat": 37.5, "wgs84Lon": 127.0} for i in range(start, start + n)]
+        return {"response": {"header": {"resultCode": "00"},
+                             "body": {"items": {"item": items}, "totalCount": total}}}
+
+    @staticmethod
+    def _run(pages):
+        from crawler.emergency_api import EMERGENCY_LIST_URL, EmergencyAPI
+
+        def _call(url, params):
+            if url != EMERGENCY_LIST_URL:
+                return None  # 병상 op 실패 — 목록은 계속(병상만 None)
+            return pages.get(int(params["pageNo"]))
+
+        with patch.object(EmergencyAPI, "call_api", side_effect=_call):
+            from crawler.env_emergency import collect_emergency_data
+            collect_emergency_data()
+
+    def _assert_untouched(self, db):
+        infra = db.get(Infra, "APT1")
+        db.refresh(infra)
+        assert (infra.emergency_hospital, infra.emergency_hospital_dist) == (7, 321.0)
+        assert (infra.emergency_beds, infra.emergency_level) == (12, "지역응급의료센터")
+        assert infra.emergency_updated_at == self._OLD
+
+    def test_중간_쪽_실패면_failed_우리말_infra_그대로(self, db):
+        self._add_with_existing(db)
+        self._run({1: self._page(100, 0, 250), 2: self._page(100, 100, 250), 3: None})
+
+        self._assert_untouched(db)
+        job = db.query(CrawlJob).filter_by(job_type="emergency").one()
+        assert job.status == "failed"
+        assert job.error_message == "응급의료기관 목록을 끝까지 못 받음 (받은 줄 200 / 전체 250) — 덮어쓰지 않음"
+
+    def test_중간_쪽_오류_봉투도_failed_infra_그대로(self, db):
+        self._add_with_existing(db)
+        envelope = {"response": {"header": {"resultCode": "22", "resultMsg": "LIMITED"}, "body": {}}}
+        self._run({1: self._page(100, 0, 250), 2: envelope})
+
+        self._assert_untouched(db)
+        job = db.query(CrawlJob).filter_by(job_type="emergency").one()
+        assert job.status == "failed"
+        assert "끝까지 못 받음 (받은 줄 100 / 전체 250)" in job.error_message
+
+    def test_2쪽_body_null_이어도_failed_infra_그대로(self, db):
+        """검사관 🟠1 재현 꼴 — 2쪽이 resultCode 00 + body null 이면 옛 판은 total 이 0 으로 덮여 completed + 덮어씀."""
+        self._add_with_existing(db)
+        page2 = {"response": {"header": {"resultCode": "00"}, "body": None}}
+        self._run({1: self._page(100, 0, 300), 2: page2})
+
+        self._assert_untouched(db)
+        job = db.query(CrawlJob).filter_by(job_type="emergency").one()
+        assert job.status == "failed"
+        assert job.error_message == "응급의료기관 목록을 끝까지 못 받음 (받은 줄 100 / 전체 300) — 덮어쓰지 않음"
+
+    def test_첫_쪽부터_실패면_목록_조회_실패_infra_그대로(self, db):
+        self._add_with_existing(db)
+        self._run({1: None})
+
+        self._assert_untouched(db)
+        job = db.query(CrawlJob).filter_by(job_type="emergency").one()
+        assert job.status == "failed"
+        assert "목록 조회 실패" in job.error_message
+
+    def test_다_받으면_평소대로_덮어씀(self, db):
+        """양성 대조 — 같은 틀에서 끝까지 받으면 infra 가 새 값으로 바뀐다(가짜 틀이 장식이 아님)."""
+        self._add_with_existing(db)
+        self._run({1: self._page(100, 0, 150), 2: self._page(50, 100, 150)})
+
+        infra = db.get(Infra, "APT1")
+        db.refresh(infra)
+        assert infra.emergency_updated_at != self._OLD
+        assert infra.emergency_hospital != 7
+        job = db.query(CrawlJob).filter_by(job_type="emergency").one()
+        assert job.status == "completed"
+
 # ── collect_emergency_data 배치 순환 + 전량 (세션 394 결함 수정) ──
 
 

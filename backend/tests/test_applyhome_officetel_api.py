@@ -1,7 +1,18 @@
 """청약홈 오피스텔·민간임대 API 클라이언트 + 파서 회귀 가드 (이슈 #323)."""
 from datetime import date
+from unittest.mock import patch
 
-from crawler.applyhome_officetel_api import parse_comma_amount, parse_compact_date
+import pytest
+
+from crawler.applyhome_officetel_api import (
+    ApplyhomeNoResponse,
+    ApplyhomeOfficetelAPI,
+    fetch_officetel_detail,
+    fetch_officetel_unit,
+    fetch_rental_unit,
+    parse_comma_amount,
+    parse_compact_date,
+)
 
 
 def test_parse_compact_date_iso_format():
@@ -74,3 +85,30 @@ def test_parse_comma_amount_keeps_int4_boundary_values():
     """경계값 자체는 유효하므로 살려야 한다(과잉 차단 방지)."""
     assert parse_comma_amount("2147483647") == 2147483647
     assert parse_comma_amount("-2147483648") == -2147483648
+
+
+# ---------------------------------------------------------------------------
+# 창구 실패를 빈 결과로 덮지 않기 (세션 548 · B55)
+#
+# 옛 _call 은 call_api 가 None(키 없음·한도·재시도 소진)이면 {"data": [], "totalCount": 0}
+# 으로 바꿔 돌려줘, 두 수집 잡이 「완료 0/0」으로 끝나고 알림이 안 나갔다.
+# ---------------------------------------------------------------------------
+
+
+def test_call_api_None_이면_우리말_예외():
+    with patch.object(ApplyhomeOfficetelAPI, "call_api", return_value=None):
+        with pytest.raises(ApplyhomeNoResponse) as ei:
+            fetch_officetel_detail(page=1, per_page=1000)
+    assert str(ei.value) == "청약홈 창구 응답 없음(오피스텔 공고 상세) — 키·한도·접속 확인"
+
+
+def test_data_목록이_없는_모양_이상도_예외():
+    with patch.object(ApplyhomeOfficetelAPI, "call_api", return_value={"code": -4, "msg": "x"}):
+        with pytest.raises(ApplyhomeNoResponse, match=r"민간임대 평형별 공급"):
+            fetch_rental_unit(page=1, per_page=1000)
+
+
+def test_정상_응답의_진짜_0건은_그대로_돌려준다():
+    resp = {"data": [], "totalCount": 0, "currentCount": 0}
+    with patch.object(ApplyhomeOfficetelAPI, "call_api", return_value=resp):
+        assert fetch_officetel_unit(page=1, per_page=1000) == resp

@@ -162,6 +162,32 @@ def test_explain_error_translates_detail_save_guard_message():
     assert not re.search(r"[A-Za-z]", plain), f"영문이 섞였다: {plain}"
 
 
+
+def test_explain_error_keeps_emergency_partial_list_message():
+    """응급실 목록 덜 받음 문구(세션 548 · B55)는 실제 생산자 문장 그대로 — 숫자가 알림에 남는다."""
+    from crawler.emergency_api import EmergencyListIncomplete
+
+    raw = str(EmergencyListIncomplete(200, 528))
+    assert explain_error(raw) == raw
+    assert "받은 줄 200 / 전체 528" in explain_error(raw)
+
+
+def test_explain_error_keeps_applyhome_no_response_message():
+    """청약홈 창구 응답 없음 문구(세션 548 · B55)는 그대로 · 모르는 창구(영문 이름)면 고정 문장."""
+    from unittest.mock import patch
+
+    import pytest
+
+    from crawler.applyhome_officetel_api import ApplyhomeNoResponse, ApplyhomeOfficetelAPI
+
+    with patch.object(ApplyhomeOfficetelAPI, "call_api", return_value=None):
+        with pytest.raises(ApplyhomeNoResponse) as ei:
+            ApplyhomeOfficetelAPI._call("getUrbtyOfctlLttotPblancDetail", 1, 10)
+        assert explain_error(str(ei.value)) == "청약홈 창구 응답 없음(오피스텔 공고 상세) — 키·한도·접속 확인"
+        with pytest.raises(ApplyhomeNoResponse) as ei2:
+            ApplyhomeOfficetelAPI._call("getSomethingNew", 1, 10)
+        assert explain_error(str(ei2.value)) == UNKNOWN_ERROR_WORDS
+
 def test_explain_error_unknown_has_no_raw_text():
     """모르는 에러는 **원문을 한 조각도 싣지 않는다** (세션 410 적대검증 MEDIUM).
 

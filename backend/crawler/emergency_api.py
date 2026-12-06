@@ -62,7 +62,9 @@ def _list_page(data) -> tuple[list, int] | None:
     """목록 op 한 쪽 응답 → (원래 줄 목록, totalCount). 못 쓰는 응답이면 None (세션 548 · B55).
 
     None = 호출 실패(call_api 가 None) · 모양 이상 · 오류 봉투(resultCode 가 00 이 아님 —
-    call_api 는 HTTP 200 이면 내용을 안 보므로 여기서 거른다) · totalCount 가 숫자가 아님.
+    call_api 는 HTTP 200 이면 내용을 안 보므로 여기서 거른다) · body 가 dict 가 아님(null 포함) ·
+    totalCount 칸이 없음 · totalCount 가 숫자가 아님. 뒤의 셋을 0·빈 목록으로 채우면 2쪽 이후의
+    이상 응답이 전체 개수를 0 으로 덮어 덜 받은 목록이 「다 받음」으로 통과한다(세션 548 · B55 검사관).
     줄 목록이 비어 있는 것은 None 이 아니다(끝인지 덜 받았는지는 부르는 쪽이 줄 수로 가른다).
     """
     if not isinstance(data, dict):
@@ -77,8 +79,8 @@ def _list_page(data) -> tuple[list, int] | None:
             "[emergency] 목록 응답 오류 코드 %s: %s", code, header.get("resultMsg"),
         )
         return None
-    body = response.get("body") or {}
-    if not isinstance(body, dict):
+    body = response.get("body")
+    if not isinstance(body, dict) or "totalCount" not in body:
         return None
     items_wrapper = body.get("items") or {}
     if not isinstance(items_wrapper, dict):
@@ -89,7 +91,7 @@ def _list_page(data) -> tuple[list, int] | None:
     if not isinstance(items, list):
         return None
     try:
-        total = int(body.get("totalCount", 0))
+        total = int(body["totalCount"])
     except (TypeError, ValueError):
         return None
     return items, total
@@ -136,7 +138,10 @@ class EmergencyAPI(BasePublicDataAPI):
             got = _list_page(cls.call_api(EMERGENCY_LIST_URL, params))
             if got is None:
                 break
-            items, total = got
+            items, page_total = got
+            # 전체 개수는 첫 쪽 값으로 고정 — 뒤 쪽이 더 크게 알려 오면 올리고, 줄어든 값은
+            # 무시한다(줄어든 값을 믿으면 덜 받은 목록이 「다 받음」이 된다 · 세션 548 · B55 검사관).
+            total = page_total if total is None else max(total, page_total)
             if not items:
                 break
             raw_count += len(items)

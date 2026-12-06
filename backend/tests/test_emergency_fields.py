@@ -230,6 +230,44 @@ class TestEmergencyListComplete:
         assert _run_list({1: _error_envelope()}) == ([], [1])
 
 
+    # ── 2쪽 이후 이상 응답이 전체 개수를 덮지 않는다 (세션 548 · B55 검사관 🟠1) ──
+    # 옛 판(717a06ec)은 쪽마다 total 을 덮어써 2쪽이 body null·totalCount 빠짐·줄어든 값이면
+    # 덜 받은 목록이 「다 받음」으로 통과해 수집기가 infra 를 덮어썼다.
+
+    def test_2쪽_body_null_이면_예외(self):
+        page2 = {"response": {"header": {"resultCode": "00"}, "body": None}}
+        with pytest.raises(EmergencyListIncomplete) as ei:
+            _run_list({1: _wrap(_items(100), total=300), 2: page2})
+        assert (ei.value.received, ei.value.total) == (100, 300)
+
+    def test_2쪽_totalCount_빠짐이면_예외(self):
+        page2 = _wrap(_items(100, 100))
+        del page2["response"]["body"]["totalCount"]
+        with pytest.raises(EmergencyListIncomplete) as ei:
+            _run_list({1: _wrap(_items(100), total=300), 2: page2})
+        assert (ei.value.received, ei.value.total) == (100, 300)
+
+    def test_2쪽_totalCount_가_줄어도_첫_쪽_값으로_예외(self):
+        """300 → 150 으로 줄어든 값은 무시 — 받은 200 < 300 이라 덜 받음."""
+        pages = {1: _wrap(_items(100), total=300), 2: _wrap(_items(100, 100), total=150), 3: None}
+        with pytest.raises(EmergencyListIncomplete) as ei:
+            _run_list(pages)
+        assert (ei.value.received, ei.value.total) == (200, 300)
+
+    def test_뒤_쪽이_더_크게_알려_오면_올린다(self):
+        """150 → 250 으로 늘면 큰 쪽을 믿는다 — 150 에서 멈추지 않고 3쪽까지 받는다."""
+        pages = {1: _wrap(_items(100), total=150), 2: _wrap(_items(100, 100), total=250),
+                 3: _wrap(_items(50, 200), total=250)}
+        got, calls = _run_list(pages)
+        assert (len(got), calls) == (250, [1, 2, 3])
+
+    def test_첫_쪽_totalCount_빠짐이면_빈_목록(self):
+        """첫 쪽부터 모양 이상 → 빈 목록(수집기 「목록 조회 실패」) — 0 으로 채워 1쪽만 받고 끝내지 않는다."""
+        page1 = _wrap(_items(100))
+        del page1["response"]["body"]["totalCount"]
+        assert _run_list({1: page1}) == ([], [1])
+
+
 class TestListPage:
     def test_오류_봉투는_None_정상_코드와_머리_없음은_통과(self):
         body = {"items": {"item": _items(1)}, "totalCount": 1}
@@ -242,3 +280,5 @@ class TestListPage:
         assert _list_page([]) is None
         assert _list_page({"response": {"body": {"items": ["x"], "totalCount": 1}}}) is None
         assert _list_page({"response": {"body": {"items": {"item": []}, "totalCount": "abc"}}}) is None
+        assert _list_page({"response": {"header": {"resultCode": "00"}, "body": None}}) is None
+        assert _list_page({"response": {"body": {"items": {"item": _items(1)}}}}) is None  # totalCount 칸 없음

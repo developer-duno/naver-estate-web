@@ -176,6 +176,14 @@ _ERROR_RULES: list[tuple[re.Pattern, str | Callable[[str], str]]] = [
         re.compile(r"^(?:부동산원|받은 행은 \d+개인데 지역 짝이)[^A-Za-z|]*$"),
         lambda text: text,
     ),
+    # ── 우리 응급실 위치 받기·청약홈 공고 받기 실패 문구 — 원문 그대로 (세션 548 · B55) ──
+    # `emergency_api.EmergencyListIncomplete`(받은 줄/전체 숫자가 핵심)·`applyhome_officetel_api.ApplyhomeNoResponse`
+    # (어느 창구인지가 핵심)가 만드는 문장. 위 규칙들과 같은 꼴(영문·`|` 섞이면 통과 안 함 — 모르는 창구 이름이
+    # 영문 그대로 들어간 문장은 아래 고정 문장이 받는다).
+    (
+        re.compile(r"^(?:응급의료기관 목록을 끝까지 못 받음|청약홈 창구 응답 없음)[^A-Za-z|]*$"),
+        lambda text: text,
+    ),
     # ── 결제 사유 2종 — billing_charge._mark_retry 가 만드는 우리 접두어 (세션 410) ──
     # ⚠ 반드시 **맨 앞**이다. 사유 문자열 뒤에 PortOne 예외 원문이 이어 붙는데, 그 안의
     #   timeout·50x 가 먼저 이기면 "상대 서버(네이버·정부 자료)가 …" 안내가 나가 결제

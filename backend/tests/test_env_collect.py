@@ -209,6 +209,17 @@ class TestEmergencyPartialListNoOverwrite:
         assert job.status == "failed"
         assert "끝까지 못 받음 (받은 줄 100 / 전체 250)" in job.error_message
 
+    def test_2쪽_body_null_이어도_failed_infra_그대로(self, db):
+        """검사관 🟠1 재현 꼴 — 2쪽이 resultCode 00 + body null 이면 옛 판은 total 이 0 으로 덮여 completed + 덮어씀."""
+        self._add_with_existing(db)
+        page2 = {"response": {"header": {"resultCode": "00"}, "body": None}}
+        self._run({1: self._page(100, 0, 300), 2: page2})
+
+        self._assert_untouched(db)
+        job = db.query(CrawlJob).filter_by(job_type="emergency").one()
+        assert job.status == "failed"
+        assert job.error_message == "응급의료기관 목록을 끝까지 못 받음 (받은 줄 100 / 전체 300) — 덮어쓰지 않음"
+
     def test_첫_쪽부터_실패면_목록_조회_실패_infra_그대로(self, db):
         self._add_with_existing(db)
         self._run({1: None})

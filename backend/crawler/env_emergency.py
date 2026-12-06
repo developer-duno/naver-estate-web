@@ -45,6 +45,8 @@ def collect_emergency_data(batch_size: int = 0):
     job = _record_job(db, "emergency", "collect_emergency")
     try:
         # 전국 응급의료기관 목록 (목록 op 528건 = 100건씩 6콜 + 병상 op 1콜 — 세션 417 실측)
+        # 도중에 끊겨 일부만 받으면 EmergencyListIncomplete 가 올라와 아래 단지 루프에 닿기 전
+        # 바깥 except 가 failed + 우리말 사유로 끝낸다 — infra 덮어쓰기 0 (세션 548 · B55).
         facilities = EmergencyAPI.get_emergency_list()
         if not facilities:
             # 전국 목록이 비면 단지 매칭 자체가 불가 = 명백한 장애.

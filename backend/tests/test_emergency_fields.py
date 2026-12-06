@@ -12,10 +12,14 @@
 
 from unittest.mock import patch
 
+import pytest
+
 from crawler.emergency_api import (
     EMERGENCY_BEDS_URL,
     EMERGENCY_LIST_URL,
     EmergencyAPI,
+    EmergencyListIncomplete,
+    _list_page,
     _parse_bed_items,
 )
 
@@ -155,3 +159,86 @@ class TestFindNearestNone:
         fac = [{"name": "A", "lat": 37.0, "lng": 127.0, "beds": 0, "level": "지역응급의료기관", "addr": ""}]
         got = EmergencyAPI.find_nearest(37.0, 127.0, fac, radius_m=1000)
         assert got["nearest_beds"] == 0
+
+
+# ── 목록을 끝까지 받았나 (세션 548 · B55) ──
+# 옛 코드는 중간 쪽이 실패·빈 쪽·오류 봉투여도 그냥 멈추고 받은 데까지 돌려줬다 → 수집기가
+# 일부 목록으로 전 단지 응급실 칸(공유 표 infra)을 덮어썼다. 끝 판정도 좌표 없는 줄을 버린
+# 개수로 해서 정상 회차와 덜 받음을 못 갈랐다.
+
+
+def _items(n: int, start: int = 0) -> list[dict]:
+    return [_list_item(f"H{start + i:05d}", f"병원{start + i}") for i in range(n)]
+
+
+def _error_envelope(body: dict | None = None) -> dict:
+    """data.go.kr 오류 봉투 — HTTP 200 인데 resultCode 가 00 이 아니다(22 = 한도 초과)."""
+    return {"response": {"header": {"resultCode": "22", "resultMsg": "LIMITED NUMBER OF SERVICE REQUESTS"},
+                         "body": body or {}}}
+
+
+def _paged_call_api(pages: dict[int, dict | None], calls: list[int]):
+    """목록 op 는 pageNo 별로 pages 에서 꺼내고(없는 쪽은 None), 병상 op 는 빈 응답."""
+    def _call(url, params):
+        if url == EMERGENCY_BEDS_URL:
+            return _wrap([])
+        assert url == EMERGENCY_LIST_URL, url
+        page = int(params["pageNo"])
+        calls.append(page)
+        return pages.get(page)
+    return _call
+
+
+def _run_list(pages: dict[int, dict | None]) -> tuple[list[dict], list[int]]:
+    calls: list[int] = []
+    with patch.object(EmergencyAPI, "call_api", side_effect=_paged_call_api(pages, calls)):
+        return EmergencyAPI.get_emergency_list(), calls
+
+
+class TestEmergencyListComplete:
+    def test_끝_판정은_원래_줄_수로_좌표_없는_줄이_있어도_더_안_부름(self):
+        """total 150 · 1쪽 100줄(좌표 없는 줄 1) + 2쪽 50줄 → 원래 줄 150 이라 3쪽을 안 부른다."""
+        page1 = _items(100)
+        page1[0]["wgs84Lat"] = None
+        got, calls = _run_list({1: _wrap(page1, total=150), 2: _wrap(_items(50, 100), total=150)})
+        assert len(got) == 149
+        assert calls == [1, 2]
+
+    def test_중간_쪽_실패면_예외_받은_줄과_전체를_우리말로(self):
+        """total 250 · 3쪽째 호출 실패(None) → 덜 받음 예외(받은 줄 200)."""
+        pages = {1: _wrap(_items(100), total=250), 2: _wrap(_items(100, 100), total=250), 3: None}
+        with pytest.raises(EmergencyListIncomplete) as ei:
+            _run_list(pages)
+        assert (ei.value.received, ei.value.total) == (200, 250)
+        assert str(ei.value) == "응급의료기관 목록을 끝까지 못 받음 (받은 줄 200 / 전체 250) — 덮어쓰지 않음"
+
+    def test_중간_쪽_오류_봉투면_body_가_있어도_쓰지_않고_예외(self):
+        """2쪽이 HTTP 200 오류 봉투 — body 에 줄이 남아 있어도 받은 것으로 치지 않는다."""
+        envelope = _error_envelope({"items": {"item": _items(100, 100)}, "totalCount": 200})
+        with pytest.raises(EmergencyListIncomplete) as ei:
+            _run_list({1: _wrap(_items(100), total=200), 2: envelope})
+        assert ei.value.received == 100
+
+    def test_빈_쪽으로_끝났는데_덜_받았으면_예외(self):
+        with pytest.raises(EmergencyListIncomplete) as ei:
+            _run_list({1: _wrap(_items(100), total=250), 2: _wrap([], total=250)})
+        assert ei.value.received == 100
+
+    def test_첫_쪽부터_실패면_예외_없이_빈_목록(self):
+        """첫 쪽 None·오류 봉투 → 빈 목록(수집기가 「목록 조회 실패」로 failed)."""
+        assert _run_list({1: None}) == ([], [1])
+        assert _run_list({1: _error_envelope()}) == ([], [1])
+
+
+class TestListPage:
+    def test_오류_봉투는_None_정상_코드와_머리_없음은_통과(self):
+        body = {"items": {"item": _items(1)}, "totalCount": 1}
+        assert _list_page(_error_envelope(body)) is None
+        assert _list_page({"response": {"header": {"resultCode": "00"}, "body": body}})[1] == 1
+        assert _list_page({"response": {"body": body}})[1] == 1
+
+    def test_모양_이상은_None(self):
+        assert _list_page(None) is None
+        assert _list_page([]) is None
+        assert _list_page({"response": {"body": {"items": ["x"], "totalCount": 1}}}) is None
+        assert _list_page({"response": {"body": {"items": {"item": []}, "totalCount": "abc"}}}) is None

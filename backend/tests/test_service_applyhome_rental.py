@@ -350,3 +350,38 @@ def test_rental_schedule_dates_fill_on_update_path_too(db):
     assert units[0].exclusive_area == 59.8947
     assert units[0].general_supply == 30
     assert units[0].supply_amount == 19380
+
+
+# ── 창구 실패 = failed, 진짜 0건 = completed (세션 548 · B55) ──
+# 옛 _call 은 창구 실패(None)를 빈 결과로 바꿔 이 잡이 「완료 0/0」으로 끝나고 알림이 없었다.
+# fetch_* 는 진짜로 두고 창구(call_api)만 가짜로 둔다.
+
+
+def _run_rental_with_call_api(side_effect):
+    from crawler.applyhome_officetel_api import ApplyhomeOfficetelAPI
+    from crawler.service_applyhome_rental import collect_rental_presale
+
+    with (
+        patch.dict(os.environ, {"PUBLIC_DATA_API_KEY": "fake-key-for-test"}),
+        patch.object(ApplyhomeOfficetelAPI, "call_api", side_effect=side_effect),
+    ):
+        collect_rental_presale(scheduler_job_id="test_rental")
+
+
+def _last_rental_job(db):
+    return db.query(CrawlJob).filter(CrawlJob.job_type == "rental_presale").order_by(CrawlJob.id.desc()).first()
+
+
+def test_평형_창구_응답_없음이면_failed_우리말_사유(db):
+    """공고 상세는 받고 평형별 공급에서 창구가 실패 → failed + 그 창구 이름."""
+    _run_rental_with_call_api([{"data": [], "totalCount": 0}, None])
+    job = _last_rental_job(db)
+    assert job.status == "failed"
+    assert job.error_message == "청약홈 창구 응답 없음(민간임대 평형별 공급) — 키·한도·접속 확인"
+
+
+def test_정상_응답_0건이면_completed(db):
+    _run_rental_with_call_api(lambda url, params: {"data": [], "totalCount": 0})
+    job = _last_rental_job(db)
+    assert job.status == "completed"
+    assert job.total_items == 0

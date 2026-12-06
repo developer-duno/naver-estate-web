@@ -44,6 +44,57 @@ def haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return R * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
+class EmergencyListIncomplete(Exception):
+    """응급의료기관 목록을 끝까지 못 받음 — 일부 목록으로 덮어쓰지 않게 수집기를 멈춘다.
+
+    메시지는 관리자 화면(crawl_jobs.error_message)에 그대로 보이므로 우리말로 둔다(세션 548 · B55).
+    """
+
+    def __init__(self, received: int, total: int):
+        self.received = received
+        self.total = total
+        super().__init__(
+            f"응급의료기관 목록을 끝까지 못 받음 (받은 줄 {received} / 전체 {total}) — 덮어쓰지 않음"
+        )
+
+
+def _list_page(data) -> tuple[list, int] | None:
+    """목록 op 한 쪽 응답 → (원래 줄 목록, totalCount). 못 쓰는 응답이면 None (세션 548 · B55).
+
+    None = 호출 실패(call_api 가 None) · 모양 이상 · 오류 봉투(resultCode 가 00 이 아님 —
+    call_api 는 HTTP 200 이면 내용을 안 보므로 여기서 거른다) · totalCount 가 숫자가 아님.
+    줄 목록이 비어 있는 것은 None 이 아니다(끝인지 덜 받았는지는 부르는 쪽이 줄 수로 가른다).
+    """
+    if not isinstance(data, dict):
+        return None
+    response = data.get("response")
+    if not isinstance(response, dict):
+        return None
+    header = response.get("header") or {}
+    code = header.get("resultCode") if isinstance(header, dict) else None
+    if code is not None and str(code).strip().lstrip("0"):
+        logger.warning(
+            "[emergency] 목록 응답 오류 코드 %s: %s", code, header.get("resultMsg"),
+        )
+        return None
+    body = response.get("body") or {}
+    if not isinstance(body, dict):
+        return None
+    items_wrapper = body.get("items") or {}
+    if not isinstance(items_wrapper, dict):
+        return None
+    items = items_wrapper.get("item", [])
+    if isinstance(items, dict):
+        items = [items]
+    if not isinstance(items, list):
+        return None
+    try:
+        total = int(body.get("totalCount", 0))
+    except (TypeError, ValueError):
+        return None
+    return items, total
+
+
 class EmergencyAPI(BasePublicDataAPI):
     """응급의료기관 API"""
 
@@ -60,10 +111,20 @@ class EmergencyAPI(BasePublicDataAPI):
         Returns:
             [{"name", "lat", "lng", "beds", "level", "addr"}, ...]
             beds·level 은 모르면 None (0·빈값으로 채우지 않는다 — 화면이 "0" 과 "모름"을 구분).
+
+        Raises:
+            EmergencyListIncomplete: 첫 쪽은 받았는데 도중에 끊겨(쪽 실패·모양 이상·오류 봉투·
+                빈 쪽) 받은 줄이 totalCount 보다 적을 때. 일부 목록으로 전 단지의 응급실 칸을
+                덮어쓰지 않게 수집기를 failed 로 끝낸다(세션 548 · B55). 첫 쪽부터 실패하면
+                지금처럼 빈 목록을 돌려주고 수집기가 「목록 조회 실패」로 끝낸다.
         """
         all_items: list[dict] = []
         # 병상 맵은 목록과 별개 op 라 실패해도 목록 수집은 계속한다(병상만 None).
         bed_map = cls.get_er_bed_map()
+        # 끝 판정은 파싱 전 **원래 줄 수**로 한다 — 좌표 없는 줄을 버린 개수(all_items)로
+        # 재면 정상 회차도 「빈 다음 쪽」으로 끝나 덜 받음과 구분이 안 된다(세션 548 · B55).
+        raw_count = 0
+        total: int | None = None
         page = 1
         while True:
             params = {"numOfRows": "100", "pageNo": str(page)}
@@ -72,32 +133,25 @@ class EmergencyAPI(BasePublicDataAPI):
             if stage2:
                 params["Q1"] = stage2
 
-            data = cls.call_api(EMERGENCY_LIST_URL, params)
-            if not data:
+            got = _list_page(cls.call_api(EMERGENCY_LIST_URL, params))
+            if got is None:
                 break
-
-            body = (data.get("response") or {}).get("body") or {}
-            if not isinstance(body, dict):
-                break
-            items_wrapper = body.get("items") or {}
-            if not isinstance(items_wrapper, dict):
-                break
-            items = items_wrapper.get("item", [])
-            if isinstance(items, dict):
-                items = [items]
+            items, total = got
             if not items:
                 break
+            raw_count += len(items)
 
             for item in items:
                 parsed = _parse_list_item(item, bed_map)
                 if parsed is not None:
                     all_items.append(parsed)
 
-            total = int(body.get("totalCount", 0))
-            if len(all_items) >= total:
+            if raw_count >= total:
                 break
             page += 1
 
+        if total is not None and raw_count < total:
+            raise EmergencyListIncomplete(raw_count, total)
         return all_items
 
     @classmethod

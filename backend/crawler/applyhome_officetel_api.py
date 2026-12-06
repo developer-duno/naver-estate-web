@@ -20,7 +20,17 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1"
 
-_EMPTY_RESPONSE = {"data": [], "totalCount": 0}
+# 창구 실패 사유 글에 쓰는 우리말 이름 — 관리자 화면(crawl_jobs.error_message)에 그대로 보인다.
+_OP_LABELS = {
+    "getUrbtyOfctlLttotPblancDetail": "오피스텔 공고 상세",
+    "getUrbtyOfctlLttotPblancMdl": "오피스텔 평형별 공급",
+    "getPblPvtRentLttotPblancDetail": "민간임대 공고 상세",
+    "getPblPvtRentLttotPblancMdl": "민간임대 평형별 공급",
+}
+
+
+class ApplyhomeNoResponse(Exception):
+    """청약홈 창구가 쓸 수 있는 응답을 안 줌 — 수집 잡을 failed 로 끝내게 올린다 (세션 548 · B55)."""
 
 
 class ApplyhomeOfficetelAPI(BasePublicDataAPI):
@@ -33,9 +43,11 @@ class ApplyhomeOfficetelAPI(BasePublicDataAPI):
         """odcloud.kr 오퍼레이션 1페이지 호출.
 
         BasePublicDataAPI.call_api() 가 None 을 반환할 수 있다(API 키 없음·
-        쿼터초과·전체 재시도 실패) — 호출자(Task 4·5 collect_*)가
-        `resp.get("data", [])` 형태로 방어 코드 없이 짜여 있으므로,
-        여기서 빈 응답으로 변환해 `-> dict` 계약을 지킨다.
+        쿼터초과·전체 재시도 실패). 예전엔 이것을 빈 결과로 바꿔 돌려줘 수집 잡이
+        「완료 0/0」으로 끝나고 알림이 안 나갔다 — 이제는 ApplyhomeNoResponse 를 올려
+        잡이 failed + 우리말 사유로 끝난다(세션 548 · B55). 응답이 dict 가 아니거나
+        `data` 목록이 없는 모양 이상도 같다. 창구가 정상 응답으로 `data: []` 를 주는
+        진짜 0건은 그대로 돌려준다.
         """
         url = f"{BASE_URL}/{op}"
         data = cls.call_api(url, {
@@ -43,9 +55,11 @@ class ApplyhomeOfficetelAPI(BasePublicDataAPI):
             "perPage": str(per_page),
             "returnType": "JSON",
         })
-        if data is None:
-            logger.warning("[applyhome_officetel] %s 응답 없음 — 빈 결과로 대체", op)
-            return dict(_EMPTY_RESPONSE)
+        if not isinstance(data, dict) or not isinstance(data.get("data"), list):
+            logger.warning("[applyhome_officetel] %s 쓸 수 있는 응답 없음 — 잡 실패 처리", op)
+            raise ApplyhomeNoResponse(
+                f"청약홈 창구 응답 없음({_OP_LABELS.get(op, op)}) — 키·한도·접속 확인"
+            )
         return data
 
 

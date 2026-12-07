@@ -276,6 +276,29 @@ class TestResolveSigunguCode:
         # 폴백 별칭 테이블에도 없는 일반구는 여전히 None.
         assert resolve_sigungu_code("경기", "존재안함구") is None
 
+    # 세션 548(B55 후속): 2026-07-01 인천 새 구 4곳 — 코드표에 없어 98단지가 건너뛰어졌다.
+    # 창구는 새 코드에만 줄을 준다(12-07 실측 51·95·200·219 / 옛 코드 0).
+
+    def test_인천_새_구_4곳_새_코드(self):
+        assert resolve_sigungu_code("인천", "제물포구") == "28125"
+        assert resolve_sigungu_code("인천", "영종구") == "28155"
+        assert resolve_sigungu_code("인천", "서해구") == "28275"
+        assert resolve_sigungu_code("인천", "검단구") == "28290"
+
+    def test_인천_새_구는_짝_코드_없이_한_번만_묻는다(self):
+        for code in ("28125", "28155", "28275", "28290"):
+            assert childcare_query_codes(code) == [code]
+
+    def test_인천_옛_구_코드표_매핑_그대로_regression(self):
+        # 새 표가 코드표 직매핑을 가리지 않는다(다른 시도의 같은 이름 구도 그대로).
+        assert resolve_sigungu_code("인천", "중구") == "28110"
+        assert resolve_sigungu_code("인천", "연수구") == "28185"
+        assert resolve_sigungu_code("부산", "서구") == "26140"
+
+    def test_새_구_이름이_다른_시도에서는_매핑_안_됨(self):
+        # 표 키가 (시도, 구) 튜플이라 다른 시도의 같은 이름은 안 걸린다.
+        assert resolve_sigungu_code("서울", "검단구") is None
+
 
 # ── 어린이집 창구 짝 코드 (세션 542 · B55) ──
 

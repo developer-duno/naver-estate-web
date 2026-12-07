@@ -402,6 +402,20 @@ CHILDCARE_ALT_CODES: dict[str, str] = {
 }
 
 
+# --- 코드표에 없는 새 시군구 (세션 548 · B55 후속) ---
+# 2026-07-01 인천 개편(중구·동구 → 제물포·영종구 · 서구 → 서해·검단구)이 코드표에 없어
+# 12-07 회차에서 98단지가 「시군구 코드 매핑 없음」으로 건너뛰어졌다(우리 단지 표에는 새 이름만 남았다).
+# 2026-12-07 창구 실측: 새 코드 28125=51 · 28155=95 · 28275=200 · 28290=219 / 옛 28110·28140·28260 = 전부 0
+# → 새 코드로만 묻는다(짝 코드 없음). 코드 값 = `crawler/cortar_legacy.py`·`scripts/generate_legacy_cortar_map.py` 와 같다.
+# ⚠ 증평 43745·계룡 44250 은 창구가 0건이고 괴산 43760·논산 44230 목록에도 그 주소가 없다(같은 날 실측) — 짝 없음.
+NEW_SIGUNGU_CODES: dict[tuple[str, str], str] = {
+    ("인천", "제물포구"): "28125",
+    ("인천", "영종구"): "28155",
+    ("인천", "서해구"): "28275",
+    ("인천", "검단구"): "28290",
+}
+
+
 def childcare_query_codes(sigungu_code: str) -> list[str]:
     """어린이집 창구에 물어볼 코드 목록 — 원래 코드 + 짝 코드(있으면)"""
     alt = CHILDCARE_ALT_CODES.get(sigungu_code)
@@ -418,6 +432,9 @@ def resolve_sigungu_code(region: str, gu: str | None) -> str | None:
         return "36110"
     if not gu:
         return None
+    new_code = NEW_SIGUNGU_CODES.get((region, gu))
+    if new_code:
+        return new_code
     m = _load_sigungu_map().get(region)
     if not m:
         return None

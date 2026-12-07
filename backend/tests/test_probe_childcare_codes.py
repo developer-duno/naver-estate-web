@@ -35,14 +35,15 @@ def _item(addr: str | None = None, xy: bool = True) -> dict:
     return item
 
 
-def test_95콜_제주_옛_코드_포함(monkeypatch, capsys):
-    """대조 1 + 짝 45×2 + 짝 모름 2 + 제주 옛 2 = 95 · 49710·49730 을 부르고 끝에 좌표 줄 수를 따로 찍는다"""
+def test_99콜_새_구_제주_옛_코드_포함(monkeypatch, capsys):
+    """대조 1 + 짝 45×2 + 인천 새 구 4 + 짝 모름 2 + 제주 옛 2 = 99 · 49710·49730 을 부르고 끝에 좌표 줄 수를 따로 찍는다"""
     code, calls, out = _run(lambda c: [_item(), _item()] if c == "49710" else [], monkeypatch, capsys)
 
     assert code == 0
-    assert len(calls) == 95
+    assert len(calls) == 99
+    assert {"28125", "28155", "28275", "28290"} <= set(calls)  # 코드표에 없는 인천 새 구(세션 548)
     assert "49710" in calls and "49730" in calls
-    assert "부를 코드 95개" in out
+    assert "부를 코드 99개" in out
     assert out[-1] == "제주 옛 코드 좌표 있는 줄: 49710 2 · 49730 0"
     # 짝 판정 「짝」 꼬리는 제주 옛 코드에 안 붙는다 → 0 인 짝 목록에 안 들어감
     assert "49730" not in out[-2]
@@ -102,7 +103,7 @@ def test_주소에_세로줄_줄바꿈이_있어도_표_한_줄(monkeypatch, cap
 
     line = next(x for x in out if "| 11680 |" in x)
     assert line == "대조: 서울 강남구(정상이어야 함) | 11680 | 1 | 1 | 서울/강남 구 동"
-    assert len(out) == 2 + 95 + 2  # 머리 두 줄 + 코드 95줄 + 끝 두 줄 — 조각 줄이 안 생긴다
+    assert len(out) == 2 + 99 + 2  # 머리 두 줄 + 코드 99줄 + 끝 두 줄 — 조각 줄이 안 생긴다
 
 
 def test_주소와_시군구가_둘_다_있으면_주소_먼저(monkeypatch, capsys):

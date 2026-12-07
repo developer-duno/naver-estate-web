@@ -78,20 +78,22 @@ describe("PriceHistoryChart 진짜 Recharts 렌더 (D0 — 실제 컴포넌트)"
     base_month: "202606", series: "정부 실거래", ...o,
   });
 
-  it("202606 두 건은 같은 x · 202605 한 건은 다른 x · 굵은 중위 선(빨강 2px) 없음", () => {
+  // 6월을 3건으로 둔다 — 2건이면 recharts 3.11 기본값(true)에서도 우연히 한 x 에 모여 설정을 빼도 통과한다(검사관 변이)
+  it("202606 세 건은 같은 x · 202605 한 건은 다른 x · 굵은 중위 선(빨강 2px) 없음", () => {
     const { container } = render(
       <PriceHistoryChart
         items={[
           item({ base_month: "202605", price_avg: 18000, range_lower: 18000, range_upper: 18000,
             trades: [{ price: 18000, date: "2026-05-05", floor: 7, direct: false }] }),
-          item({ base_month: "202606", price_avg: 16450, range_lower: 15700, range_upper: 17200,
-            trades: [{ price: 15700, date: "2026-06-26", floor: 4, direct: false }, { price: 17200, date: "2026-06-05", floor: 8, direct: false }] }),
+          item({ base_month: "202606", price_avg: 16300, range_lower: 15700, range_upper: 17200,
+            trades: [{ price: 15700, date: "2026-06-26", floor: 4, direct: false }, { price: 17200, date: "2026-06-05", floor: 8, direct: false },
+              { price: 16000, date: "2026-06-15", floor: 11, direct: false }] }),
         ]}
       />,
     );
     const xs = Array.from(container.querySelectorAll(".recharts-scatter-symbol path")).map((d) => Number(d.getAttribute("cx")));
-    expect(xs).toHaveLength(3);
-    expect(xs[1]).toBe(xs[2]);
+    expect(xs).toHaveLength(4);
+    expect(new Set(xs.slice(1)).size).toBe(1);
     expect(xs[0]).not.toBe(xs[1]);
     const thickRed = Array.from(container.querySelectorAll("path.recharts-line-curve"))
       .filter((el) => el.getAttribute("stroke") === "#ef4444" && el.getAttribute("stroke-width") === "2");

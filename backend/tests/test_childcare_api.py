@@ -289,9 +289,9 @@ class TestResolveSigunguCode:
         for code in ("28125", "28155", "28275", "28290"):
             assert childcare_query_codes(code) == [code]
 
-    def test_인천_옛_구_코드표_매핑_그대로_regression(self):
-        # 새 표가 코드표 직매핑을 가리지 않는다(다른 시도의 같은 이름 구도 그대로).
-        assert resolve_sigungu_code("인천", "중구") == "28110"
+    def test_새_표가_코드표_직매핑_길을_가리지_않음_regression(self):
+        # 새 표에 없는 구는 지금처럼 코드표로 간다(다른 시도의 같은 이름 구도 그대로).
+        # 인천 옛 중구·동구·서구(28110·28140·28260)는 창구가 0건을 주는 코드라 정답으로 못 박지 않는다.
         assert resolve_sigungu_code("인천", "연수구") == "28185"
         assert resolve_sigungu_code("부산", "서구") == "26140"
 

@@ -5,7 +5,8 @@
     `CHILDCARE_ALT_CODES` 의 짝을 같이 불러 합친다. 이 스크립트는 그 표의 짝이 실제로 값을 주는지
     (특히 미실측인 전북 12곳·서귀포) 한 번에 본다.
 
-예상 호출 수 = 1 + 짝 45곳 × 2 + 2 + 2 = **95콜**(대조 강남 11680 1 · 짝마다 원래 코드와 짝 코드 1씩 ·
+예상 호출 수 = 1 + 짝 45곳 × 2 + 새 구 4 + 2 + 2 = **99콜**(대조 강남 11680 1 · 짝마다 원래 코드와 짝 코드 1씩 ·
+    인천 새 구 4곳(`NEW_SIGUNGU_CODES` — 세션 548) 1씩 ·
     짝 모르는 계룡 44250·증평 43745 지금 코드 1씩 · 제주 옛 북제주군 49710·남제주군 49730 1씩).
     429·네트워크 재시도가 붙으면 조금 더(한 코드 최대 3).
     하루 1,000콜을 미분양과 나눠 쓴다 — 04:30 에 미분양이 남은 몫을 다 쓰므로 00:05~04:15 에만 돈다.
@@ -31,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import db.database  # noqa: E402,F401 — 서버와 같은 길로 .env 를 불러온다(없으면 열쇠 미설정으로 전부 건너뜀)
 from crawler.childcare_api import (  # noqa: E402
     CHILDCARE_ALT_CODES,
+    NEW_SIGUNGU_CODES,
     ChildcareAPI,
     ChildcareAPIError,
     _load_sigungu_map,
@@ -42,12 +44,14 @@ JEJU_OLD = [("제주 옛 북제주군", "49710"), ("제주 옛 남제주군", "4
 
 
 def build_probes() -> list[tuple[str, str]]:
-    """(설명, 코드) 목록 — 대조 1 + 짝마다 원래·짝 2 + 짝 모르는 곳 2 + 제주 옛 코드 2"""
+    """(설명, 코드) 목록 — 대조 1 + 짝마다 원래·짝 2 + 코드표에 없는 새 구 + 짝 모르는 곳 2 + 제주 옛 코드 2"""
     names = {code: f"{region} {gu}" for region, m in _load_sigungu_map().items() for gu, code in m.items()}
     probes = list(CONTROL)
     for code, alt in CHILDCARE_ALT_CODES.items():
         name = names.get(code, code)
         probes += [(f"{name} 코드표", code), (f"{name} 짝", alt)]
+    # 코드표에 없는 새 시군구(인천 2026-07 개편) — 창구가 다시 바뀌어도 알아채게 같이 부른다
+    probes += [(f"{region} {gu} 새 구", code) for (region, gu), code in NEW_SIGUNGU_CODES.items()]
     return probes + NO_PAIR + JEJU_OLD
 
 

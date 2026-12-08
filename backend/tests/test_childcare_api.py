@@ -96,6 +96,19 @@ class TestGetChildcareList:
         assert len(result) == 1
         assert result[0]["name"] == "정상집"
 
+    def test_재개_시설은_담고_휴지_폐지는_버린다(self):
+        """세션 549: 「재개」(휴지 뒤 다시 연 곳)는 운영 중이라 담는다 — 휴지·폐지·모르는 값은 버림, 빈칸은 담음"""
+        rows = [("정상집", "정상"), ("재개집", "재개"), ("휴지집", "휴지"), ("폐지집", "폐지"),
+                ("이상집", "확인중"), ("빈칸집", "")]
+        xml = _xml_response("".join(
+            f"<item><crname>{n}</crname><la>37.5</la><lo>127.0</lo><crstatusname>{s}</crstatusname></item>"
+            for n, s in rows
+        ))
+        with patch.object(ChildcareAPI, "_call_api", return_value=ChildcareAPI._parse_xml(xml)):
+            result = ChildcareAPI.get_childcare_list("11680")
+        assert [r["name"] for r in result] == ["정상집", "재개집", "빈칸집"]
+        assert result[1]["status"] == "재개"
+
     def test_XML_파싱_실패_시_빈_리스트(self):
         assert ChildcareAPI._parse_xml("잘못된 XML") == []
 

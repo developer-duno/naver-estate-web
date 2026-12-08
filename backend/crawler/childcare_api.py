@@ -37,6 +37,9 @@ MIN_REQUEST_INTERVAL = 0.3
 # 쿼터/만료/인증키 계열 errcode — 상위로 전파해 배치 중단 유도
 _FATAL_ERRCODES = ("INFO-300", "INFO-400", "INFO-100")
 
+# 운영 중으로 보는 창구 상태(crstatusname) — 「재개」는 휴지 뒤 다시 연 곳 (세션 549)
+_OPEN_STATUSES = ("정상", "재개")
+
 
 class ChildcareAPIError(RuntimeError):
     """CPMS API 치명적 에러 (쿼터 초과/만료/유효하지 않은 키)"""
@@ -174,7 +177,9 @@ class ChildcareAPI:
             if lat is None or lng is None:
                 continue
             status = item.get("crstatusname", "")
-            if status and status != "정상":
+            # 「재개」 = 휴지 뒤 다시 연 곳 — 지금 운영 중이라 「정상」과 같이 센다 (세션 549).
+            # 빈칸은 옛날처럼 담고, 휴지·폐지·그 밖의 값은 버린다.
+            if status and status not in _OPEN_STATUSES:
                 continue
             result.append({
                 "name": item.get("crname", ""),

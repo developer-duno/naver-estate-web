@@ -1,4 +1,4 @@
-"""어린이집 수집 — cpmsapi030 1회 호출 + 시군구 캐시 + 반경 1km 필터
+"""어린이집 수집 — cpmsapi030 시군구마다 1~2콜 + 받은 모든 목록을 합쳐 반경 1km 필터(구 경계 너머 포함)
 
 세션 40 재작성:
 - 기존 버그: params["stcode"] = "" 빈 문자열이 ERROR-100 유발 (4개월 silent failure)
@@ -8,6 +8,7 @@
 """
 
 import logging
+import math
 
 from crawler.env_common import (
     _complete_job,
@@ -36,8 +37,53 @@ def batch_label(batch_size: int) -> str:
     return "전량" if batch_size <= 0 else str(batch_size)
 
 
+# 경계 너머 포함(세션 549) — 회차에 받은 모든 시군구 목록을 합친 전국 목록(약 2.4만 곳)을
+# 단지마다 통째로 맞대지 않도록 위경도 0.01도 칸에 나눠 담고, 반경 1km 에 닿는 칸만 본다.
+_CELL_DEG = 0.01
+
+
+def _build_grid(gu_cache: dict[str, list[dict] | None]) -> dict[tuple[int, int], list[dict]]:
+    """받은 시군구 목록을 (이름, 위도, 경도)로 겹침 없이 합쳐 칸에 담는다.
+
+    겹침 열쇠는 `ChildcareAPI.get_sigungu_facilities` 와 같다 — 옛·새 시군구 코드(부천·수원·세종 등)가
+    같은 시설을 함께 돌려줘도, 옆 시군구 목록에 같은 시설이 또 있어도 한 번만 센다.
+    """
+    grid: dict[tuple[int, int], list[dict]] = {}
+    seen: set[tuple] = set()
+    for facilities in gu_cache.values():
+        for f in facilities or ():
+            key = (f.get("name"), f.get("lat"), f.get("lng"))
+            if key in seen:
+                continue
+            seen.add(key)
+            lat, lng = f.get("lat"), f.get("lng")
+            if not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)):
+                continue
+            if not (math.isfinite(lat) and math.isfinite(lng)):
+                continue
+            cell = (math.floor(lat / _CELL_DEG), math.floor(lng / _CELL_DEG))
+            grid.setdefault(cell, []).append(f)
+    return grid
+
+
+def _nearby(grid: dict[tuple[int, int], list[dict]], lat: float, lng: float,
+            radius_m: float = 1000) -> list[dict]:
+    """반경 안에 들 수 있는 칸의 시설만 모은다 (최종 판정은 find_nearest 의 거리 계산).
+
+    칸 폭은 지구 반지름을 6,300km 로 작게 잡아(실제 6,371km) 넉넉히 계산한다 —
+    경도 0.01도는 우리나라에서 약 0.9km 라 바로 옆 칸만 보면 1km 끝의 시설을 놓친다.
+    """
+    dlat = math.degrees(radius_m / 6_300_000)
+    dlng = dlat / max(math.cos(math.radians(lat)), 0.01)
+    out: list[dict] = []
+    for i in range(math.floor((lat - dlat) / _CELL_DEG), math.floor((lat + dlat) / _CELL_DEG) + 1):
+        for j in range(math.floor((lng - dlng) / _CELL_DEG), math.floor((lng + dlng) / _CELL_DEG) + 1):
+            out.extend(grid.get((i, j), ()))
+    return out
+
+
 def collect_childcare_data(batch_size: int = 0):
-    """어린이집 수집 — 시군구별 1회 API 호출 + 단지별 반경 1km 매칭
+    """어린이집 수집 — 시군구마다 1~2콜로 목록을 받고 → 받은 모든 목록을 합쳐 단지별 반경 1km 매칭
 
     batch_size=0(기본) = 전량. 이 수집기는 시군구당 1콜 + 런 내 캐시 재사용이라
     전 단지를 돌아도 호출 상한 = 단지가 걸친 (region,gu) 조합 수 = 248개
@@ -45,6 +91,7 @@ def collect_childcare_data(batch_size: int = 0):
     옛 배치 100 은 전 단지 한 바퀴에 30개월이 걸려 실익이 없었다(사장님 결정 2026-09-05).
     세션 542(B55): 짝 코드가 있는 시군구(`childcare_api.CHILDCARE_ALT_CODES` 45곳)는 2콜이라
     상한 = 248 + 45 = 293콜. 창구가 0건을 준 시군구는 값을 덮지 않고 실패로 센다.
+    세션 549: 반경 1km 는 회차에 받은 모든 시군구 목록을 합쳐 센다(구 경계 너머 포함 · 창구 호출 추가 0).
     """
     db = SessionLocal()
     from crawler.childcare_api import (
@@ -95,7 +142,12 @@ def collect_childcare_data(batch_size: int = 0):
         # collected=전체 기록 수, collected_with_matches=반경 1km 내 매칭 >0인 수
         # (세션 41: empty 시군구를 count=0으로 기록해도 silent failure 감지가 무력화되지 않도록 분리)
         collected, collected_with_matches, failed = 0, 0, 0
+        # 첫 바퀴에서 시군구 코드를 푼 단지들: (apt_id, lat, lng, sigungu_code)
+        targets: list[tuple] = []
+        # 한도·인증 오류(세션 549) — 나면 더 받지 않고, 이미 받은 목록으로 셀 수 있는 단지는 저장한 뒤 회차 failed
+        fatal: ChildcareAPIError | None = None
 
+        # 첫 바퀴 — 시군구마다 목록을 한 번(짝 코드면 두 번)만 받는다. 옆 시군구를 따로 부르지 않는다.
         for apt_id, lat, lng, region, gu in apts:
             try:
                 sigungu_code = resolve_sigungu_code(region, gu)
@@ -103,8 +155,9 @@ def collect_childcare_data(batch_size: int = 0):
                     logger.warning("[childcare] %s %s → 시군구 코드 매핑 없음", region, gu)
                     failed += 1
                     continue
+                targets.append((apt_id, lat, lng, sigungu_code))
 
-                if sigungu_code not in gu_cache:
+                if fatal is None and sigungu_code not in gu_cache:
                     codes = "+".join(childcare_query_codes(sigungu_code))
                     try:
                         found = ChildcareAPI.get_sigungu_facilities(sigungu_code)
@@ -121,7 +174,27 @@ def collect_childcare_data(batch_size: int = 0):
                         found = []
                         error_codes.append(sigungu_code)
                     gu_cache[sigungu_code] = found or None
+            except ChildcareAPIError as exc:
+                fatal = exc
+            except Exception:
+                logger.exception("[childcare] 단지 %s 처리 실패", apt_id)
+                failed += 1
 
+        # 경계 너머 포함(세션 549) — 받은 **모든** 시군구 목록을 합쳐 센다. 구 경계에 붙은 단지가
+        # 옆 구 어린이집을 못 세던 것(과천 단지 287m 서초구 9곳 → 0곳)을 고친다.
+        # 부분 배치(batch_size>0)면 그 배치가 받은 시군구 목록만 합쳐진다.
+        grid = _build_grid(gu_cache)
+        logger.info(
+            "[childcare] 합친 목록 %d곳(겹침 뺀 수) · 칸 %d개 · 시군구 %d곳",
+            sum(len(v) for v in grid.values()), len(grid),
+            sum(1 for v in gu_cache.values() if v),
+        )
+
+        # 둘째 바퀴 — 단지마다 세어 저장 (창구 호출 없음)
+        for apt_id, lat, lng, sigungu_code in targets:
+            if sigungu_code not in gu_cache:
+                continue  # 한도·인증 오류로 목록을 못 받은 시군구 — 세지 않는다
+            try:
                 facilities = gu_cache[sigungu_code]
                 if facilities is None:
                     # 시군구 전체가 0곳인 곳은 현실에 없다 → 0건·조회 실패는 창구 문제로 본다.
@@ -130,8 +203,9 @@ def collect_childcare_data(batch_size: int = 0):
                     # 그 시군구 단지는 childcare_* 칸도 갱신 시각도 안 건드리고 실패로 센다.
                     failed += 1
                     continue
-                # 시군구는 1건 이상인데 반경 1km 안에 0곳이면 find_nearest 가 count=0 → 정상 기록
-                result = ChildcareAPI.find_nearest(lat, lng, facilities)
+                # 자기 시군구는 1건 이상인데 반경 1km 안에 0곳이면 find_nearest 가 count=0 → 정상 기록.
+                # 셀 때는 자기 목록이 아니라 합친 전체 목록(옆 시군구 포함)에서 가까운 칸만 넘긴다.
+                result = ChildcareAPI.find_nearest(lat, lng, _nearby(grid, lat, lng))
 
                 infra = infra_map.get(apt_id)
                 if not infra:
@@ -159,17 +233,18 @@ def collect_childcare_data(batch_size: int = 0):
                 if result["count"] > 0:
                     collected_with_matches += 1
 
-                # 중간 저장 — 전량 실행이 도중에 죽어도 여기까지는 남는다 (세션 393).
+                # 중간 저장 (세션 393) — 둘째 바퀴만 500단지마다 남는다. 목록을 받는 첫 바퀴 중에
+                # 프로세스가 죽으면 그 회차 저장은 0 이다(한도·인증 오류는 받은 만큼 세어 저장 — 세션 549).
                 # 다음 회차는 ORDER BY(오래된 것 우선) 덕에 저장된 단지를 건너뛰고
                 # 미수집분부터 이어받으므로, 부분 성과가 그대로 다음 달로 이어진다.
                 if collected % _COMMIT_EVERY == 0:
                     db.commit()
-            except ChildcareAPIError:
-                raise
             except Exception:
                 logger.exception("[childcare] 단지 %s 처리 실패", apt_id)
                 failed += 1
 
+        if fatal is not None:
+            job.processed_items = collected
         db.commit()
 
         if zero_codes:
@@ -182,6 +257,10 @@ def collect_childcare_data(batch_size: int = 0):
                 "[childcare] 조회가 실패한 시군구 %d곳 — 값을 덮지 않음: %s",
                 len(error_codes), ", ".join(error_codes),
             )
+        if fatal is not None:
+            # 이미 받은 시군구 단지는 위에서 저장했고 처리 수도 적었다(_fail_job 의 rollback 앞에서 commit) —
+            # 회차는 옛날처럼 failed + `CPMS 치명적 에러: …` 사유 글(아래 except), 끝에 저장한 단지 수를 붙인다.
+            raise ChildcareAPIError(f"{fatal} (앞서 받은 {collected}단지 저장)") from fatal
 
         # silent success 가드 (세션 39 + 41 재설계)
         # 매칭 >0인 단지가 0이고, 적어도 하나의 시군구를 조회한 경우 → 전역 장애

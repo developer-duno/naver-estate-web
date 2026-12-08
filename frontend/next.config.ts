@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_BUILD_ID: buildId,
   },
   generateBuildId: async () => buildId,
+  // exceljs 노드판이 unzipper 0.12(보안 override)를 거쳐 설치 안 된 @aws-sdk/client-s3 를 require → 서버 번들에서 빼고 node require 로 둔다.
+  serverExternalPackages: ["exceljs"],
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.naver.net" },

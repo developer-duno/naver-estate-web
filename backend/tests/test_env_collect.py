@@ -1005,3 +1005,120 @@ class TestChildcareZeroGuard:
         infra, _, _ = self._run(db, {**self.SEOUL_OK, "12240": [_cc("먼어린이집", 35.30, 127.10)]})
         assert infra.childcare_count == 0
         assert infra.childcare_updated_at > _OLD_CC_TIME
+
+
+# ── 시군구 경계 너머 어린이집도 센다 (세션 549) ──
+
+
+class TestChildcareAcrossBorder:
+    """서울 강남(11680)·서초(11650) 시군구 2곳 · 단지 3곳 — 두 축을 다른 값으로 둔다.
+
+    resolve·find_nearest 는 진짜, 창구(get_childcare_list)만 코드별 가짜. 단지 순서는
+    childcare_updated_at 으로 고정한다(GN1 → SC → GN2 — 오래된 것 우선).
+    GN1 은 강남 단지지만 강남 목록의 시설은 4km 밖이고, 서초 목록에 222m·988m 시설이 있다.
+    """
+
+    GN_FAR = _cc("강남먼곳", 37.5400, 127.0500)
+
+    def _run(self, db, data, errors=None, extra=()):
+        apts = [("GN1", "강남구", 37.5000, 127.0095, datetime(2026, 1, 1)),
+                ("SC", "서초구", 37.4800, 127.0100, datetime(2026, 2, 1)),
+                ("GN2", "강남구", 37.5400, 127.0505, datetime(2026, 3, 1)), *extra]
+        for apt_id, gu, lat, lng, when in apts:
+            db.add(Apartment(id=apt_id, name=apt_id, region="서울", gu=gu, latitude=lat, longitude=lng))
+            db.add(Infra(apartment_id=apt_id, childcare_count=7, childcare_nearest_name="옛어린이집",
+                         childcare_updated_at=when))
+        db.commit()
+        called = []
+
+        def _list(code):
+            called.append(code)
+            if errors and code in errors:
+                raise errors[code]
+            return [dict(f) for f in data.get(code, [])]
+
+        with patch("crawler.childcare_api.ChildcareAPI.get_childcare_list", side_effect=_list):
+            from crawler.env_childcare import collect_childcare_data
+            collect_childcare_data()
+        out = {}
+        for apt_id, *_ in apts:
+            infra = db.get(Infra, apt_id)
+            db.refresh(infra)
+            out[apt_id] = infra
+        return out, db.query(CrawlJob).filter_by(job_type="childcare").one(), called
+
+    def test_옆_시군구_시설도_세고_가장_가까운_곳도_옆_시설(self, db):
+        """항목 2: 강남 단지 GN1 의 자기 목록은 반경 밖뿐 → 서초 목록의 222m·988m 두 곳을 센다"""
+        sc = [_cc("서초경계", 37.5020, 127.0095), _cc("서초동쪽끝", 37.5000, 127.0207),
+              _cc("서초안", 37.4805, 127.0105)]
+        infra, job, _ = self._run(db, {"11680": [self.GN_FAR], "11650": sc})
+        assert infra["GN1"].childcare_count == 2, "옆 시군구 어린이집을 못 셌다 (자기 목록만 봄)"
+        assert infra["GN1"].childcare_nearest_name == "서초경계"
+        assert infra["GN1"].childcare_nearest_dist == 222.4
+        assert (infra["SC"].childcare_count, infra["GN2"].childcare_count) == (1, 1)
+        assert (job.status, job.processed_items) == ("completed", 3)
+
+    def test_두_시군구에_같은_시설이_오면_한_번만_센다(self, db):
+        """항목 2-겹침: 강남·서초 목록이 같은 시설(이름·위경도 같음)을 함께 줘도 1번 (3 이 아니라 2)"""
+        same = _cc("같은어린이집", 37.5010, 127.0095)
+        data = {"11680": [same, self.GN_FAR], "11650": [same, _cc("서초경계", 37.5020, 127.0095)]}
+        infra, _, _ = self._run(db, data)
+        assert infra["GN1"].childcare_count == 2
+
+    def test_자기_시군구가_0건이면_옆_목록이_있어도_덮지_않는다(self, db):
+        """항목 3: 서초 창구 0건 + 강남 목록에 SC 옆 110m 시설 → SC 는 옛 값 그대로 · 실패 1"""
+        data = {"11680": [self.GN_FAR, _cc("강남경계", 37.4810, 127.0100)]}
+        infra, job, _ = self._run(db, data)
+        assert infra["SC"].childcare_count == 7, "자기 시군구 0건인데 옆 목록으로 덮었다 (틀린 0 방지 깨짐)"
+        assert infra["SC"].childcare_updated_at == datetime(2026, 2, 1)
+        assert job.total_items - job.processed_items == 1
+
+    def test_창구는_시군구마다_한_번만_부른다(self, db):
+        """항목 4: 단지 3곳 · 시군구 2곳 → 창구 호출 2번 (옆 시군구를 따로 부르지 않는다)"""
+        _, _, called = self._run(db, {"11680": [self.GN_FAR], "11650": [_cc("서초안", 37.4805, 127.0105)]})
+        assert sorted(called) == ["11650", "11680"]
+
+    def test_한도_오류면_앞서_받은_시군구_단지는_저장하고_회차는_failed(self, db):
+        """항목 5: 둘째 시군구(서초)에서 한도 오류 → 강남 단지 GN1·GN2 는 저장 · SC 는 그대로 · 잡 failed"""
+        from crawler.childcare_api import ChildcareAPIError
+        data = {"11680": [self.GN_FAR, _cc("강남안", 37.5005, 127.0095)]}
+        infra, job, called = self._run(db, data, errors={"11650": ChildcareAPIError("INFO-300 한도 초과")})
+        assert called == ["11680", "11650"], f"오류 뒤에는 더 부르지 않는다: {called}"
+        assert (infra["GN1"].childcare_count, infra["GN2"].childcare_count) == (1, 1), "앞 시군구 단지가 저장 안 됨"
+        assert infra["SC"].childcare_count == 7
+        assert job.status == "failed"
+        assert "CPMS 치명적 에러" in job.error_message
+
+    def test_한도_오류_회차는_저장한_단지_수를_처리_수와_사유_글에_남긴다(self, db):
+        """보완(맹점 D): 서초 한도 오류 → 강남 2단지 저장 · processed_items 2 · 사유 글 끝에 「앞서 받은 2단지 저장」"""
+        from crawler.childcare_api import ChildcareAPIError
+        data = {"11680": [self.GN_FAR, _cc("강남안", 37.5005, 127.0095)]}
+        _, job, _ = self._run(db, data, errors={"11650": ChildcareAPIError("INFO-300 한도 초과")})
+        assert job.processed_items == 2
+        assert job.error_message == "CPMS 치명적 에러: INFO-300 한도 초과 (앞서 받은 2단지 저장)"
+
+    def test_한도_오류_뒤에는_셋째_시군구를_부르지_않는다(self, db):
+        """보완(적대 Y1): 단지 순서 GN1(강남) → SC(서초 · 한도 오류) → GN2 → SP(송파) — 송파는 안 부르고 SP 는 그대로"""
+        from crawler.childcare_api import ChildcareAPIError
+        sp = [("SP", "송파구", 37.5100, 127.1000, datetime(2026, 4, 1))]
+        infra, _, called = self._run(db, {"11680": [self.GN_FAR], "11710": [_cc("송파안", 37.5101, 127.1)]},
+                                     errors={"11650": ChildcareAPIError("INFO-300")}, extra=sp)
+        assert called == ["11680", "11650"], f"한도 오류 뒤에 또 불렀다: {called}"
+        assert infra["SP"].childcare_count == 7
+
+    def test_이름이_같아도_좌표가_다르면_두_곳으로_센다(self, db, caplog):
+        """보완(적대 Y2): 강남·서초 목록에 이름만 같고 좌표가 다른 두 시설 → GN1 은 2곳 (겹침 열쇠 = 이름+위경도)"""
+        data = {"11680": [_cc("같은이름", 37.5010, 127.0095), self.GN_FAR],
+                "11650": [_cc("같은이름", 37.5012, 127.0095)]}
+        with caplog.at_level("INFO"):
+            infra, _, _ = self._run(db, data)
+        assert infra["GN1"].childcare_count == 2
+        assert "합친 목록 3곳(겹침 뺀 수)" in caplog.text and "시군구 2곳" in caplog.text
+
+    def test_좌표가_NaN_인_시설이_와도_회차는_살고_그_시설은_안_센다(self, db):
+        """보완(적대 Y3): 서초 목록에 lat=NaN 시설 + 정상 시설 → 회차 completed · SC 는 정상 1곳만"""
+        nan_row = {**_cc("좌표깨짐", 37.4800, 127.0100), "lat": float("nan")}
+        data = {"11680": [self.GN_FAR], "11650": [nan_row, _cc("서초안", 37.4805, 127.0105)]}
+        infra, job, _ = self._run(db, data)
+        assert job.status == "completed"
+        assert (infra["SC"].childcare_count, infra["SC"].childcare_nearest_name) == (1, "서초안")

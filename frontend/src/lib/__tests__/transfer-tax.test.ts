@@ -497,3 +497,70 @@ describe("진입점 가드 + edge", () => {
     expect(r.longTermDeduction).toBe(0);
   });
 });
+
+// 세션 549 B43·B43-2: 다주택·조정에서 강제 적용(중과 0)을 한시배제 끝난 뒤 양도일에 고르면 안내 「multi-heavy-suspended」 자리를 「exemption-forced-after-end」로 바꿔 낀다.
+// 계산은 고른 대로(중과 0) 둔다. 경계 = 2026-05-09 까지 양도(소득세법 시행령 §167의3①12의2 가목·§167의10①12의2 가목).
+describe("강제 적용 + 한시배제 끝난 뒤 양도일 → 경고 안내 (B43)", () => {
+  const WARN = "exemption-forced-after-end";
+  // 조정지역 2주택 · 보유 5년 · 양도가 12억 · 취득가 5억 · 필요경비 1천만
+  const multi: TransferInput = {
+    ...base, transferWon: 1_200_000_000, acquisitionWon: 500_000_000, expensesWon: 10_000_000,
+    holdYears: 5, livedYears: 3, houses: 2,
+    isRegulatedAtTransfer: true, isRegulatedAtAcquisition: true,
+  };
+
+  it("양도일 2026-05-09(당일) + 강제 적용 → 경고 없음", () => {
+    const r = calculateTransferTax({ ...multi, transferDate: "2026-05-09", exemptionOverride: "force-exclude" });
+    expect(r.notes).not.toContain(WARN);
+  });
+
+  it("양도일 2026-05-10(다음 날) + 강제 적용 → 경고 · 계산은 당일 자동 판정과 같은 값(중과 0)", () => {
+    const forced = calculateTransferTax({ ...multi, transferDate: "2026-05-10", exemptionOverride: "force-exclude" });
+    const autoOnEnd = calculateTransferTax({ ...multi, transferDate: "2026-05-09" });
+    expect(forced.notes).toContain(WARN);
+    expect(forced.surchargeTax).toBe(0);
+    expect(forced.totalTax).toBe(autoOnEnd.totalTax);
+  });
+
+  // B43-2: 경고가 뜨면 「2026-05-09 이전 양도분, 중과 0」 안내(multi-heavy-suspended)와 같이 뜨지 않는다(그 자리를 바꿔 낌).
+  it("경고가 뜬 결과엔 multi-heavy-suspended 가 없고, 안내 순서 자리는 그대로", () => {
+    const forced = calculateTransferTax({ ...multi, transferDate: "2026-05-10", exemptionOverride: "force-exclude" });
+    const onEnd = calculateTransferTax({ ...multi, transferDate: "2026-05-09", exemptionOverride: "force-exclude" });
+    expect(forced.notes).not.toContain("multi-heavy-suspended");
+    expect(forced.notes.indexOf(WARN)).toBe(onEnd.notes.indexOf("multi-heavy-suspended"));
+    expect(forced.notes).toHaveLength(onEnd.notes.length);
+  });
+
+  // B43-2: 중과가 실제로 걸리는 다주택·양도시 조정지역에만. 엔진의 중과 대상 조건(generalBranch)이 아니면 경고 없음.
+  it.each([
+    ["1주택 비과세", { houses: 1 as const, isRegulatedAtTransfer: false }],
+    ["다주택 비조정지역", { isRegulatedAtTransfer: false }],
+    ["다주택·조정 미등기", { isUnregistered: true }],
+    ["다주택·조정 양도차손", { transferWon: 400_000_000 }],
+  ])("%s · 양도일 2026-05-10 + 강제 적용 → 경고 없음", (_label, patch) => {
+    const r = calculateTransferTax({ ...multi, ...patch, transferDate: "2026-05-10", exemptionOverride: "force-exclude" });
+    expect(r.branch).not.toBe("empty");
+    expect(r.notes).not.toContain(WARN);
+  });
+
+  it("다주택·조정 보유 1년(중과 대상) · 양도일 2026-05-10 + 강제 적용 → 경고", () => {
+    const r = calculateTransferTax({ ...multi, holdYears: 1, transferDate: "2026-05-10", exemptionOverride: "force-exclude" });
+    expect(r.notes).toContain(WARN);
+  });
+
+  it("양도일 2026-05-10 + 자동 판정 → 경고 없음 · 중과 그대로", () => {
+    const r = calculateTransferTax({ ...multi, transferDate: "2026-05-10" });
+    expect(r.notes).not.toContain(WARN);
+    expect(r.surchargeTax).toBeGreaterThan(0);
+  });
+
+  it("양도일 2026-05-10 + 강제 미적용 → 경고 없음", () => {
+    const r = calculateTransferTax({ ...multi, transferDate: "2026-05-10", exemptionOverride: "force-apply" });
+    expect(r.notes).not.toContain(WARN);
+  });
+
+  it("금액이 비었으면 강제 적용·뒤 날짜여도 빈 결과 그대로", () => {
+    const r = calculateTransferTax({ ...base, transferDate: "2026-05-10", exemptionOverride: "force-exclude" });
+    expect(r).toEqual(EMPTY_RESULT);
+  });
+});

@@ -17,7 +17,7 @@ import {
 
 export type { TransferInput, TransferResult, TransferNoticeKey } from "./transfer-tax-types";
 export { EMPTY_RESULT } from "./transfer-tax-types";
-export { EXEMPTION_END_DATE, FOUR_DISTRICT_GRACE_DATE } from "./transfer-brackets";
+export { EXEMPTION_END_DATE } from "./transfer-brackets";
 
 const validateAmount = (won: number) =>
   won >= 0 && Number.isFinite(won) && won <= MAX_AMOUNT_WON;
@@ -81,7 +81,22 @@ export function computeHoldYears(acquisitionDate: string, transferDate: string):
   return n;
 }
 
+// 「강제 적용(중과 0)」을 한시배제 끝난 뒤 양도일에 고른 경우 — 계산은 고른 대로 두고 안내만 바꾼다(세션 549 B43·B43-2).
+// 근거: 소득세법 시행령 §167의3①12의2·§167의10①12의2 (보유 2년 이상 · 2026-05-09까지 양도, 또는 그날까지 계약·허가 신청한 유예분).
+// 경고는 중과가 실제로 걸리는 경우에만: generalBranch 가 다주택·조정지역(houses ≥ 2 && 양도시 조정)일 때 넣는
+// 「multi-heavy-suspended」 자리를 경고로 바꿔 끼운다 → 1주택·비조정·미등기·양도차손엔 그 안내가 없어 경고도 없고,
+// 「2026-05-09 이전 양도분, 중과 0」 상자가 경고 옆에 같이 떠서 반대 말을 하지도 않는다.
 export function calculateTransferTax(input: TransferInput): TransferResult {
+  const result = calculateCore(input);
+  if (input.exemptionOverride !== "force-exclude" || input.transferDate <= EXEMPTION_END_DATE) return result;
+  const at = result.notes.indexOf("multi-heavy-suspended");
+  if (at < 0) return result;
+  const notes = [...result.notes];
+  notes[at] = "exemption-forced-after-end";
+  return { ...result, notes };
+}
+
+function calculateCore(input: TransferInput): TransferResult {
   if (!validateAmount(input.transferWon)) return EMPTY_RESULT;
   if (!validateAmount(input.acquisitionWon)) return EMPTY_RESULT;
   if (input.transferWon === 0 || input.acquisitionWon === 0) return EMPTY_RESULT;

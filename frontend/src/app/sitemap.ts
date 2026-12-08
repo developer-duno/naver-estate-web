@@ -33,7 +33,7 @@ const STATIC_PAGE_LASTMOD = {
   "/tools/second-mortgage": "2026-11-20",
   "/tools/brokerage-fee": "2026-06-09",
   "/tools/acquisition-tax": "2026-11-20",
-  "/tools/transfer-tax": "2026-11-20",
+  "/tools/transfer-tax": "2026-12-08",
   "/tools/property-tax": "2026-12-01",
   "/tools/area-converter": "2026-06-09",
   "/help": "2026-10-06",

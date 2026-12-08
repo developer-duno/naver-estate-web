@@ -15,7 +15,7 @@ function buildTestResult(over: Partial<PropertyTaxResult>): PropertyTaxResult {
     comprehensiveDeduction: 1_200_000_000, comprehensiveTaxBase: 0,
     comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
     totalTax: 1_000_000, ruralTax: 0, grandTotal: 1_000_000,
-    uncappedGrandTotal: 1_000_000, wasCapped: false,
+    uncappedGrandTotal: 1_000_000, wasCapped: false, comprehensiveWasCapped: false,
     effectiveRate: 0.001,
     appliedRate: { property: 0.0035, comprehensive: 0, propertyFairMarketRatio: 0.6 },
     notes: ["disclaimer"], ...over,
@@ -149,12 +149,12 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
     expect(screen.getByText(/세부담 상한 150% 미반영/)).toBeInTheDocument();
   });
 
-  it("wasCapped=true → 총 부담 박스에 'cap 적용' + 원본 표시", () => {
+  it("종부세 150% 상한 걸림(comprehensiveWasCapped) → 총 부담 박스에 'cap 적용' + 원본 표시", () => {
     render(<PropertyTaxResultCard result={buildTestResult({
       branch: "single-house",
       grandTotal: 1_500_000,
       uncappedGrandTotal: 5_000_000,
-      wasCapped: true,
+      wasCapped: true, comprehensiveWasCapped: true,
       notes: ["disclaimer", "tax-burden-cap-applied"],
     })} />);
     expect(screen.getByText(/세부담 상한 150% cap 적용/)).toBeInTheDocument();
@@ -168,6 +168,18 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
       uncappedGrandTotal: 1_000_000,
       wasCapped: false,
     })} />);
+    expect(screen.queryByText(/세부담 상한 150% cap 적용/)).not.toBeInTheDocument();
+  });
+
+  // 세션 549 검사관 🟠1: 재산세 과세표준상한만 걸렸을 때 「150% cap 적용」 줄이 뜨던 결함 — 엔진 결과 그대로 그려 확인
+  it("재산세 과세표준상한만 걸림(공시 15억·작년 공시 14억, 종부세 작년 칸 없음) → 'cap 적용' 줄 미렌더", () => {
+    const result = calculatePropertyTax({
+      publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true,
+      ageYears: 0, holdYears: 0, prevYearPublishedPriceWon: 1_400_000_000,
+    });
+    expect(result.wasCapped).toBe(true);
+    expect(result.comprehensiveWasCapped).toBe(false);
+    render(<PropertyTaxResultCard result={result} />);
     expect(screen.queryByText(/세부담 상한 150% cap 적용/)).not.toBeInTheDocument();
   });
 });

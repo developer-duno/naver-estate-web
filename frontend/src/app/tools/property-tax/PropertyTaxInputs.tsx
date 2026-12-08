@@ -10,7 +10,8 @@ interface Props {
   ageYears: number;
   holdYears: number;
   prevYearComprehensiveTaxManwon: number;
-  prevYearPropertyTaxBaseManwon: number;
+  prevYearPublishedManwon: number;
+  prevYearPropertyTaxManwon: number;
   excludedHouses: number;
   ownershipPercent: number;
   coOwnerType: CoOwnerType;
@@ -29,7 +30,8 @@ interface Props {
   onAgeYearsChange: (v: number) => void;
   onHoldYearsChange: (v: number) => void;
   onPrevYearComprehensiveTaxManwonChange: (v: number) => void;
-  onPrevYearPropertyTaxBaseManwonChange: (v: number) => void;
+  onPrevYearPublishedManwonChange: (v: number) => void;
+  onPrevYearPropertyTaxManwonChange: (v: number) => void;
   onExcludedHousesChange: (v: number) => void;
   onOwnershipPercentChange: (v: number) => void;
   onCoOwnerTypeChange: (v: CoOwnerType) => void;
@@ -51,13 +53,13 @@ const RADIO_LABEL_CLASS =
 export default function PropertyTaxInputs(props: Props) {
   const {
     publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears,
-    prevYearComprehensiveTaxManwon, prevYearPropertyTaxBaseManwon,
+    prevYearComprehensiveTaxManwon, prevYearPublishedManwon, prevYearPropertyTaxManwon,
     excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse,
     corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial,
     holdPeriodSpecialMode, originalAcquisitionYear,
     onPublishedManwonChange, onHousesChange, onIsSingleHouseEligibleChange,
     onAgeYearsChange, onHoldYearsChange,
-    onPrevYearComprehensiveTaxManwonChange, onPrevYearPropertyTaxBaseManwonChange,
+    onPrevYearComprehensiveTaxManwonChange, onPrevYearPublishedManwonChange, onPrevYearPropertyTaxManwonChange,
     onExcludedHousesChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
     onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
@@ -65,6 +67,9 @@ export default function PropertyTaxInputs(props: Props) {
   } = props;
 
   const singleActive = isSingleHouseEligible && houses === 1;
+  // 부부 공동명의 특례가 실제로 걸리는 조건(엔진 normalizeInput 과 같음) — 엔진은 이때 지분 1(집 전체)로 계산하므로
+  // 「작년 재산세액」도 두 분 합계(집 전체)로 받는다 (세션 549 검사관 🔴1)
+  const spouseJointActive = isSpouseJointSingleHouse && singleActive && !isCorporation;
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-5">
@@ -224,22 +229,50 @@ export default function PropertyTaxInputs(props: Props) {
       </div>
 
       <div>
-        <label htmlFor="prevYearPropertyTaxBaseManwon" className="block text-sm font-medium text-gray-700 mb-1.5">
-          전년도 재산세 과세표준 (만원, 선택)
+        <label htmlFor="prevYearPublishedManwon" className="block text-sm font-medium text-gray-700 mb-1.5">
+          작년 공시가격 (만원, 선택)
         </label>
         <input
-          id="prevYearPropertyTaxBaseManwon"
+          id="prevYearPublishedManwon"
           type="number"
           inputMode="numeric"
           autoComplete="off"
           min={0}
-          value={prevYearPropertyTaxBaseManwon || ""}
-          onChange={(e) => onPrevYearPropertyTaxBaseManwonChange(Number(e.target.value) || 0)}
-          placeholder="예: 30000 (작년 공시가격 × 공정시장가액비율 — 작년 재산세 고지서의 '과세표준' 항목)"
+          value={prevYearPublishedManwon || ""}
+          onChange={(e) => onPrevYearPublishedManwonChange(Number(e.target.value) || 0)}
+          placeholder="예: 80000 (8억 원 — 집 한 채 전체의 작년 공시가격)"
           className={INPUT_CLASS}
         />
         <p className="mt-1 text-xs text-gray-500">
-          입력하시면 지방세법 §110③ 의 <strong>재산세 과세표준상한 5% cap</strong>이 자동 적용됩니다 (올해 재산세 과세표준이 작년의 105%를 넘지 않도록 자동 제한). 작년 재산세 고지서에서 확인 가능. 비워두면 cap 미적용(재산세가 다소 크게 나올 수 있음).
+          부동산 공시가격 알리미에서 작년 가격 확인. 입력하시면 지방세법 §110③ 의 <strong>재산세 과세표준상한</strong>이 자동 적용됩니다 (올해 재산세 과세표준이 「작년 공시가격 × 올해 공정시장가액비율 + 올해 과세표준의 5%」를 넘지 않도록 제한). 비워두면 상한 미적용.
+        </p>
+      </div>
+      <div>
+        <label htmlFor="prevYearPropertyTaxManwon" className="block text-sm font-medium text-gray-700 mb-1.5">
+          작년 재산세액 (만원, 선택)
+        </label>
+        <input
+          id="prevYearPropertyTaxManwon"
+          type="number"
+          inputMode="decimal"
+          step="any"
+          autoComplete="off"
+          min={0}
+          value={prevYearPropertyTaxManwon || ""}
+          onChange={(e) => onPrevYearPropertyTaxManwonChange(Number(e.target.value) || 0)}
+          placeholder={spouseJointActive
+            ? "예: 120 (120만원 — 두 분 작년 7월·9월 고지서 「재산세」 합계, 집 전체)"
+            : "예: 120 (120만원 — 작년 7월·9월 고지서 「재산세」 합계, 공동명의면 내 몫)"}
+          className={INPUT_CLASS}
+        />
+        <p className="mt-1 text-xs text-gray-500">
+          해당될 때만 입력: 2024년 1월 1일 전에 재산세가 과세된 주택이고 작년에도 {spouseJointActive ? "두 분이" : "본인이"} 재산세를 낸 경우.{" "}
+          {spouseJointActive
+            ? <>부부 공동명의 특례라 <strong>두 분 작년 재산세 합계(집 전체)</strong>를 넣으세요</>
+            : <>공동명의면 내 몫을 넣으세요</>}
+          {" "}— 작년 7월·9월 두 고지서의 「재산세」 칸 합계(도시지역분·지방교육세 제외 · 20만원 이하라 7월에 한 번에 냈으면 그 금액).
+          2028년까지는 옛 <strong>세부담상한</strong>(작년 재산세의 105%·110%·130%)도 함께 적용되어, 과세표준상한으로 낸 세액과 비교해 낮은 쪽을 자동 적용합니다 (지방세법 부칙 제15조). 비워두면 옛 상한 미적용.
+          올해 1주택 특례세율·감면을 새로 받게 됐다면 법은 작년 기준액을 올해 조건으로 다시 계산하므로(시행령 §118 3호) 실제 재산세는 이 결과보다 낮을 수 있습니다.
         </p>
       </div>
     </section>

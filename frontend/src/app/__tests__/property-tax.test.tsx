@@ -70,6 +70,29 @@ describe("/tools/property-tax 페이지", () => {
     expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
   });
 
+  // 세션 549 B53(사장님 결정 12-08): 1주택 체크를 풀면 부부 특례 체크도 꺼지고 계산도 특례 없는 값.
+  // 다시 1주택을 체크해도 특례는 저절로 켜지지 않는다. 옛 결함 = 체크가 남은 채 「부부 합계」 13,539,600 이 계속 나왔다.
+  it("30억 · 1주택 체크 → 부부 특례 체크 → 1주택 체크 풂 → 특례 체크 꺼짐 · 「총 부담」 · 다시 1주택 체크해도 특례 꺼진 채", () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "300000" } });
+    const single = screen.getByLabelText(/^1세대1주택자 \(공제 12억/) as HTMLInputElement;
+    const spouse = () => screen.getByLabelText(/부부 공동명의 1주택자 특례 신청/) as HTMLInputElement;
+    fireEvent.click(single);
+    fireEvent.click(spouse());
+    expect(spouse().checked).toBe(true);
+    expect(screen.getByText("부부 합계 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    fireEvent.click(single); // 1주택 체크 풂
+    expect(spouse().checked).toBe(false);
+    expect(screen.queryByText(/부부 합계/)).not.toBeInTheDocument();
+    expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
+    expect(screen.queryByText("13,539,600원")).not.toBeInTheDocument();
+    expect(screen.getByText("15,397,200원")).toBeInTheDocument(); // 특례 없는 30억 · 1주택 체크 없음 값(엔진 같은 입력 합계)
+    fireEvent.click(single); // 다시 1주택 체크
+    expect(single.checked).toBe(true);
+    expect(spouse().checked).toBe(false);
+    expect(screen.queryByText(/부부 합계/)).not.toBeInTheDocument();
+  });
+
   // 적대검증 🟡3(세션 535): 1주택 체크를 안 하면 「함께 가진 사람」 칸이 없으니 결과 요약 줄에도 안 적는다
   it("1주택 체크 안 함 + 지분 50 → 요약 줄은 「공동명의 본인 지분: 50%」뿐", () => {
     renderPage();
@@ -77,6 +100,120 @@ describe("/tools/property-tax 페이지", () => {
     fireEvent.change(screen.getByLabelText(/공동명의 본인 지분/), { target: { value: "50" } });
     expect(screen.getByText("공동명의 본인 지분: 50%")).toBeInTheDocument();
     expect(screen.queryByText(/함께 가진 사람/)).not.toBeInTheDocument();
+  });
+
+  // 세션 549 검사관 M8: 만원 칸 → 원 환산이 엔진까지 맞게 가는지 (기대값 = 엔진 시험 property-tax-cap 표와 같은 값)
+  it("작년 공시가격 140000(만원) → 15억 1주택 재산세 2,070,000원 → 2,025,000원 (과세표준상한)", () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "150000" } });
+    fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+    expect(screen.getAllByText("2,070,000원").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByLabelText("작년 공시가격 (만원, 선택)"), { target: { value: "140000" } });
+    expect(screen.getAllByText("2,025,000원").length).toBeGreaterThan(0);
+    expect(screen.queryByText("2,070,000원")).not.toBeInTheDocument();
+  });
+
+  // 세션 549 B50-2: 작년 재산세액 20(만원) = 200,000원 → 5억 1주택 260,000원이 옛 상한 110% 인 220,000원으로 (2028년까지)
+  it("작년 재산세액 20(만원) → 5억 1주택 재산세 260,000원 → 220,000원 (옛 세부담상한 · 과세연도 2026)", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-01T00:00:00+09:00"));
+    try {
+      renderPage();
+      fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "50000" } });
+      fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+      expect(screen.getAllByText("260,000원").length).toBeGreaterThan(0);
+      expect(screen.getByText("⚠ 옛 재산세 세부담상한 미반영 (작년 재산세액 미입력)")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("작년 재산세액 (만원, 선택)"), { target: { value: "20" } });
+      expect(screen.getAllByText("220,000원").length).toBeGreaterThan(0);
+      expect(screen.queryByText("260,000원")).not.toBeInTheDocument();
+      expect(screen.getByText("✓ 옛 재산세 세부담상한 자동 반영")).toBeInTheDocument();
+      // 재산세 상한만 걸렸으니 종부세 150% 줄은 없다 (검사관 🟠1)
+      expect(screen.queryByText(/세부담 상한 150% cap 적용/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // 세션 549 검사관 🔴1: 부부 공동명의 특례면 엔진이 집 전체(지분 1)로 계산 → 작년 재산세액도 두 분 합계로 받는다
+  it("부부 특례 켜면 작년 재산세액 도움말이 「두 분 합계(집 전체)」 · 5억 · 작년 합계 20(만원) → 220,000원", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-01T00:00:00+09:00"));
+    try {
+      renderPage();
+      fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "50000" } });
+      fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+      expect(screen.getByText(/공동명의면 내 몫을 넣으세요/)).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText(/부부 공동명의 1주택자 특례 신청/));
+      expect(screen.getByText("두 분 작년 재산세 합계(집 전체)")).toBeInTheDocument();
+      expect(screen.queryByText(/공동명의면 내 몫을 넣으세요/)).not.toBeInTheDocument();
+      const field = screen.getByLabelText("작년 재산세액 (만원, 선택)") as HTMLInputElement;
+      expect(field.placeholder).toContain("두 분 작년 7월·9월 고지서");
+      fireEvent.change(field, { target: { value: "20" } });
+      expect(screen.getAllByText("220,000원").length).toBeGreaterThan(0);
+      expect(screen.queryByText("260,000원")).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // 세션 549 4차(적대 변이 A·B): 특례 체크가 남아 있어도 2주택·법인이면 엔진은 특례를 안 쓴다 → 칸 글도 「내 몫」으로
+  // 5억 · 작년 20(만원): 2주택 = 일반 570,000 → 옛 상한 110% 220,000원 · 법인 = 570,000 → 본문 150% 300,000원
+  it.each([
+    ["보유 주택 2주택으로 바꿈", () => fireEvent.click(screen.getByLabelText("2주택")), "220,000원"],
+    ["법인 보유 체크", () => fireEvent.click(screen.getByLabelText(/법인 보유/)), "300,000원"],
+  ] as const)("부부 특례 체크한 채 %s → 칸 글이 「내 몫」으로 돌아옴", (_name, act, total) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-01T00:00:00+09:00"));
+    try {
+      renderPage();
+      fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "50000" } });
+      fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+      fireEvent.click(screen.getByLabelText(/부부 공동명의 1주택자 특례 신청/));
+      expect(screen.getByText("두 분 작년 재산세 합계(집 전체)")).toBeInTheDocument();
+      act();
+      expect(screen.getByText(/공동명의면 내 몫을 넣으세요/)).toBeInTheDocument();
+      expect(screen.queryByText("두 분 작년 재산세 합계(집 전체)")).not.toBeInTheDocument();
+      const field = screen.getByLabelText("작년 재산세액 (만원, 선택)") as HTMLInputElement;
+      expect(field.placeholder).toContain("공동명의면 내 몫");
+      fireEvent.change(field, { target: { value: "20" } });
+      expect(screen.getAllByText(total).length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // 세션 549 4차(적대 변이 F): 7월 한 번에 낸 경우(지방세법 §115① 3호 단서 — 20만원 이하) 안내가 빠지지 않게
+  it("작년 재산세액 도움말에 「20만원 이하라 7월에 한 번에 냈으면 그 금액」", () => {
+    renderPage();
+    expect(screen.getByText(/20만원 이하라 7월에 한 번에 냈으면 그 금액/)).toBeInTheDocument();
+  });
+
+  // 검사관 M3a: 화면이 과세연도(오늘 연도)를 엔진에 넘기는지 — 2029년이면 옛 상한이 꺼진다
+  it("가짜 시계 2029년 → 작년 재산세액을 넣어도 260,000원 그대로 · 옛 상한 안내 없음", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2029-06-01T00:00:00+09:00"));
+    try {
+      renderPage();
+      fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "50000" } });
+      fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+      fireEvent.change(screen.getByLabelText("작년 재산세액 (만원, 선택)"), { target: { value: "20" } });
+      expect(screen.getAllByText("260,000원").length).toBeGreaterThan(0);
+      expect(screen.queryByText("220,000원")).not.toBeInTheDocument();
+      expect(screen.queryByText(/옛 재산세 세부담상한/)).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // 세션 549 검사관 M9: 초기화가 작년 칸 셋(종부세·공시가격·재산세액)을 비우는지
+  it("초기화 버튼 — 작년 종부세·작년 공시가격·작년 재산세액 칸도 빈값으로", () => {
+    renderPage();
+    const labels = ["전년도 종부세+농특세 합계 (만원, 선택)", "작년 공시가격 (만원, 선택)", "작년 재산세액 (만원, 선택)"];
+    fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "50000" } });
+    for (const l of labels) fireEvent.change(screen.getByLabelText(l), { target: { value: "30" } });
+    for (const l of labels) expect((screen.getByLabelText(l) as HTMLInputElement).value).toBe("30");
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }));
+    for (const l of labels) expect((screen.getByLabelText(l) as HTMLInputElement).value).toBe("");
   });
 });
 

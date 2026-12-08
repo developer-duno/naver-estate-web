@@ -108,8 +108,10 @@ export type PropertyTaxNoticeKey =
   | "rural-tax-20"                // 농어촌특별세 종부세액의 20% 별도
   | "tax-burden-cap-150"          // 종부세 세부담 상한 150% 가드 (전년도 미입력 시, 종부세법 §10)
   | "tax-burden-cap-applied"      // 종부세 세부담 상한 150% 자동 적용됨 (전년도 입력 시, 종부세법 §10)
-  | "property-tax-base-cap-not-input" // 재산세 과세표준상한 5% 가드 (전년도 과세표준 미입력 시, 지방세법 §110③)
-  | "property-tax-base-cap-applied"   // 재산세 과세표준상한 5% 자동 적용됨 (전년도 과세표준 입력 시, 지방세법 §110③)
+  | "property-tax-base-cap-not-input" // 재산세 과세표준상한 안내 (작년 공시가격 미입력 시, 지방세법 §110③)
+  | "property-tax-base-cap-applied"   // 재산세 과세표준상한 자동 적용됨 (작년 공시가격 입력 시, 지방세법 §110③)
+  | "property-tax-old-cap-not-input"  // 옛 세부담상한 안내 (2028년까지 · 작년 재산세액 미입력 시, 부칙 <19230> 제15조)
+  | "property-tax-old-cap-applied"    // 옛 세부담상한 자동 적용됨 (2028년까지 · 작년 재산세액 입력 시)
   | "exclusion-applied"           // 합산배제 신청 주택 N채 → effectiveHouses 산정 (B-2)
   | "ownership-applied"           // 공동명의 본인 지분 N% → 종부세 본인 몫 산정 (B-3)
   | "ownership-single-house-warning" // 다른 세대와 공유 + 1세대1주택 체크 — 12억 공제 조건 안내 (B-3 · 세션 535 글 바로잡음)
@@ -146,7 +148,9 @@ export interface PropertyTaxInput {
   ageYears: number;               // 연령 (1주택 세액공제용, 0=공제없음)
   holdYears: number;              // 보유연수 (1주택 세액공제용, 0=공제없음)
   prevYearComprehensiveTax?: number; // 전년도 종부세+농특세 합계 (원, 옵션) — 종부세 세부담상한 150% cap 자동 적용용 (종부세법 §10)
-  prevYearPropertyTaxBase?: number;  // 전년도 재산세 과세표준 (원, 옵션) — 재산세 과세표준상한 5% cap 자동 적용용 (지방세법 §110③)
+  prevYearPublishedPriceWon?: number; // 작년 공시가격 (원, 옵션, 집 한 채 전체) — 재산세 과세표준상한 자동 적용용 (지방세법 §110③ + 시행령 §109의2)
+  prevYearPropertyTax?: number;   // 작년 재산세액 (원, 옵션, 고지서의 재산세 — 공동명의면 내 몫) — 옛 세부담상한(종전 §122 · 부칙 <19230> 제15조) 적용용
+  taxYear?: number;               // 과세연도 (옵션, 없으면 이 계산기 기준 연도 2026) — 옛 세부담상한은 2028년까지만
   excludedHouses?: number;        // 합산배제 신청 주택 수 (옵션, 임대등록·종교/사원용 등) — 종부세 산정 전용
   ownershipRatio?: number;        // 공동명의 본인 지분 비율 (0 < x ≤ 1, 옵션) — 재산세(집 전체 세액 × 지분)·종부세 모두에 적용
   // 함께 가진 사람 (옵션, 세션 535). 지분 < 100% 일 때만 뜻이 있음 · 안 주면 same-household(세금을 적게 잡지 않는 쪽).
@@ -179,7 +183,8 @@ export interface PropertyTaxResult {
   ruralTax: number;               // 농어촌특별세 (종부세 × 20%)
   grandTotal: number;             // 총 부담 (cap 적용 후 최종 — 보유세 + 농특세)
   uncappedGrandTotal: number;     // cap 적용 전 원본 (cap 미적용 시 grandTotal 과 동일)
-  wasCapped: boolean;             // 세부담 상한 150% cap 이 실제 적용됐는지
+  wasCapped: boolean;             // 상한(재산세 과세표준상한 · 옛 세부담상한 · 종부세 150%) 중 하나라도 실제 걸렸는지
+  comprehensiveWasCapped: boolean; // 종부세 세부담 상한 150%(종부세법 §10)가 실제 걸렸는지 — 결과 카드 「150% cap 적용」 줄 전용 (세션 549)
   effectiveRate: number;          // 공시가격 대비 실효세율 (cap 후 grandTotal 기준)
   appliedRate: {                  // 적용된 누진세율 (UI 표시용)
     property: number;
@@ -195,7 +200,7 @@ export const EMPTY_PROPERTY_TAX_RESULT: PropertyTaxResult = {
   comprehensiveDeduction: 0, comprehensiveTaxBase: 0,
   comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
   totalTax: 0, ruralTax: 0, grandTotal: 0,
-  uncappedGrandTotal: 0, wasCapped: false,
+  uncappedGrandTotal: 0, wasCapped: false, comprehensiveWasCapped: false,
   effectiveRate: 0,
   appliedRate: { property: 0, comprehensive: 0, propertyFairMarketRatio: 0 },
   notes: ["disclaimer"],

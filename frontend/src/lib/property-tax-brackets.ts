@@ -97,30 +97,51 @@ export const COMPREHENSIVE_TAX_BURDEN_CAP_RATE = 1.5;
 /**
  * 재산세 과세표준상한율 5% (지방세법 §110③ + 시행령 §109조의2②).
  *
- * 세션 384 신설 — 옛 "세부담상한 105/110/130%"(지방세법 §122 구간표)는 2023.3.14. 개정으로
- * 완전히 삭제됐다(법률 제19230호 개정이유: "주택 재산세의 과세표준상한제 도입에 따라 주택의
- * 세부담상한제는 폐지함"). 대체 제도인 과세표준상한제는 "전년도 과세표준"을 기준으로 당해년도
- * 과세표준의 증가를 연 5% 이내로 제한한다(세액이 아니라 과세표준 자체를 제한 — applyBracket
- * 으로 세율을 곱하기 *전* 단계에 적용). 2024~2028년은 옛 세부담상한(전년세액×105~130%)과
- * 병행 적용되는 경과기간이나(부칙 경과조치, 정확한 부칙 조번호는 미확정), 이 계산기는
- * "손님 상담용 추정치" 성격상 2029년 이후 확정 제도(과세표준상한제 단독)만 반영한다 —
- * 전환기 105/110/130% 는 곧 사라질 한시 제도라 신규 반영하지 않는다(안내문으로 고지).
+ * 세션 384 신설 — 옛 "세부담상한 105/110/130%"(지방세법 §122 구간표)는 2023.3.14. 개정(법률 제19230호,
+ * 시행 2024-01-01)으로 주택에서 빠지고, 과세표준상한제가 들어왔다. 과세표준상한제는 "작년 공시가격 × 올해
+ * 공정시장가액비율"에 올해 과세표준의 5% 를 더한 값으로 과세표준을 제한한다(세액이 아니라 과세표준 자체를
+ * 제한 — applyBracket 으로 세율을 곱하기 *전* 단계에 적용).
+ * 세션 549 B50-2: 부칙 <19230> 제15조 — 2024-01-01 전에 재산세가 과세된 주택은 2028-12-31 까지 종전 §122 를
+ * 따른다(원문 reviews/s549/law-jibang-buchik-19230-15.txt · law-jibang-old-122.txt). 그래서 2028년까지는
+ * 옛 세부담상한(아래 oldHouseTaxBurdenCapPercent)도 계산하고 두 상한 중 세액이 낮은 쪽을 쓴다(사장님 결정 12-08).
  */
 export const PROPERTY_TAX_STD_BASE_CAP_RATE = 0.05;
 
+/** 옛 주택 세부담상한(종전 지방세법 §122)이 남는 마지막 과세연도 — 부칙 <19230> 제15조 「2028년 12월 31일까지」 */
+export const OLD_HOUSE_TAX_BURDEN_CAP_LAST_YEAR = 2028;
+
 /**
- * 재산세 과세표준상한 적용 (지방세법 §110③) — 전년도 과세표준이 있을 때만 활성화.
- * 과세표준상한액 = 전년도 과세표준 × (1 + 5%). 당해년도 과세표준이 이보다 크면 상한액으로 제한.
+ * 옛 주택 세부담상한 비율(퍼센트 정수) — 종전 지방세법 §122(법률 제18655호 판 · 원문 law-jibang-old-122.txt).
+ * 본문: 직전 연도 재산세액 상당액의 100분의 150. 단서: 주택(법인 소유 주택 제외)은 주택공시가격
+ * 3억원 이하 100분의 105 · 3억원 초과 6억원 이하 100분의 110 · 6억원 초과 100분의 130.
+ * 정수로 돌려주는 까닭 = 「작년 세액 × 퍼센트 ÷ 100」을 정수 곱셈으로 해 소수 오차로 1원 모자라지 않게.
+ */
+export function oldHouseTaxBurdenCapPercent(publishedPriceWon: number, isCorporation: boolean): number {
+  if (isCorporation) return 150;
+  if (publishedPriceWon <= 300_000_000) return 105;
+  if (publishedPriceWon <= 600_000_000) return 110;
+  return 130;
+}
+
+/**
+ * 재산세 과세표준상한 적용 (지방세법 §110③ + 시행령 §109의2) — 작년 공시가격이 있을 때만 활성화.
+ * 과세표준상한액 = 직전 연도 과세표준 상당액 + 올해 과세표준 × 5%
+ *   - 직전 연도 과세표준 상당액 = 작년 시가표준액(공시가격) × 과세기준일 현재(올해) 공정시장가액비율 (시행령 §109의2①)
+ *   - 올해 과세표준 = §110① 로 올해 공시가격에서 낸 값(상한 적용 전)
+ * 작년 공시가격이 없으면(신축) 시행령이 올해 시가표준액으로 대신하라 하므로 상한액 > 올해 과세표준 → 걸리지 않는다.
+ * 1주택 비율(43·44·45%) 구간: §109의2①·§109①2 로 확인 — 과세기준일 현재 비율(올해 공시가격으로 고른 올해 비율)을 호출처가 넘긴다.
  * @returns cap 적용 후 과세표준, 실제 cap 발동 여부
  */
 export function applyPropertyTaxBaseCap(
   currentTaxBase: number,
-  prevYearTaxBase: number | undefined,
+  prevYearPublishedPriceWon: number | undefined,
+  fairMarketRatio: number,
 ): { cappedBase: number; wasCapped: boolean } {
-  if (prevYearTaxBase === undefined || prevYearTaxBase <= 0) {
+  if (prevYearPublishedPriceWon === undefined || prevYearPublishedPriceWon <= 0) {
     return { cappedBase: currentTaxBase, wasCapped: false };
   }
-  const capBase = Math.floor(prevYearTaxBase * (1 + PROPERTY_TAX_STD_BASE_CAP_RATE));
+  const capBase = Math.floor(prevYearPublishedPriceWon * fairMarketRatio)
+    + Math.floor(currentTaxBase * PROPERTY_TAX_STD_BASE_CAP_RATE);
   if (currentTaxBase <= capBase) {
     return { cappedBase: currentTaxBase, wasCapped: false };
   }

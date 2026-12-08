@@ -504,43 +504,44 @@ describe("B-2 합산배제 (excludedHouses)", () => {
 });
 
 describe("B-5 부부 공동명의 1주택자 특례 (isSpouseJointSingleHouse)", () => {
-  // 케이스 #B5-1: 부부 토글 + houses=1 + 단독 1주택 자격 false → 1인 합산 12억 공제 (단독 동일 결과)
-  it("부부 토글 + houses=1 + 단독 자격 X → 12억 공제 + single-house 분기 (단독 동일)", () => {
+  // 케이스 #B5-1 (세션 549 B53 으로 뜻을 바꿈): 옛 시험은 「1세대1주택자 체크 없이도 부부 특례 12억」을 붙잡았는데,
+  // 화면은 1주택 체크가 있어야 특례 체크를 켤 수 있고(사장님 결정 12-08: 1주택 체크를 풀면 특례도 끔) 그 꼴은 B53 결함 그 자체였다.
+  // → 1주택 체크 없이 특례 토글만 오면 엔진도 특례를 적용하지 않는다(일반 9억 공제).
+  it("부부 토글 + houses=1 + 단독 자격 X → 특례 적용 안 함 · 9억 공제", () => {
     const r = calculatePropertyTax(buildInput({
       publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: false,
       isSpouseJointSingleHouse: true,
     }));
-    expect(r.branch).toBe("single-house");
-    expect(r.comprehensiveDeduction).toBe(1_200_000_000);
-    // 종부세 과표 = (15억 - 12억) × 60% = 1.8억 → 0.5% = 90만
-    expect(r.comprehensiveTaxBase).toBe(180_000_000);
-    expect(r.comprehensiveTaxBeforeDeduction).toBe(900_000);
-    expect(r.comprehensiveTaxCredit).toBe(0); // ageYears/holdYears 0
-    expect(r.notes).toContain("spouse-joint-single-house-applied");
-    expect(r.notes).toContain("single-house-deduction-12e");
-    expect(r.notes).not.toContain("ownership-applied");
+    const plain = calculatePropertyTax(buildInput({
+      publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: false,
+    }));
+    expect(r.comprehensiveDeduction).toBe(900_000_000);
+    expect(r.notes).not.toContain("spouse-joint-single-house-applied");
+    expect(r.notes).toContain("general-deduction-9e");
+    expect(r).toEqual(plain); // 특례 토글이 없을 때와 결과가 같다
   });
 
   // 케이스 #B5-2: 부부 토글 + 70세 + 15년 → 세액공제 80% (납세의무자 연령·보유 기준)
+  // 세션 549 B53: 입력을 1세대1주택자 체크 켬으로 바꿈(옛: 체크 없음 — 이제 특례가 안 붙는 꼴) → 재산세가 1주택 45% 비율로 바뀌어 값 재계산
   it("부부 토글 + 70세 + 15년 → 세액공제 80% (1인 합산 명의자 기준)", () => {
     const r = calculatePropertyTax(buildInput({
-      publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: false,
+      publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true,
       isSpouseJointSingleHouse: true,
       ageYears: 70, holdYears: 15,
     }));
     expect(r.branch).toBe("single-house");
     expect(r.comprehensiveTaxBeforeDeduction).toBe(900_000);
-    // 서식 식(세션 533), 재산세는 GENERAL(isSingleProperty=false, FMR=60%)
-    // ⑦ 재산세 = applyBracket(9억, GENERAL) = 297만
-    // ⑧ = (15억-12억)×0.6×0.6×0.004 = 1.08e8×0.004 = 432,000
-    // ⑨ = applyBracket(15억×0.6=9억, GENERAL) = 297만 (누진공제 차감)
-    // 공제 = floor(297만 × 432000/297만) = 432,000
-    expect(r.comprehensivePropertyTaxCredit).toBe(432_000);
-    // 차감 후 = 90만 - 43.2만 = 46.8만, 세액공제 80% = floor(468000×0.8) = 374,400
-    expect(r.comprehensiveTaxCredit).toBe(374_400);
-    // 종부세 최종 = 468,000 - 374,400 = 93,600
-    expect(r.comprehensiveTax).toBe(93_600);
-    expect(r.ruralTax).toBe(18_720); // floor(93600 × 20%)
+    // 서식 식(세션 533), 재산세는 1주택 비율 45%(6억 초과) · 15억은 9억 초과라 GENERAL 세율
+    // ⑦ 재산세 = applyBracket(15억×0.45 = 6.75억, GENERAL) = 6.75억×0.4% − 63만 = 2,070,000
+    // ⑧ = (15억-12억)×0.6×0.45×0.004 = 324,000
+    // ⑨ = applyBracket(15억×0.45 = 6.75억, GENERAL) = 2,070,000
+    // 공제 = floor(2,070,000 × 324,000/2,070,000) = 324,000  (python 으로 같은 값 확인)
+    expect(r.comprehensivePropertyTaxCredit).toBe(324_000);
+    // 차감 후 = 90만 - 32.4만 = 57.6만, 세액공제 80% = floor(576000×0.8) = 460,800
+    expect(r.comprehensiveTaxCredit).toBe(460_800);
+    // 종부세 최종 = 576,000 - 460,800 = 115,200
+    expect(r.comprehensiveTax).toBe(115_200);
+    expect(r.ruralTax).toBe(23_040); // floor(115200 × 20%)
     expect(r.notes).toContain("age-deduction-eligible");
     expect(r.notes).toContain("hold-deduction-eligible");
     expect(r.notes).toContain("spouse-joint-single-house-applied");
@@ -569,9 +570,10 @@ describe("B-5 부부 공동명의 1주택자 특례 (isSpouseJointSingleHouse)",
   });
 
   // 케이스 #B5-4: 부부 토글 + ownershipRatio=0.5 동시 입력 → 특례 우선 (ratio=1 강제)
+  // 세션 549 B53: 입력을 1세대1주택자 체크 켬으로 바꿈 (종부세 과표·공제는 종부세 비율 60% 라 값 그대로)
   it("부부 토글 + ownershipRatio=0.5 동시 → 특례 우선 (ratio=1 강제, ownership-applied 미푸시)", () => {
     const r = calculatePropertyTax(buildInput({
-      publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: false,
+      publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true,
       isSpouseJointSingleHouse: true,
       ownershipRatio: 0.5,
     }));

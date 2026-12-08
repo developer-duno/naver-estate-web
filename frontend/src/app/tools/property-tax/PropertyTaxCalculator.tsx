@@ -15,7 +15,8 @@ export default function PropertyTaxCalculator() {
   const [ageYears, setAgeYears] = useState(0);
   const [holdYears, setHoldYears] = useState(0);
   const [prevYearComprehensiveTaxManwon, setPrevYearComprehensiveTaxManwon] = useState(0);
-  const [prevYearPropertyTaxBaseManwon, setPrevYearPropertyTaxBaseManwon] = useState(0);
+  const [prevYearPublishedManwon, setPrevYearPublishedManwon] = useState(0);
+  const [prevYearPropertyTaxManwon, setPrevYearPropertyTaxManwon] = useState(0);
   const [excludedHouses, setExcludedHouses] = useState(0);
   const [ownershipPercent, setOwnershipPercent] = useState(0);
   // 세션 535: 함께 가진 사람 — 처음 값 = 같은 세대(사장님 결정 12-01 · 세금을 적게 잡지 않는 쪽)
@@ -47,6 +48,12 @@ export default function PropertyTaxCalculator() {
     setSpecialHousesRateApply((prev) => ({ ...prev, [key]: { count } }));
   }, []);
 
+  // 세션 549 B53: 1주택 체크를 풀면 부부 특례 체크도 같이 끈다(화면 체크 상태 = 계산). 다시 체크해도 특례는 저절로 안 켜짐
+  const handleIsSingleHouseEligibleChange = (v: boolean) => {
+    setIsSingleHouseEligible(v);
+    if (!v) setIsSpouseJointSingleHouse(false);
+  };
+
   // 부부 토글 켤 때 ownershipPercent 자동 0 리셋 (1인 합산 납세 → 지분 % 무의미, 화면 모순 차단)
   const handleIsSpouseJointSingleHouseChange = (v: boolean) => {
     setIsSpouseJointSingleHouse(v);
@@ -73,7 +80,8 @@ export default function PropertyTaxCalculator() {
     setAgeYears(0);
     setHoldYears(0);
     setPrevYearComprehensiveTaxManwon(0);
-    setPrevYearPropertyTaxBaseManwon(0);
+    setPrevYearPublishedManwon(0);
+    setPrevYearPropertyTaxManwon(0);
     setExcludedHouses(0);
     setOwnershipPercent(0);
     setCoOwnerType("same-household");
@@ -105,7 +113,10 @@ export default function PropertyTaxCalculator() {
       ageYears: single ? ageYears : 0,
       holdYears: single ? effectiveHoldYears : 0,
       prevYearComprehensiveTax: prevYearComprehensiveTaxManwon > 0 ? prevYearComprehensiveTaxManwon * 10_000 : undefined,
-      prevYearPropertyTaxBase: prevYearPropertyTaxBaseManwon > 0 ? prevYearPropertyTaxBaseManwon * 10_000 : undefined,
+      prevYearPublishedPriceWon: prevYearPublishedManwon > 0 ? prevYearPublishedManwon * 10_000 : undefined,
+      // 세션 549 B50-2: 작년 재산세액(만원 · 소수 입력 가능 → 원은 반올림) + 과세연도(옛 세부담상한은 2028년까지)
+      prevYearPropertyTax: prevYearPropertyTaxManwon > 0 ? Math.round(prevYearPropertyTaxManwon * 10_000) : undefined,
+      taxYear: new Date().getFullYear(),
       excludedHouses,
       ownershipRatio: ownershipPercent > 0 && ownershipPercent <= 100 ? ownershipPercent / 100 : 1,
       coOwnerType, // 지분 100%·법인·부부 특례면 normalizeInput 이 무시한다
@@ -127,7 +138,7 @@ export default function PropertyTaxCalculator() {
       "religious-joint-liability-cap",
     ];
     return { ...base, notes: [...base.notes, ...religiousNotes] };
-  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearComprehensiveTaxManwon, prevYearPropertyTaxBaseManwon, excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
+  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearComprehensiveTaxManwon, prevYearPublishedManwon, prevYearPropertyTaxManwon, excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
   // 결과 카드 요약 줄은 칸이 보일 때만 「함께 가진 사람」을 적는다
   const coOwnerVisible = isCoOwnerFieldVisible({ houses, ownershipPercent, isCorporation, isSingleHouseEligible, isSpouseJointSingleHouse });
 
@@ -145,7 +156,8 @@ export default function PropertyTaxCalculator() {
         ageYears={ageYears}
         holdYears={holdYears}
         prevYearComprehensiveTaxManwon={prevYearComprehensiveTaxManwon}
-        prevYearPropertyTaxBaseManwon={prevYearPropertyTaxBaseManwon}
+        prevYearPublishedManwon={prevYearPublishedManwon}
+        prevYearPropertyTaxManwon={prevYearPropertyTaxManwon}
         excludedHouses={excludedHouses}
         ownershipPercent={ownershipPercent}
         coOwnerType={coOwnerType}
@@ -159,11 +171,12 @@ export default function PropertyTaxCalculator() {
         originalAcquisitionYear={originalAcquisitionYear}
         onPublishedManwonChange={setPublishedManwon}
         onHousesChange={setHouses}
-        onIsSingleHouseEligibleChange={setIsSingleHouseEligible}
+        onIsSingleHouseEligibleChange={handleIsSingleHouseEligibleChange}
         onAgeYearsChange={setAgeYears}
         onHoldYearsChange={setHoldYears}
         onPrevYearComprehensiveTaxManwonChange={setPrevYearComprehensiveTaxManwon}
-        onPrevYearPropertyTaxBaseManwonChange={setPrevYearPropertyTaxBaseManwon}
+        onPrevYearPublishedManwonChange={setPrevYearPublishedManwon}
+        onPrevYearPropertyTaxManwonChange={setPrevYearPropertyTaxManwon}
         onExcludedHousesChange={setExcludedHouses}
         onOwnershipPercentChange={setOwnershipPercent}
         onCoOwnerTypeChange={setCoOwnerType}

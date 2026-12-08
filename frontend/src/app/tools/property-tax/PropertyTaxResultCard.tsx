@@ -188,7 +188,7 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
             <div className="text-2xl font-bold text-blue-900 mt-1">
               {result.grandTotal.toLocaleString()}원
             </div>
-            {result.wasCapped && (
+            {result.comprehensiveWasCapped && (
               <div className="mt-1 text-xs text-blue-700">
                 ✓ 세부담 상한 150% cap 적용 (cap 적용 전 원본:{" "}
                 <span className="font-semibold">{result.uncappedGrandTotal.toLocaleString()}원</span>)

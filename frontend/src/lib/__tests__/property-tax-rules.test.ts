@@ -136,3 +136,16 @@ describe("normalizeInput — coOwnerType (함께 가진 사람)", () => {
     expect(normalizeInput({ ...single, specialHouses: sh }).specialHouses).toEqual(sh);
   });
 });
+
+// 세션 549 B53: 부부 공동명의 특례는 1세대1주택자 체크가 있을 때만 (화면이 체크를 끄는 것과 별개로 엔진도 막는다 — 이중 안전)
+describe("normalizeInput — 부부 공동명의 특례는 1주택 체크가 있어야", () => {
+  const one: PropertyTaxInput = { ...baseInput, houses: 1, isSpouseJointSingleHouse: true };
+
+  it("1주택 · 1세대1주택자 체크 → 특례 유지", () => {
+    expect(normalizeInput({ ...one, isSingleHouseEligible: true }).isSpouseJointSingleHouse).toBe(true);
+  });
+
+  it("1주택 · 1세대1주택자 체크 없음 → 특례 false", () => {
+    expect(normalizeInput({ ...one, isSingleHouseEligible: false }).isSpouseJointSingleHouse).toBe(false);
+  });
+});

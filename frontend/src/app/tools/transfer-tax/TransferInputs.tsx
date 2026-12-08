@@ -185,7 +185,9 @@ export default function TransferInputs(props: Props) {
       </div>
 
       <fieldset>
-        <legend className="block text-sm font-medium text-gray-700 mb-1.5">한시배제 적용 모드</legend>
+        <legend className="block text-sm font-medium text-gray-700 mb-1.5">
+          한시배제 적용 모드 <span className="font-normal text-gray-500">(2026-05-09까지 양도분 · 그날까지 계약하고 기한(4~6개월) 안에 판 집 포함)</span>
+        </legend>
         <div className="flex flex-col gap-2">
           {([
             ["auto", "자동 판정 (양도일·보유·조정지역 자동)"],
@@ -202,7 +204,7 @@ export default function TransferInputs(props: Props) {
             </label>
           ))}
         </div>
-        <p className="mt-1 text-xs text-gray-500">보통 자동 판정으로 충분합니다. 손님 케이스가 자동 결과와 다를 때만 강제 적용/미적용을 선택하세요</p>
+        <p className="mt-1 text-xs text-gray-500">보통 자동 판정으로 충분합니다. 강제 적용/미적용은 이 기간에 해당하는 집을 늦게 신고하면서 손님 케이스가 자동 결과와 다를 때만 선택하세요</p>
       </fieldset>
     </section>
   );

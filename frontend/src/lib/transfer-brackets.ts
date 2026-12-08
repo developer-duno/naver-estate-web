@@ -32,7 +32,6 @@ export const HEAVY_RATE_3_HOUSES = 0.30;
 
 // ===== 핵심 상수 =====
 export const EXEMPTION_END_DATE = "2026-05-09";   // 한시배제 종료일
-export const FOUR_DISTRICT_GRACE_DATE = "2026-09-09"; // 4구 보완 4개월 이내
 export const HIGH_VALUE_THRESHOLD = 1_200_000_000;    // 12억 (1주택 비과세·안분)
 export const BASIC_DEDUCTION = 2_500_000;             // 기본공제 250만 (소득세법 §103)
 export const MAX_AMOUNT_WON = 1_000_000_000_000;      // 1조 (검증 한도)

@@ -18,7 +18,7 @@ export type TransferNoticeKey =
   | "single-house-fail-hold" | "single-house-fail-live"
   | "short-term-70" | "short-term-60"
   | "multi-heavy-suspended" | "multi-heavy-applied"
-  | "local-income-tax" | "four-district-grace" | "relief-rental-house";
+  | "local-income-tax" | "relief-rental-house" | "exemption-forced-after-end";
 
 export interface TransferInput {
   transferWon: number;

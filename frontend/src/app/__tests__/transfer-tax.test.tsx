@@ -40,3 +40,54 @@ describe("/tools/transfer-tax 페이지", () => {
     expect(screen.getByText(/입력값이 부족합니다/)).toBeInTheDocument();
   });
 });
+
+// 세션 549 B43·B43-2: 한시배제 모드 옆 글 = 결정 원문 그대로 · 그 뒤 날짜에 강제 적용을 고르면 결과 아래 경고(계산은 그대로).
+// 경고는 중과가 실제로 걸리는 다주택·양도시 조정지역에만 · 옆에 「2026-05-09 이전 양도분, 중과 0」 상자가 같이 뜨지 않는다.
+describe("/tools/transfer-tax 한시배제 적용 모드 (B43)", () => {
+  const WARN_TITLE = "양도일이 한시배제 기간(2026-05-09까지) 뒤입니다";
+  const SUSPENDED_TITLE = "한시배제 (2026-05-09 이전 양도분, 중과 0)";
+
+  function fillForcedCase(transferDate: string, multiRegulated = true) {
+    render(<TransferTaxToolPage />);
+    fireEvent.change(screen.getByLabelText("양도가액 (만원)"), { target: { value: "120000" } });
+    fireEvent.change(screen.getByLabelText("취득가액 (만원)"), { target: { value: "50000" } });
+    fireEvent.change(screen.getByLabelText("취득일"), { target: { value: "2020-01-01" } });
+    fireEvent.change(screen.getByLabelText("양도일"), { target: { value: transferDate } });
+    if (multiRegulated) {
+      fireEvent.click(screen.getByLabelText("2주택"));
+      fireEvent.click(screen.getByLabelText("양도시 조정대상지역 (다주택 중과 적용)"));
+    }
+    fireEvent.click(screen.getByLabelText("강제 적용 (한시배제 적용, 중과 0)"));
+  }
+
+  it("선택지 옆 글(결정 원문) · 옛 D-N 상자 없음", () => {
+    render(<TransferTaxToolPage />);
+    expect(screen.getByText("(2026-05-09까지 양도분 · 그날까지 계약하고 기한(4~6개월) 안에 판 집 포함)")).toBeInTheDocument();
+    expect(screen.getByLabelText("자동 판정 (양도일·보유·조정지역 자동)")).toBeChecked();
+    expect(screen.queryByText(/한시배제 D-/)).not.toBeInTheDocument();
+  });
+
+  it("다주택·조정 · 양도일 2026-05-10 + 강제 적용 → 경고가 뜨고 「중과 0」 옛 상자는 같이 안 뜬다", () => {
+    fillForcedCase("2026-05-10");
+    expect(screen.getByText(WARN_TITLE)).toBeInTheDocument();
+    expect(screen.queryByText(SUSPENDED_TITLE)).not.toBeInTheDocument();
+  });
+
+  it("다주택·조정 · 양도일 2026-05-09(당일) + 강제 적용 → 경고 없음 · 「중과 0」 상자", () => {
+    fillForcedCase("2026-05-09");
+    expect(screen.getByText(SUSPENDED_TITLE)).toBeInTheDocument();
+    expect(screen.queryByText(WARN_TITLE)).not.toBeInTheDocument();
+  });
+
+  it("1주택 · 양도일 2026-05-10 + 강제 적용 → 경고 없음(중과가 걸리지 않는 경우)", () => {
+    fillForcedCase("2026-05-10", false);
+    expect(screen.getByText("산출세액 (지방소득세 별도 약 10%)")).toBeInTheDocument(); // 결과가 그려진 상태
+    expect(screen.queryByText(WARN_TITLE)).not.toBeInTheDocument();
+  });
+
+  it("양도일 2026-05-10 이라도 자동 판정으로 돌리면 경고가 사라진다", () => {
+    fillForcedCase("2026-05-10");
+    fireEvent.click(screen.getByLabelText("자동 판정 (양도일·보유·조정지역 자동)"));
+    expect(screen.queryByText(WARN_TITLE)).not.toBeInTheDocument();
+  });
+});

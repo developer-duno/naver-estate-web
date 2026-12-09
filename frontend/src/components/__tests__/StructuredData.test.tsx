@@ -4,7 +4,10 @@
  */
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
-import { BlogPostingJsonLd } from "@/components/StructuredData";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import manifest from "@/app/manifest";
+import { BlogPostingJsonLd, ORGANIZATION_LOGO_PATH, organizationJsonLd } from "@/components/StructuredData";
 
 /** 렌더 후 ld+json script 의 textContent 를 파싱해 객체로 반환 */
 function renderJsonLd(props: Parameters<typeof BlogPostingJsonLd>[0]) {
@@ -89,5 +92,23 @@ describe("BlogPostingJsonLd — 엣지 케이스", () => {
         ?.textContent ?? "";
     expect(raw).not.toContain("</script>");
     expect(raw).toContain("\\u003c");
+  });
+});
+
+describe("organizationJsonLd — 로고(세션 549)", () => {
+  it("logo = 사이트에 실제로 있는 앱 아이콘 절대 주소 · 그 파일이 public/ 에 있고 112×112 이상 PNG", () => {
+    const org = organizationJsonLd();
+    expect(org.logo).toBe(`https://2u.pe.kr${ORGANIZATION_LOGO_PATH}`);
+    // 없는 그림을 가리키지 않게 — manifest 앱 아이콘과 같은 주소 · public 파일이 실제로 있는지
+    expect((manifest().icons ?? []).map((i) => i.src)).toContain(ORGANIZATION_LOGO_PATH);
+    const file = readFileSync(join(process.cwd(), "public", ORGANIZATION_LOGO_PATH));
+    expect(file.subarray(1, 4).toString("ascii")).toBe("PNG");
+    expect(file.readUInt32BE(16)).toBeGreaterThanOrEqual(112);
+    expect(file.readUInt32BE(20)).toBeGreaterThanOrEqual(112);
+  });
+
+  it("BlogPosting 의 author·publisher 에도 같은 로고가 실린다", () => {
+    const data = renderJsonLd(BASE_PROPS);
+    expect(data.publisher.logo).toBe(organizationJsonLd().logo);
   });
 });

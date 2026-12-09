@@ -96,7 +96,7 @@ describe("Footer — 광고법 면책 조항", () => {
     });
     expect(mibunyangLink).toHaveAttribute(
       "href",
-      "https://mibunyang-peach.vercel.app",
+      "https://www.xn--hg3bi2ac4o1ig57cnoa.com",
     );
     expect(mibunyangLink).toHaveAttribute("target", "_blank");
     expect(mibunyangLink.getAttribute("rel")).toContain("noopener");

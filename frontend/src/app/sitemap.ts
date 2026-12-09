@@ -63,7 +63,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastmod = (path: keyof typeof STATIC_PAGE_LASTMOD) => new Date(STATIC_PAGE_LASTMOD[path]);
   const updatesLastmod = await updatesLastModified();
 
-  // 마케팅·공개 페이지만 노출. 도구 페이지(/search, /complex, /mibunyang)는 구독자 전용이라 제외.
+  // 정적·공개 페이지만 여기. 단지(/complex)·지역(/region)은 /sitemaps/complexes.xml·regions.xml 에 따로(세션 485 PR 3c-2).
+  // /search·/mibunyang 은 noindex(각 layout)·robots 차단 장이라 넣지 않는다.
   // /blog/[slug]: draft:true 글은 본문 채워질 때까지 sitemap 제외 (빈 글 색인 방지).
   const publishedPosts = POSTS.filter((p) => !p.draft).map((p) => ({
     url: `${SITE_URL}/blog/${p.slug}`,

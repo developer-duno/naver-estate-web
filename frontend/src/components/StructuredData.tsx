@@ -2,13 +2,20 @@
 
 import { SITE_URL } from "@/lib/constants";
 
-/** 사이트 운영 조직 — 같은 `@id` 를 공유해 한 페이지에 여러 번 나와도 하나로 합쳐진다(화면에 보이는 이름·주소만). */
+/**
+ * 로고 = 사이트에 실제로 있는 앱 아이콘(public/icon-512.png · manifest 와 같은 파일, 512×512 PNG).
+ * 구글 Organization 로고 조건(112×112 이상 · 크롤 가능한 주소)을 만족한다 — 파일을 바꾸면 이 주소도 같이(세션 549).
+ */
+export const ORGANIZATION_LOGO_PATH = "/icon-512.png";
+
+/** 사이트 운영 조직 — 같은 `@id` 를 공유해 한 페이지에 여러 번 나와도 하나로 합쳐진다(사이트에 있는 이름·주소·그림만). */
 export function organizationJsonLd() {
   return {
     "@type": "Organization",
     "@id": `${SITE_URL}/#organization`,
     name: "2u부동산",
     url: SITE_URL,
+    logo: `${SITE_URL}${ORGANIZATION_LOGO_PATH}`,
   };
 }
 

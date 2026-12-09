@@ -48,7 +48,7 @@ export default function Footer() {
             className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2"
           >
             <a
-              href="https://mibunyang-peach.vercel.app"
+              href="https://www.xn--hg3bi2ac4o1ig57cnoa.com"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-start justify-between gap-2 rounded-lg border border-brand-navy-line p-4 transition-colors hover:border-brand-orange"

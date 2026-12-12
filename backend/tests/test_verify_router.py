@@ -478,10 +478,37 @@ def test_upload_success(mock_upload, client, db):
     data = res.json()
     assert data["uploaded"] is True
     assert "u1/license.jpg" in data["path"]
+    # 받은 파일이 통째로 저장 함수에 넘어갔나
+    assert mock_upload.call_args.args[1] == b"fake-image-data"
 
     # DB 확인
     v = db.query(AgentVerification).filter_by(user_id="u1").one()
     assert v.license_doc_path is not None
+
+
+@patch("routers.verify.upload_license_doc")
+def test_upload_size_limit(mock_upload, client, db):
+    """딱 5MB 는 받고 1바이트라도 넘으면 400 — 넘은 파일은 저장 함수를 부르지 않는다"""
+    mock_upload.return_value = {"success": True, "message": "업로드 완료"}
+    _make_profile(db, "u1")
+    db.add(AgentVerification(
+        user_id="u1", business_number="1234567890",
+        representative_name="홍길동", verification_status="pending",
+    ))
+    db.commit()
+
+    limit = 5 * 1024 * 1024
+    codes = [
+        client.post(
+            "/api/verify/upload-license",
+            files={"file": ("license.pdf", b"a" * size, "application/pdf")},
+            headers=_auth(_token("u1")),
+        ).status_code
+        for size in (limit, limit + 1)
+    ]
+    assert codes == [200, 400]
+    assert mock_upload.call_count == 1
+    assert len(mock_upload.call_args.args[1]) == limit
 
 
 def test_status_with_license_doc(client, db):
@@ -499,10 +526,11 @@ def test_status_with_license_doc(client, db):
     assert data["license_doc_uploaded"] is True
 
 
-def test_동기_DB_를_쓰는_처리기는_async_가_아니다():
-    """동기 DB 세션을 받는 async 처리기는 이벤트 루프를 멈춰 /health 까지 밀린다 (백로그 B44 후속).
+def test_async_처리기는_허용한_둘뿐이다():
+    """async 처리기 안의 동기 DB·HTTP 호출은 이벤트 루프를 멈춰 /health 까지 밀린다 (백로그 B44 후속).
 
-    예외 = payment_webhook: 서명 검증에 요청 원문(await request.body())이 필요하고 결제는 꺼져 있다(PAYMENT_ENABLED).
+    새 처리기는 def 로 만든다. 허용 둘 = health_check(아무것도 안 부름) ·
+    payment_webhook(서명 검증에 요청 원문이 필요 · 안의 동기 호출은 결제 재개 전에 정리 — CLAUDE.md 재개 체크리스트 ⑥).
     """
     import inspect
 
@@ -513,12 +541,11 @@ def test_동기_DB_를_쓰는_처리기는_async_가_아니다():
     def walk(routes):
         for r in routes:
             endpoint = getattr(r, "endpoint", None)
-            if endpoint is not None and inspect.iscoroutinefunction(endpoint):
-                if "db" in inspect.signature(endpoint).parameters:
-                    found.add(endpoint.__name__)
+            if inspect.iscoroutinefunction(endpoint) and not endpoint.__module__.startswith("fastapi."):
+                found.add(endpoint.__name__)
             sub = getattr(r, "original_router", None) or getattr(r, "app", None)
             walk(getattr(sub, "routes", None) or [])
 
     walk(app.routes)
     # 양성 대조를 겸한다 — 훑기가 헛돌면 payment_webhook 도 안 잡혀 실패한다
-    assert found == {"payment_webhook"}
+    assert found == {"payment_webhook", "health_check"}

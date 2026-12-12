@@ -205,7 +205,7 @@ def upload_license(
 ):
     """자격증 서류 업로드 — Supabase Storage에 저장
 
-    async 로 만들지 않는다: 안의 DB·저장소 호출이 동기라 이벤트 루프가 최대 30초 멈춰 /health 까지 밀린다.
+    async 로 만들지 않는다: 안의 DB·저장소 호출이 동기라 이벤트 루프가 30초 넘게도 멈춰 /health 까지 밀린다.
     """
     user_id = user["user_id"]
 

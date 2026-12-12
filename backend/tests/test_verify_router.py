@@ -497,3 +497,28 @@ def test_status_with_license_doc(client, db):
     res = client.get("/api/verify/status", headers=_auth(_token("u1")))
     data = res.json()
     assert data["license_doc_uploaded"] is True
+
+
+def test_동기_DB_를_쓰는_처리기는_async_가_아니다():
+    """동기 DB 세션을 받는 async 처리기는 이벤트 루프를 멈춰 /health 까지 밀린다 (백로그 B44 후속).
+
+    예외 = payment_webhook: 서명 검증에 요청 원문(await request.body())이 필요하고 결제는 꺼져 있다(PAYMENT_ENABLED).
+    """
+    import inspect
+
+    from main import app
+
+    found = set()
+
+    def walk(routes):
+        for r in routes:
+            endpoint = getattr(r, "endpoint", None)
+            if endpoint is not None and inspect.iscoroutinefunction(endpoint):
+                if "db" in inspect.signature(endpoint).parameters:
+                    found.add(endpoint.__name__)
+            sub = getattr(r, "original_router", None) or getattr(r, "app", None)
+            walk(getattr(sub, "routes", None) or [])
+
+    walk(app.routes)
+    # 양성 대조를 겸한다 — 훑기가 헛돌면 payment_webhook 도 안 잡혀 실패한다
+    assert found == {"payment_webhook"}

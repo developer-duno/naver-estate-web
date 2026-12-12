@@ -198,12 +198,15 @@ def submit_verification(
 
 
 @router.post("/upload-license")
-async def upload_license(
+def upload_license(
     file: UploadFile,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    """자격증 서류 업로드 — Supabase Storage에 저장"""
+    """자격증 서류 업로드 — Supabase Storage에 저장
+
+    async 로 만들지 않는다: 안의 DB·저장소 호출이 동기라 이벤트 루프가 최대 30초 멈춰 /health 까지 밀린다.
+    """
     user_id = user["user_id"]
 
     # 검증 신청 존재 확인
@@ -221,7 +224,7 @@ async def upload_license(
         )
 
     # 파일 크기 검증
-    content = await file.read()
+    content = file.file.read()
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="파일 크기가 5MB를 초과합니다")
 

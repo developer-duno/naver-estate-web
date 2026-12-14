@@ -11,6 +11,7 @@ Windows 시작 시 백엔드 서버 자동화 스크립트.
 cloudflared.exe 가 lawbrain·luxury·sangse 등 다른 프로젝트 터널까지 죽이던 크로스킬 해소.
 """
 
+import ctypes
 import logging
 import os
 import queue
@@ -46,6 +47,11 @@ BACKEND_BOOT_MAX = 300
 HEALTH_CHECK_TIMEOUT = 10
 HEALTH_URL = f"http://127.0.0.1:{BACKEND_PORT}/health"
 WATCHDOG_INTERVAL = 30
+# 윈도 우선순위 「보통보다 높음」(ABOVE_NORMAL_PRIORITY_CLASS · 리눅스 CI 의 subprocess 엔 없는 이름이라 값으로 적는다).
+# 2026-12-14 사고: /health 가 18초, 부팅이 5분 가까이(평소 13초) 걸린 날 살아 있는 서버를 「멈춤」으로 보고 35번 다시
+# 띄워 약 3시간 10분 끊김. 다음 날 새벽 실측 = CPU 차례를 기다리는 스레드 125~211개(코어 12)일 때 부품 불러오기가
+# 보통 26.1초 → 「보통보다 높음」 4.6초(5번씩 번갈아 · 가운데 값).
+ABOVE_NORMAL_PRIORITY = 0x00008000
 
 # ── 로깅 설정 ──────────────────────────────────────────────
 logger = logging.getLogger("startup")
@@ -59,6 +65,20 @@ logger.addHandler(fh)
 ch = logging.StreamHandler()
 ch.setFormatter(fmt)
 logger.addHandler(ch)
+
+
+def _raise_own_priority() -> None:
+    """감시기 자신도 「보통보다 높음」으로 — CPU 가 밀린 날 감시기가 늦게 깨어 서버를 잘못 판정하지 않게.
+    실패해도 서버 시작은 그대로 간다(경고만)."""
+    try:
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        if not k32.SetPriorityClass(k32.GetCurrentProcess(), ABOVE_NORMAL_PRIORITY):
+            raise OSError(ctypes.get_last_error())
+        logger.info("우선순위 「보통보다 높음」 — 감시기·백엔드")
+    except (AttributeError, OSError) as e:
+        logger.warning(f"감시기 우선순위 올리기 실패(시작은 계속): {type(e).__name__} {e}")
 
 
 def kill_existing_processes():
@@ -96,7 +116,8 @@ def start_backend() -> subprocess.Popen:
         cwd=BACKEND_DIR,
         stdout=log_file,
         stderr=subprocess.STDOUT,
-        creationflags=subprocess.CREATE_NO_WINDOW,
+        # 우선순위는 자식에게 안 물려진다(부모가 「보통보다 높음」이어도 자식은 보통) — 여기서 직접 준다
+        creationflags=subprocess.CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY,
     )
     proc._log_file = log_file  # 재시작 때 _terminate_proc 가 닫는다(재시작마다 핸들이 쌓이지 않게)
     logger.info(f"백엔드 프로세스 시작됨 (PID: {proc.pid})")
@@ -380,6 +401,8 @@ def main():
     # 0. 중복 실행 방지
     if _check_already_running():
         sys.exit(0)
+
+    _raise_own_priority()
 
     # 1. 네트워크 안정화 대기
     logger.info(f"{INITIAL_DELAY}초 대기 (네트워크 안정화)...")

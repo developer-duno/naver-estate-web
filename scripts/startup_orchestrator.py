@@ -300,12 +300,16 @@ def _report_recovery_after_restart() -> None:
             first_down = f.read().strip()
     except FileNotFoundError:
         return
-    except OSError as e:
+    except (IsADirectoryError, PermissionError) as e:  # 아예 못 엶(폴더·잠김 — 윈도는 폴더도 PermissionError) — 예전처럼 알림 없이 넘어간다
         logger.warning(f"다운 표시 파일 읽기 실패(시작은 계속): {type(e).__name__}")
         return
+    except Exception as e:  # noqa: BLE001 — 깨진 내용(UTF-16·cp949 등)이 시작 길을 죽이면 nssm 재기동마다 살아 있는 서버를 끈다(#914 검사 🟠)
+        logger.warning(f"다운 표시 파일 읽기 실패(시작은 계속 · 시각만 모름): {type(e).__name__}")
+        first_down = "알 수 없음"
     try:
-        secs = f"{int((datetime.now() - datetime.fromisoformat(first_down)).total_seconds())}초"
-    except ValueError:
+        n = int((datetime.now() - datetime.fromisoformat(first_down)).total_seconds())
+        secs = f"{n}초" if n >= 0 else "알 수 없는 시간"  # 시계가 뒤로 간 날 음수 초를 찍지 않는다
+    except Exception:  # noqa: BLE001 — 날짜 꼴이 아니거나 시간대가 붙어(TypeError) 계산 못 해도 알림·지우기는 그대로
         secs = "알 수 없는 시간"
     logger.info(f"백엔드 복구 완료 — 첫 다운 {first_down}부터 {secs}(감시기가 새로 뜬 뒤)")
     _notify_bg("✅ 백엔드 복구 완료")

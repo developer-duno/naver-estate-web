@@ -22,7 +22,7 @@ import subprocess
 import sys
 import threading
 import types
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -1106,3 +1106,49 @@ def test_t30_main_start_failure_marks_before_alert_keeping_first_time(orch, monk
     with pytest.raises(SystemExit):
         orch.main()
     assert [c for c in calls if c[0] == "notify"] == [("notify", after)]
+
+
+
+@pytest.mark.parametrize("raw, enc, secs", [
+    ("2026-12-15T00:10:00", "utf-16", "알 수 없는 시간"),  # PowerShell 5.1 의 > 기본 인코딩
+    ("2026-12-15T00:10:00", "cp949-bad", "알 수 없는 시간"),  # utf-8 로 못 읽는 바이트
+    ("2026-12-15T00:10:00+09:00", "utf-8", "알 수 없는 시간"),  # 시간대가 붙으면 naive 와 빼기에서 TypeError
+    ("2026-12-15T01:00:00", "utf-8", "알 수 없는 시간"),  # 시계가 뒤로 감 — 음수 초를 찍지 않는다
+], ids=["utf16", "undecodable", "tz-aware", "negative"])
+def test_t31_broken_marker_still_reports_and_clears_without_dying(orch, monkeypatch, caplog, raw, enc, secs):
+    """#914 검사 🟠: 표시 파일이 깨져도 main() 이 죽지 않고(감시 고리로 넘어감) 알림 1통 + 지움."""
+    calls = []
+    _, watchdog_args = _wire_main(monkeypatch, orch, [FakeProc(pid=1)], [True], calls)
+    data = b"\xb4\xd9\xbf\xee" if enc == "cp949-bad" else raw.encode(enc)
+    Path(orch.DOWN_MARKER).write_bytes(data)
+    monkeypatch.setattr(_Wall, "at", datetime(2026, 12, 15, 0, 26, 0))
+    monkeypatch.setattr(orch, "datetime", _Wall)
+    monkeypatch.setattr(orch, "_notify_bg", lambda text: calls.append(("bg", text)))
+    with caplog.at_level(logging.INFO, logger="startup"):
+        orch.main()
+    assert len(watchdog_args) == 1
+    assert [c for c in calls if c[0] == "bg"] == [("bg", _OK)]
+    assert f"부터 {secs}(감시기가 새로 뜬 뒤)" in caplog.text
+    assert _marker(orch) is None
+
+
+class _TickWall(_Wall):
+    """부를 때마다 1분씩 가는 가짜 벽시계 — 재시작이 이어져도 표시가 첫 다운 시각 그대로인지 본다."""
+
+    calls = 0
+
+    @classmethod
+    def now(cls, tz=None):
+        cls.calls += 1
+        return datetime(2026, 12, 15, 0, 10, 0) + timedelta(minutes=cls.calls - 1)
+
+
+def test_t32_repeated_restarts_keep_first_down_time_in_marker(orch, monkeypatch):
+    """#914 검사 🟡4(N10): 같은 다운 건에서 재시작이 여러 번 이어져도 표시 내용은 첫 다운 시각."""
+    monkeypatch.setattr(_TickWall, "calls", 0)
+    monkeypatch.setattr(orch, "datetime", _TickWall)
+    clock = Clock()
+    first, later = _five_dying_restarts(clock)
+    _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=8)
+    _run_watchdog(orch, first)
+    assert _marker(orch) == "2026-12-15T00:10:00"

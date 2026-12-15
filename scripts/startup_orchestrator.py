@@ -21,6 +21,7 @@ import sys
 import threading
 import time
 import urllib.request
+from datetime import datetime
 
 from log_rotation import rotate_backend_log
 from pid_util import pid_is_live_orchestrator
@@ -35,6 +36,9 @@ BACKEND_PORT = 8002
 STARTUP_LOG = os.path.join(SCRIPTS_DIR, "startup.log")
 BACKEND_LOG = os.path.join(SCRIPTS_DIR, "backend.log")
 PID_FILE = os.path.join(SCRIPTS_DIR, "orchestrator.pid")
+# 다운 표시 파일(내용 = 첫 다운 벽시계 시각 ISO) — 감시 고리가 다운을 알리면 쓰고 복구하면 지운다. 서비스·PC 재시작 뒤
+# main() 이 이 파일을 보면 「복구 완료」를 알린다(12-15 00:26 PC 재시작으로 살아났는데 복구 알림이 안 나간 날).
+DOWN_MARKER = os.path.join(SCRIPTS_DIR, "backend_down.marker")
 
 # ── 타임아웃 설정 ──────────────────────────────────────────
 INITIAL_DELAY = 10  # 부팅 후 네트워크 안정화 대기 (초)
@@ -48,10 +52,17 @@ HEALTH_CHECK_TIMEOUT = 10
 HEALTH_URL = f"http://127.0.0.1:{BACKEND_PORT}/health"
 WATCHDOG_INTERVAL = 30
 # 윈도 우선순위 「보통보다 높음」(ABOVE_NORMAL_PRIORITY_CLASS · 리눅스 CI 의 subprocess 엔 없는 이름이라 값으로 적는다).
-# 2026-12-14 사고: /health 가 18초, 부팅이 5분 가까이(평소 13초) 걸린 날 살아 있는 서버를 「멈춤」으로 보고 35번 다시
-# 띄워 약 3시간 10분 끊김. 다음 날 새벽 실측 = CPU 차례를 기다리는 스레드 125~211개(코어 12)일 때 부품 불러오기가
+# 2026-12-14 사고: /health 18초·부팅 5분 가까이(평소 13초)인 날 다운 감지 35번 = 대답하던 서버를 끈 것 7 + 부팅 300초 초과 27
+# + 스스로 죽음 1(15:38:14 · 0xC0000005 — 우선순위로 설명 안 됨), 약 3시간 10분 끊김. 다음 날 새벽 실측 = CPU 차례를 기다리는
+# 스레드 125~211개(코어 12)일 때 부품 불러오기가
 # 보통 26.1초 → 「보통보다 높음」 4.6초(5번씩 번갈아 · 가운데 값).
 ABOVE_NORMAL_PRIORITY = 0x00008000
+
+
+def _cmd_creationflags() -> int:
+    """감시기의 윈도 명령도 「보통보다 높음」(밀린 날 tasklist 보통 6.4~16.2초 → 2.3~4.2초 · 12-15).
+    윈도가 아니면 0 — POSIX subprocess 는 creationflags 가 0 이 아니면 ValueError(CPython Popen.__init__)."""
+    return ABOVE_NORMAL_PRIORITY if sys.platform == "win32" else 0
 
 # ── 로깅 설정 ──────────────────────────────────────────────
 logger = logging.getLogger("startup")
@@ -76,7 +87,7 @@ def _raise_own_priority() -> None:
         k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         if not k32.SetPriorityClass(k32.GetCurrentProcess(), ABOVE_NORMAL_PRIORITY):
             raise OSError(ctypes.get_last_error())
-        logger.info("우선순위 「보통보다 높음」 — 감시기·백엔드")
+        logger.info("우선순위 「보통보다 높음」 — 감시기")  # 백엔드는 띄울 때 「백엔드 프로세스 시작됨」 줄에
     except (AttributeError, OSError) as e:
         logger.warning(f"감시기 우선순위 올리기 실패(시작은 계속): {type(e).__name__} {e}")
 
@@ -120,7 +131,7 @@ def start_backend() -> subprocess.Popen:
         creationflags=subprocess.CREATE_NO_WINDOW | ABOVE_NORMAL_PRIORITY,
     )
     proc._log_file = log_file  # 재시작 때 _terminate_proc 가 닫는다(재시작마다 핸들이 쌓이지 않게)
-    logger.info(f"백엔드 프로세스 시작됨 (PID: {proc.pid})")
+    logger.info(f"백엔드 프로세스 시작됨 (PID: {proc.pid} · 우선순위 보통보다 높음)")
     return proc
 
 
@@ -180,26 +191,26 @@ def _terminate_proc(proc) -> None:
             pass
 
 
+def _run_cmd(args: list, timeout: int, what: str, text: bool = False):
+    """윈도 명령을 「보통보다 높음」으로 부른다. 시간 제한을 넘기면 경고 한 줄을 남기고 None(부른 쪽은 그대로 진행)."""
+    try:
+        return subprocess.run(args, capture_output=True, text=text, timeout=timeout, creationflags=_cmd_creationflags())
+    except subprocess.TimeoutExpired:
+        logger.warning(f"{what} {args[0]} {timeout}초 초과 — 확인 못 함(진행)")
+        return None
+
+
 def _kill_port(port: int):
     """특정 포트를 점유 중인 프로세스를 강제 종료하고 해제 대기."""
     if not _is_port_in_use(port):
         return
     try:
-        result = subprocess.run(
-            ["netstat", "-ano"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        for line in result.stdout.splitlines():
+        result = _run_cmd(["netstat", "-ano"], 10, f"포트 {port} 점유 확인", text=True)
+        for line in result.stdout.splitlines() if result is not None else []:
             if f":{port}" in line and "LISTENING" in line:
                 pid = line.split()[-1]
                 logger.info(f"포트 {port} 점유 PID {pid} 강제 종료")
-                subprocess.run(
-                    ["taskkill", "/F", "/PID", pid],
-                    capture_output=True,
-                    timeout=10,
-                )
+                _run_cmd(["taskkill", "/F", "/PID", pid], 10, f"포트 {port} 점유 PID {pid} 종료")
     except Exception as e:
         logger.warning(f"포트 {port} 정리 실패: {e}")
 
@@ -261,6 +272,50 @@ def _log_recovery(down_at: float, restart_count: int) -> None:
     logger.info(f"백엔드 복구 완료 — 다운 판정부터 {int(time.monotonic() - down_at)}초 (재시작 {restart_count}번)")
 
 
+def _write_down_marker(only_if_missing: bool = False) -> None:
+    """다운 표시 파일에 지금 벽시계 시각을 쓴다(only_if_missing = 있으면 첫 다운 시각 그대로). 실패해도 경고만."""
+    try:
+        if only_if_missing and os.path.exists(DOWN_MARKER):
+            return
+        with open(DOWN_MARKER, "w", encoding="utf-8") as f:
+            f.write(datetime.now().isoformat(timespec="seconds"))
+    except OSError as e:
+        logger.warning(f"다운 표시 파일 쓰기 실패(계속): {type(e).__name__}")
+
+
+def _clear_down_marker() -> None:
+    """다운 표시 파일을 지운다(없으면 그냥 넘어감). 실패해도 경고만."""
+    try:
+        os.remove(DOWN_MARKER)
+    except FileNotFoundError:
+        pass  # 없음 = 평소 상태(다운 건 없음) — 지울 것이 없다
+    except OSError as e:
+        logger.warning(f"다운 표시 파일 지우기 실패(계속): {type(e).__name__}")
+
+
+def _report_recovery_after_restart() -> None:
+    """main() 이 서버를 띄운 뒤 다운 표시 파일이 있으면 — 다운 중에 감시기가 새로 뜬 것 — 복구를 알리고 지운다."""
+    try:
+        with open(DOWN_MARKER, encoding="utf-8") as f:
+            first_down = f.read().strip()
+    except FileNotFoundError:
+        return
+    except (IsADirectoryError, PermissionError) as e:  # 아예 못 엶(폴더·잠김 — 윈도는 폴더도 PermissionError) — 예전처럼 알림 없이 넘어간다
+        logger.warning(f"다운 표시 파일 읽기 실패(시작은 계속): {type(e).__name__}")
+        return
+    except Exception as e:  # noqa: BLE001 — 깨진 내용(UTF-16·cp949 등)이 시작 길을 죽이면 nssm 재기동마다 살아 있는 서버를 끈다(#914 검사 🟠)
+        logger.warning(f"다운 표시 파일 읽기 실패(시작은 계속 · 시각만 모름): {type(e).__name__}")
+        first_down = "알 수 없음"
+    try:
+        n = int((datetime.now() - datetime.fromisoformat(first_down)).total_seconds())
+        secs = f"{n}초" if n >= 0 else "알 수 없는 시간"  # 시계가 뒤로 간 날 음수 초를 찍지 않는다
+    except Exception:  # noqa: BLE001 — 날짜 꼴이 아니거나 시간대가 붙어(TypeError) 계산 못 해도 알림·지우기는 그대로
+        secs = "알 수 없는 시간"
+    logger.info(f"백엔드 복구 완료 — 첫 다운 {first_down}부터 {secs}(감시기가 새로 뜬 뒤)")
+    _notify_bg("✅ 백엔드 복구 완료")
+    _clear_down_marker()
+
+
 def watchdog(backend_proc: subprocess.Popen):
     """백엔드 생존 감시 + 자동 재시작. 다운 감지 시 텔레그램 알림.
     터널은 nssm 서비스 cloudflared-naver 가 자체 watchdog 으로 감시한다."""
@@ -299,6 +354,7 @@ def watchdog(backend_proc: subprocess.Popen):
             if down_alerted:  # 재시작 30초 대기 뒤에 스스로 살아남 — 같은 다운 건에 1통만
                 _log_recovery(down_at, restart_count)
                 _notify_bg("✅ 백엔드 복구 완료")
+                _clear_down_marker()
                 down_alerted = False
                 critical_alerted = False
             continue
@@ -333,6 +389,7 @@ def watchdog(backend_proc: subprocess.Popen):
         if not down_alerted:  # 이번 다운 건의 첫 판정 — 시각을 잡고 띄운 횟수를 새로 센다
             down_at = time.monotonic()
             restart_count = 0
+            _write_down_marker()
         down_alerted = True
 
         _terminate_proc(backend_proc)
@@ -351,6 +408,7 @@ def watchdog(backend_proc: subprocess.Popen):
             down_alerted = False
             _log_recovery(down_at, restart_count)
             _notify_bg("✅ 백엔드 복구 완료")
+            _clear_down_marker()
         elif backend_proc.poll() is None:
             # 살아 있으면 「재시작 실패」를 알리지 않고 고리로 돌아가 부팅 상한까지 지켜본다.
             # 죽었으면 다음 바퀴의 「프로세스 종료」 판정에서 「재시작 실패」를 알리고 다시 띄운다.
@@ -377,14 +435,14 @@ def _check_already_running() -> bool:
     if os.path.exists(PID_FILE):
         try:
             old_pid = int(open(PID_FILE).read().strip())
-            result = subprocess.run(
-                ["tasklist", "/FI", f"PID eq {old_pid}", "/FO", "CSV", "/NH"],
-                capture_output=True, text=True, timeout=5,
+            result = _run_cmd(
+                ["tasklist", "/FI", f"PID eq {old_pid}", "/FO", "CSV", "/NH"], 5, "중복 실행 확인", text=True
             )
-            if pid_is_live_orchestrator(result.stdout, old_pid):
+            if result is not None and pid_is_live_orchestrator(result.stdout, old_pid):
                 logger.error(f"오케스트레이터가 이미 실행 중 (PID: {old_pid}). 종료합니다.")
                 return True
-            logger.warning(f"PID 파일의 {old_pid} 은(는) 오케스트레이터가 아님 — 무시하고 진행")
+            if result is not None:  # None = 시간 초과(경고는 _run_cmd 가 남김) — 예전처럼 그냥 진행
+                logger.warning(f"PID 파일의 {old_pid} 은(는) 오케스트레이터가 아님 — 무시하고 진행")
         except (OSError, ValueError, subprocess.TimeoutExpired):
             pass  # PID 파일 손상 — 무시하고 진행
     # 현재 PID 기록
@@ -431,10 +489,12 @@ def main():
                 _terminate_proc(backend_proc)
             except Exception as e:  # 끝내기가 실패해도 「시작 실패」 알림은 나가야 한다
                 logger.warning(f"종료 전 백엔드 프로세스 끝내기 실패: {type(e).__name__}")
+            _write_down_marker(only_if_missing=True)  # 다음 기동이 살리면 「복구 완료」를 알리게(첫 다운 시각은 그대로)
             notify("🚨 naver-estate-web 백엔드 시작 실패 (재시도 포함 2회) — 수동 점검 필요")
             sys.exit(1)
 
     logger.info("백엔드 정상 시작 완료! (터널은 nssm 서비스 cloudflared-naver 전담)")
+    _report_recovery_after_restart()
 
     # 4. Watchdog
     watchdog(backend_proc)

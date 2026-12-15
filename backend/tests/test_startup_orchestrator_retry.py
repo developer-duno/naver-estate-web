@@ -1152,3 +1152,27 @@ def test_t32_repeated_restarts_keep_first_down_time_in_marker(orch, monkeypatch)
     _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=8)
     _run_watchdog(orch, first)
     assert _marker(orch) == "2026-12-15T00:10:00"
+
+
+
+@pytest.mark.parametrize("errno_", [5, 22], ids=["EIO", "EINVAL"])
+def test_t33_marker_read_os_error_still_reports_and_goes_on(orch, monkeypatch, caplog, errno_):
+    """#914 재검사 🟡2: 표시 파일을 읽다 디스크 오류(OSError 5·22)가 나도 main() 이 죽지 않고 알림 1통 + 감시 고리로."""
+    calls = []
+    _, watchdog_args = _wire_main(monkeypatch, orch, [FakeProc(pid=1)], [True], calls)
+    Path(orch.DOWN_MARKER).write_text("2026-12-15T00:10:00", encoding="utf-8")
+    real_open = open
+
+    def _open(path, *args, **kwargs):
+        if str(path) == orch.DOWN_MARKER and not (args and "w" in args[0]):
+            raise OSError(errno_, "읽기 오류")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", _open)
+    monkeypatch.setattr(orch, "_notify_bg", lambda text: calls.append(("bg", text)))
+    with caplog.at_level(logging.WARNING, logger="startup"):
+        orch.main()
+    assert len(watchdog_args) == 1
+    assert [c for c in calls if c[0] == "bg"] == [("bg", _OK)]
+    assert "다운 표시 파일 읽기 실패(시작은 계속 · 시각만 모름): OSError" in caplog.text
+

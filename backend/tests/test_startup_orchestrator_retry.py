@@ -189,6 +189,7 @@ def _wire_main(monkeypatch, mod, procs, wait_results, calls):
     monkeypatch.setattr(mod, "_kill_port", lambda port: calls.append(("kill_port", port)))
     monkeypatch.setattr(mod, "kill_existing_processes", lambda: None)
     monkeypatch.setattr(mod, "_check_already_running", lambda: False)
+    monkeypatch.setattr(mod, "_raise_own_priority", lambda: None)  # 시험 프로세스의 우선순위를 안 바꾼다
     monkeypatch.setattr(mod, "notify", lambda text: calls.append(("notify", text)))
     monkeypatch.setattr(mod, "watchdog", lambda proc: watchdog_args.append(proc))
     monkeypatch.setattr(mod.time, "sleep", lambda s: None)
@@ -646,11 +647,13 @@ def test_t12_terminate_warns_if_still_alive_and_closes_log(orch, caplog):
 def test_t12_start_backend_attaches_log_file(orch, monkeypatch, tmp_path):
     """W12: start_backend 가 연 로그 파일을 프로세스에 붙여 둔다(나중에 _terminate_proc 가 닫도록)."""
     made = []
+    flags = []
 
     class _Popen:
         def __init__(self, *args, **kwargs):
             self.pid = 4242
             made.append(kwargs["stdout"])
+            flags.append(kwargs["creationflags"])
 
     monkeypatch.setattr(orch, "rotate_backend_log", lambda d: str(tmp_path / "backend.log"))
     monkeypatch.setattr(orch.subprocess, "Popen", _Popen)
@@ -658,6 +661,7 @@ def test_t12_start_backend_attaches_log_file(orch, monkeypatch, tmp_path):
 
     proc = orch.start_backend()
     assert proc._log_file is made[0]
+    assert flags == [0x8000]  # 윈도 ABOVE_NORMAL_PRIORITY_CLASS — 빠지면 CPU 가 밀린 날 서버가 줄 뒤에 선다(12-14 사고)
     exited = FakeProc(pid=1, poll_value=0)
     exited._log_file = proc._log_file
     orch._terminate_proc(exited)
@@ -879,3 +883,57 @@ def test_t19_final_start_failure_alert_survives_terminate_error(orch, monkeypatc
 
     assert sum(1 for c in calls if c[0] == "notify" and "시작 실패" in c[1]) == 1
     assert any("끝내기 실패: OSError" in r.getMessage() for r in caplog.records)
+
+
+# ── 세션 555: CPU 가 밀린 날 서버가 줄 뒤에 서지 않게 우선순위 「보통보다 높음」 ──────────
+
+
+def _priority_class():
+    """지금 프로세스의 윈도 우선순위 값(GetPriorityClass)."""
+    import ctypes
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = ctypes.c_void_p
+    k32.GetPriorityClass.argtypes = [ctypes.c_void_p]
+    return k32, k32.GetPriorityClass(k32.GetCurrentProcess())
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="윈도 우선순위 API")
+def test_t20_raise_own_priority_really_changes_windows_priority(orch, caplog):
+    """가짜 없이 진짜 윈도 값이 바뀌는지 본다 — 끝나면 원래 값으로 되돌린다."""
+    import ctypes
+
+    k32, before = _priority_class()
+    k32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    try:
+        k32.SetPriorityClass(k32.GetCurrentProcess(), 0x20)  # 보통에서 시작
+        with caplog.at_level(logging.INFO, logger="startup"):
+            orch._raise_own_priority()
+        assert _priority_class()[1] == 0x8000
+        assert "실패" not in caplog.text
+    finally:
+        k32.SetPriorityClass(k32.GetCurrentProcess(), before)
+
+
+def test_t21_priority_failure_only_warns(orch, monkeypatch, caplog):
+    """우선순위를 못 올려도 예외가 새지 않는다 — 서버 시작이 막히면 안 된다."""
+
+    def _boom(*args, **kwargs):
+        raise OSError("거절")
+
+    monkeypatch.setattr(orch.ctypes, "WinDLL", _boom, raising=False)
+    with caplog.at_level(logging.WARNING, logger="startup"):
+        orch._raise_own_priority()
+    assert "감시기 우선순위 올리기 실패" in caplog.text
+
+
+def test_t22_main_raises_priority_before_starting_backend(orch, monkeypatch):
+    """main() 이 백엔드를 띄우기 전에 자기 우선순위부터 올린다."""
+    calls = []
+    proc = FakeProc(pid=111)
+    _wire_main(monkeypatch, orch, [proc], [True], calls)
+    monkeypatch.setattr(orch, "_raise_own_priority", lambda: calls.append(("priority",)))
+    orch.main()
+    names = [c[0] for c in calls]
+    assert names.count("priority") == 1
+    assert names.index("priority") < names.index("start")

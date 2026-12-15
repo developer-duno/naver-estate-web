@@ -22,6 +22,7 @@ import subprocess
 import sys
 import threading
 import types
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -106,7 +107,7 @@ class SimProc(FakeProc):
 
 
 @pytest.fixture
-def orch(monkeypatch):
+def orch(monkeypatch, tmp_path):
     """운영 로그·.env 를 건드리지 않고 startup_orchestrator 모듈을 새로 불러온다."""
     startup_logger = logging.getLogger("startup")
     handlers_before = list(startup_logger.handlers)
@@ -147,6 +148,8 @@ def orch(monkeypatch):
         raise OSError("시험 중 실제 네트워크 호출 금지")
 
     monkeypatch.setattr(mod.urllib.request, "urlopen", _no_network)
+    # 세션 555: 다운 표시 파일은 tmp 로 — 다운·시작 실패를 흉내 내는 시험이 운영 scripts/ 에 파일을 만들지 않게
+    monkeypatch.setattr(mod, "DOWN_MARKER", str(tmp_path / "backend_down.marker"))
 
     # 세션 536: 감시 고리 알림은 뒷일꾼 스레드가 보낸다 — 시험에선 「바로 부르기」로 바꿔 순서 단언을 그대로 쓴다
     # (부를 때마다 mod.notify 를 찾으므로 각 시험이 꽂은 가짜 notify 로 간다). T16 만 진짜(_real_notify_bg)를 쓴다.
@@ -644,7 +647,7 @@ def test_t12_terminate_warns_if_still_alive_and_closes_log(orch, caplog):
     orch._terminate_proc(FakeProc(pid=9))  # _log_file 없음 → 예외 없이
 
 
-def test_t12_start_backend_attaches_log_file(orch, monkeypatch, tmp_path):
+def test_t12_start_backend_attaches_log_file(orch, monkeypatch, tmp_path, caplog):
     """W12: start_backend 가 연 로그 파일을 프로세스에 붙여 둔다(나중에 _terminate_proc 가 닫도록)."""
     made = []
     flags = []
@@ -659,7 +662,10 @@ def test_t12_start_backend_attaches_log_file(orch, monkeypatch, tmp_path):
     monkeypatch.setattr(orch.subprocess, "Popen", _Popen)
     monkeypatch.setattr(orch.subprocess, "CREATE_NO_WINDOW", 0, raising=False)  # 리눅스 CI 엔 없는 상수
 
-    proc = orch.start_backend()
+    with caplog.at_level(logging.INFO, logger="startup"):
+        proc = orch.start_backend()
+    # 세션 555 🟡2: 백엔드 우선순위는 실제로 띄운 줄에 적는다(줄 머리는 그대로 — boot_probe 가 이 글자로 찾음)
+    assert "백엔드 프로세스 시작됨 (PID: 4242 · 우선순위 보통보다 높음)" in caplog.text
     assert proc._log_file is made[0]
     assert flags == [0x8000]  # 윈도 ABOVE_NORMAL_PRIORITY_CLASS — 빠지면 CPU 가 밀린 날 서버가 줄 뒤에 선다(12-14 사고)
     exited = FakeProc(pid=1, poll_value=0)
@@ -915,16 +921,39 @@ def test_t20_raise_own_priority_really_changes_windows_priority(orch, caplog):
         k32.SetPriorityClass(k32.GetCurrentProcess(), before)
 
 
-def test_t21_priority_failure_only_warns(orch, monkeypatch, caplog):
-    """우선순위를 못 올려도 예외가 새지 않는다 — 서버 시작이 막히면 안 된다."""
+def _fake_ctypes(set_result):
+    """가짜 ctypes — kernel32.SetPriorityClass 가 set_result 를 돌려준다(리눅스 CI 에서도 같은 길을 탄다)."""
+    k32 = types.SimpleNamespace(GetCurrentProcess=lambda: -1, SetPriorityClass=lambda h, p: set_result)
+    return types.SimpleNamespace(WinDLL=lambda *a, **k: k32, c_void_p=object, c_uint32=object, get_last_error=lambda: 5)
 
-    def _boom(*args, **kwargs):
-        raise OSError("거절")
 
-    monkeypatch.setattr(orch.ctypes, "WinDLL", _boom, raising=False)
-    with caplog.at_level(logging.WARNING, logger="startup"):
+def _boom(*args, **kwargs):
+    raise OSError("거절")
+
+
+_PRIO_OK = "우선순위 「보통보다 높음」 — 감시기"
+
+
+@pytest.mark.parametrize(
+    "fake",
+    [types.SimpleNamespace(WinDLL=_boom), _fake_ctypes(0), types.SimpleNamespace()],
+    ids=["windll-oserror", "refused-0", "no-windll"],  # 거절(0) = 검사 M6 · WinDLL 없음(AttributeError) = 검사 M9
+)
+def test_t21_priority_failure_only_warns(orch, monkeypatch, caplog, fake):
+    """우선순위를 못 올려도 예외가 새지 않는다 — 서버 시작이 막히면 안 된다 · 성공 줄은 찍지 않는다."""
+    monkeypatch.setattr(orch, "ctypes", fake)
+    with caplog.at_level(logging.INFO, logger="startup"):
         orch._raise_own_priority()
     assert "감시기 우선순위 올리기 실패" in caplog.text
+    assert _PRIO_OK not in caplog.text
+
+
+def test_t21b_priority_success_log_names_only_watchdog(orch, monkeypatch, caplog):
+    """세션 555 🟡2: 성공 줄은 「감시기」만 — 이때 백엔드는 아직 안 띄웠다."""
+    monkeypatch.setattr(orch, "ctypes", _fake_ctypes(1))
+    with caplog.at_level(logging.INFO, logger="startup"):
+        orch._raise_own_priority()
+    assert [r.getMessage() for r in caplog.records] == [_PRIO_OK]
 
 
 def test_t22_main_raises_priority_before_starting_backend(orch, monkeypatch):
@@ -937,3 +966,143 @@ def test_t22_main_raises_priority_before_starting_backend(orch, monkeypatch):
     names = [c[0] for c in calls]
     assert names.count("priority") == 1
     assert names.index("priority") < names.index("start")
+
+
+# ── 세션 555 후속(🟡1): 윈도 명령 3개도 「보통보다 높음」 · 시간 초과는 경고 한 줄 ──────────
+
+
+def test_t23_cmd_flags_by_platform(orch, monkeypatch):
+    """윈도면 0x8000, 아니면 0 — POSIX subprocess 는 creationflags 가 0 이 아니면 ValueError(CPython Popen.__init__)."""
+    monkeypatch.setattr(orch, "sys", types.SimpleNamespace(platform="linux"))
+    assert orch._cmd_creationflags() == 0
+    monkeypatch.setattr(orch, "sys", types.SimpleNamespace(platform="win32"))
+    assert orch._cmd_creationflags() == 0x8000
+
+
+def _fake_cmds(monkeypatch, orch, tmp_path, timeout_cmd=None):
+    """netstat(8002 LISTENING PID 4242)·taskkill·tasklist 가짜 — (명령, creationflags) 기록. timeout_cmd 는 시간 초과."""
+    seen = []
+
+    def run(args, **kwargs):
+        seen.append((args[0], kwargs.get("creationflags")))
+        if args[0] == timeout_cmd:
+            raise subprocess.TimeoutExpired(args, kwargs["timeout"])
+        return types.SimpleNamespace(stdout="  TCP  0.0.0.0:8002  0.0.0.0:0  LISTENING  4242\n" if args[0] == "netstat" else "")
+
+    monkeypatch.setattr(orch.subprocess, "run", run)
+    monkeypatch.setattr(orch, "sys", types.SimpleNamespace(platform="win32"))
+    in_use = iter([True])
+    monkeypatch.setattr(orch, "_is_port_in_use", lambda port: next(in_use, False))
+    monkeypatch.setattr(orch, "PID_FILE", str(tmp_path / "orchestrator.pid"))
+    Path(orch.PID_FILE).write_text("4242")
+    return seen
+
+
+def test_t24_windows_commands_run_above_normal(orch, monkeypatch, tmp_path):
+    seen = _fake_cmds(monkeypatch, orch, tmp_path)
+    orch._kill_port(8002)
+    orch._check_already_running()
+    assert seen == [("netstat", 0x8000), ("taskkill", 0x8000), ("tasklist", 0x8000)]
+
+
+@pytest.mark.parametrize("cmd, warn", [
+    ("tasklist", "중복 실행 확인 tasklist 5초 초과 — 확인 못 함(진행)"),
+    ("netstat", "포트 8002 점유 확인 netstat 10초 초과 — 확인 못 함(진행)"),
+    ("taskkill", "포트 8002 점유 PID 4242 종료 taskkill 10초 초과 — 확인 못 함(진행)"),
+])
+def test_t25_command_timeout_warns_then_goes_on(orch, monkeypatch, tmp_path, caplog, cmd, warn):
+    """시간 초과를 조용히 넘기지 않는다(경고 한 줄) · 그 뒤 동작은 그대로 — 중복 확인은 진행해 내 PID 를 적는다."""
+    _fake_cmds(monkeypatch, orch, tmp_path, timeout_cmd=cmd)
+    with caplog.at_level(logging.INFO, logger="startup"):
+        orch._kill_port(8002)
+        assert orch._check_already_running() is False
+    assert warn in caplog.text
+    assert Path(orch.PID_FILE).read_text() == str(os.getpid())
+    assert ("오케스트레이터가 아님" in caplog.text) == (cmd != "tasklist")
+
+
+# ── 세션 555 후속: 재시작으로 살아난 날도 복구 알림(다운 표시 파일) ──────────
+
+
+class _Wall(datetime):
+    """가짜 벽시계(다운 표시 파일 내용·복구 초 계산용)."""
+
+    at = datetime(2026, 12, 15, 0, 10, 0)
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.at
+
+
+def _marker(orch):
+    p = Path(orch.DOWN_MARKER)
+    return p.read_text(encoding="utf-8") if p.is_file() else None
+
+
+@pytest.mark.parametrize("later, ticks, left", [
+    (lambda c: [SimProc(2, c)], 7, "2026-12-15T00:10:00"),  # 다운 → 아직 부팅 중: 표시가 남는다
+    (lambda c: [SimProc(2, c, ready_after=5)], 8, None),  # 재시작 대기 안 복구 → 지움
+    (lambda c: [SimProc(2, c, die_after=10), SimProc(3, c, ready_after=50)], 9, None),  # 다음 바퀴 스스로 복구 → 지움
+], ids=["down", "recover-in-wait", "recover-next-tick"])
+def test_t26_watchdog_writes_marker_on_down_and_clears_on_recovery(orch, monkeypatch, later, ticks, left):
+    clock = Clock()
+    monkeypatch.setattr(orch, "datetime", _Wall)
+    first, procs = _hang_then(clock, later(clock))
+    _wire_watchdog(monkeypatch, orch, clock, first, procs, stop_after_ticks=ticks)
+    _run_watchdog(orch, first)
+    assert _marker(orch) == left
+
+
+def test_t27_main_reports_recovery_when_marker_left(orch, monkeypatch, caplog):
+    """다운 중 감시기가 새로 뜬 뒤(12-15 00:26 PC 재시작) 서버가 살면 「✅ 백엔드 복구 완료」 1통 + 로그 + 표시 지움."""
+    calls = []
+    _wire_main(monkeypatch, orch, [FakeProc(pid=1)], [True], calls)
+    Path(orch.DOWN_MARKER).write_text("2026-12-15T00:10:00", encoding="utf-8")
+    monkeypatch.setattr(_Wall, "at", datetime(2026, 12, 15, 0, 26, 0))
+    monkeypatch.setattr(orch, "datetime", _Wall)
+    monkeypatch.setattr(orch, "_notify_bg", lambda text: calls.append(("bg", text)))  # 감시 고리처럼 줄로(바로 보내기 아님)
+    with caplog.at_level(logging.INFO, logger="startup"):
+        orch.main()
+    assert [c for c in calls if c[0] in ("notify", "bg")] == [("bg", _OK)]
+    assert calls.index(("start", 1)) < calls.index(("bg", _OK))
+    assert "백엔드 복구 완료 — 첫 다운 2026-12-15T00:10:00부터 960초(감시기가 새로 뜬 뒤)" in caplog.text
+    assert _marker(orch) is None
+
+
+def test_t28_main_without_marker_or_unreadable_marker_sends_nothing_and_goes_on(orch, monkeypatch, caplog):
+    """표시가 없으면 알림 0 · 못 읽어도(그 이름의 폴더) 경고만 남기고 감시로 넘어간다."""
+    calls = []
+    _, watchdog_args = _wire_main(monkeypatch, orch, [FakeProc(pid=1), FakeProc(pid=2)], [True, True], calls)
+    orch.main()
+    os.mkdir(orch.DOWN_MARKER)
+    with caplog.at_level(logging.WARNING, logger="startup"):
+        orch.main()
+    assert _count(calls, "notify") == 0
+    assert len(watchdog_args) == 2
+    assert "다운 표시 파일 읽기 실패(시작은 계속)" in caplog.text
+
+
+def test_t29_marker_write_failure_does_not_stop_restart(orch, monkeypatch, tmp_path, caplog):
+    """표시 파일을 못 써도(폴더 없음) 경고만 — 감시 고리는 그대로 다시 띄우고 복구를 알린다."""
+    monkeypatch.setattr(orch, "DOWN_MARKER", str(tmp_path / "없는폴더" / "backend_down.marker"))
+    clock = Clock()
+    first, later = _hang_then(clock, [SimProc(2, clock, ready_after=5)])
+    notes, starts, _ = _wire_watchdog(monkeypatch, orch, clock, first, later, stop_after_ticks=8)
+    with caplog.at_level(logging.WARNING, logger="startup"):
+        _run_watchdog(orch, first)
+    assert len(starts) == 1 and _n(notes, _OK) == 1
+    assert "다운 표시 파일 쓰기 실패(계속)" in caplog.text
+
+
+@pytest.mark.parametrize("before, after", [(None, "2026-12-15T00:10:00"), ("2026-12-14T23:00:00", "2026-12-14T23:00:00")])
+def test_t30_main_start_failure_marks_before_alert_keeping_first_time(orch, monkeypatch, before, after):
+    """main() 이 끝내 실패하면 「시작 실패」 알림 전에 표시 — 없으면 지금 시각, 있으면 첫 다운 시각 그대로."""
+    calls = []
+    _wire_main(monkeypatch, orch, [FakeProc(pid=1), FakeProc(pid=2)], [False] * 4, calls)
+    monkeypatch.setattr(orch, "datetime", _Wall)
+    monkeypatch.setattr(orch, "notify", lambda text: calls.append(("notify", _marker(orch))))
+    if before:
+        Path(orch.DOWN_MARKER).write_text(before, encoding="utf-8")
+    with pytest.raises(SystemExit):
+        orch.main()
+    assert [c for c in calls if c[0] == "notify"] == [("notify", after)]

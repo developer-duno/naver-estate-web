@@ -185,7 +185,7 @@ describe("LoanEstimateSection — 공통", () => {
       expect(l).toHaveAttribute("target", "_blank");
       expect(l).toHaveAttribute("rel", "noopener noreferrer");
     }
-    expect(screen.getByText(/은행 기준 · 2026년 10월 규정 · 입력값은 저장되지 않아요/)).toBeInTheDocument();
+    expect(screen.getByText(/은행 기준 · 2026년 11월 규정 · 입력값은 저장되지 않아요/)).toBeInTheDocument();
   });
 
   it("입력해도 서버 요청 0", () => {

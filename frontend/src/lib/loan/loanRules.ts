@@ -9,6 +9,8 @@
  *   - src/lib/fundingPlan.ts       : maxPrincipalForAnnualPayment
  *   - src/lib/loanRates.ts         : calcMonthlyPayment (fundingPlan.ts 가 여기서 import 한다)
  * 정본은 미분양이다 — 원본이 바뀌면 이 파일을 다시 복사하고 loanRules.test.ts 의 동일성 표를 원본으로 다시 뽑는다.
+ * 2026-12-17(세션 559): LOAN_RULES_BASIS(→ 2026년 11월)·STRESS_RATE_LOCAL_UNTIL(→ 2027-06-30)과 그 주석만 미분양 가지
+ *   s559/stress-until 에 맞춰 고쳤다(금융위 2026-12-10 보도자료 · 숫자 규칙은 그대로라 동일성 표는 다시 안 뽑음).
  * 분양 전용(ltvForPresale·경과규정·GRANDFATHER_RULES·planFunding)과 이름 판정(getZone·ZONE_MAP)은 복사하지 않는다 —
  * 2u 의 규제지역 판정은 시군구 코드로 한다(./regulation-codes.ts).
  * 맨 아래 「2u 추가」 절은 미분양 정본에 없는 2u 전용 상수다 — 다시 복사할 때 그 절은 남긴다.
@@ -67,8 +69,8 @@ export function calcLTV(price: number | null | undefined, zone: Zone, region: st
 
 // ── src/constants/loanRules.ts ───────────────────────────────────────────────
 
-/** 화면에 적는 기준일 — 금융 탭의 "2026년 10월 기준" 글자는 전부 이 값에서 조립한다(한 곳만 바꾸면 된다). */
-export const LOAN_RULES_BASIS = "2026년 10월";
+/** 화면에 적는 기준일 — 금융 탭의 "2026년 11월 기준" 글자는 전부 이 값에서 조립한다(한 곳만 바꾸면 된다). 11-09 공식 원문 대조(미분양 세션706). */
+export const LOAN_RULES_BASIS = "2026년 11월";
 
 /**
  * 은행권 DSR 한도 40% — 연소득 대비 모든 대출의 연 원리금 상환액 비율.
@@ -86,16 +88,20 @@ export const LOAN_TERM_YEARS = 30;
 export const STRESS_RATE_METRO = 3.0;
 
 /**
- * 지방(수도권·규제지역 밖) 주담대 스트레스 가산(%p) — 2단계 비율 유지, 2026-12-31 까지.
+ * 지방(수도권·규제지역 밖) 주담대 스트레스 가산(%p) — 2단계 비율 유지, 2027-06-30 까지.
  * 원문: 금융위원회공고 제2026-362호 「3단계 스트레스 DSR 제도」 행정지도 변경 예고(2026-06-18)
  *   "수도권·규제지역 外 주담대의 경우 2단계 비율을 적용(~'26.12.31일 까지)"
  *   https://better.fsc.go.kr/fsc_new/status/adminMap/PrvntcDetail.do?muNo=144&postNo=5349&stNo=11
+ * 연장: 금융위 「2026년 11월 가계대출 동향(잠정) 및 가계부채 점검회의 개최」 보도자료(2026-12-10)
+ *   "지방 주택담보대출에 대해서는 현행과 동일하게 '27년도 상반기('27.1.1일~6.30일) 중에도 2단계 스트레스 DSR을 적용"
+ *   표1 지방(규제지역 外) 주담대 = 스트레스금리 1.5% · 기본 적용비율 2단계 50% → 0.75 그대로 · https://fsc.go.kr/no010101/88341
+ *   (12-17 확인 시점에 새 행정지도 예고 공고 번호는 아직 없음 — 나오면 아래 바닥줄 공고 번호도 같이 본다)
  * 0.75 = 스트레스금리 1.5% × 2단계 50% (공고에 숫자가 직접 나오지 않는다 — 은행연합회 2026-06-30 인용 보도
  *   "실제로 적용되는 지방 주담대의 스트레스 금리는 1.5%의 절반인 0.75%포인트 수준" https://view.asiae.co.kr/article/2026063015591295914).
  */
 export const STRESS_RATE_LOCAL = 0.75;
 /** `STRESS_RATE_LOCAL` 이 유효한 마지막 날 — 스트레스 금리는 6월·12월에 다시 정해진다(그 뒤는 미정) */
-export const STRESS_RATE_LOCAL_UNTIL = "2026-12-31";
+export const STRESS_RATE_LOCAL_UNTIL = "2027-06-30";
 
 /** 스트레스 가산(%p) — 수도권 또는 규제지역이면 3.0, 아니면 0.75 */
 export function stressAddFor(zone: Zone, region?: string | null): number {

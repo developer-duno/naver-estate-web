@@ -124,6 +124,22 @@ export function oldHouseTaxBurdenCapPercent(publishedPriceWon: number, isCorpora
 }
 
 /**
+ * 작년 재산세액(1주택 특례세율로 낸 내 몫)을 일반세율로 다시 계산 — 시행령 §118 3호 (원문 law-jibang-old-122.txt · 세션 568).
+ * 올해 §111의2 특례세율이 적용되지 않으면 작년에도 적용되지 않은 것으로 보아 상당액을 낸다. 바뀌는 것은 세율뿐이고
+ * 과세표준은 작년 것 그대로다(§109 공정시장가액비율은 3호 목록에 없다) → 작년 세액을 특례세율표로 거꾸로 풀어 과세표준을 구한다.
+ * 누진세라 집 전체 세액으로 되돌려 풀고, 지분은 마지막에 다시 곱한다.
+ * 작년에도 옛 상한에 걸린 세액이었다면 과세표준이 실제보다 조금 작게 풀린다.
+ */
+export function recalcPrevYearTaxAtGeneralRate(prevYearTax: number, ownershipRatio: number): number {
+  const wholeTax = prevYearTax / ownershipRatio;
+  // 누진세액 = 구간마다의 「과세표준 × 세율 − 누진공제」 중 큰 값 → 거꾸로 푼 과세표준은 구간마다 푼 값 중 작은 값
+  const taxBase = Math.min(...PROPERTY_TAX_BRACKETS_SINGLE.map((b) => (wholeTax + b.deduction) / b.rate));
+  // +1e-6 = 소수 오차로 1원 모자라는 것 보정(property-tax.ts 의 내 몫 재산세와 같은 꼴)
+  const generalWhole = Math.floor(applyBracket(taxBase, PROPERTY_TAX_BRACKETS_GENERAL).tax + 1e-6);
+  return Math.floor(generalWhole * ownershipRatio + 1e-6);
+}
+
+/**
  * 재산세 과세표준상한 적용 (지방세법 §110③ + 시행령 §109의2) — 작년 공시가격이 있을 때만 활성화.
  * 과세표준상한액 = 직전 연도 과세표준 상당액 + 올해 과세표준 × 5%
  *   - 직전 연도 과세표준 상당액 = 작년 시가표준액(공시가격) × 과세기준일 현재(올해) 공정시장가액비율 (시행령 §109의2①)

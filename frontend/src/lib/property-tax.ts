@@ -20,7 +20,7 @@ import {
   applyBracket, totalCreditRate, singleHouseFairMarketRatio, comprehensivePropertyTaxCredit,
   FAIR_MARKET_RATIO, SINGLE_HOUSE_DEDUCTION, GENERAL_DEDUCTION, RURAL_TAX_RATE,
   COMPREHENSIVE_TAX_BURDEN_CAP_RATE, applyPropertyTaxBaseCap,
-  OLD_HOUSE_TAX_BURDEN_CAP_LAST_YEAR, oldHouseTaxBurdenCapPercent,
+  OLD_HOUSE_TAX_BURDEN_CAP_LAST_YEAR, oldHouseTaxBurdenCapPercent, recalcPrevYearTaxAtGeneralRate,
 } from "./property-tax-brackets";
 
 /**
@@ -168,13 +168,20 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   // 상당액 = 작년에 그 납세의무자에게 과세된 세액(시행령 §118 2호 가목 단서) → 손님이 넣은 작년 재산세액(고지서 · 내 몫).
   // 2024 전부터 과세된 주택인지는 손님이 그 칸을 넣었을 때만으로 본다. 과세표준상한 뒤 세액과 비교해 낮은 쪽(사장님 결정 12-08).
   // propertyTaxWhole(집 전체)은 옛 상한 전 값 그대로 — 옛 상한은 납세의무자 몫 세액끼리 견준다.
+  // 세션 568: 작년엔 특례세율 · 올해는 일반세율이면 작년 세액을 일반세율로 다시 계산한 값이 상당액(시행령 §118 3호).
+  // 올해 9억 초과로 일반세율이 된 집은 고지서 세액 그대로(같은 조 4호).
   let oldCapApplied = false;
+  let prevYearTaxRecalc: PropertyTaxResult["prevYearTaxRecalc"];
   if ((input.taxYear ?? 2026) <= OLD_HOUSE_TAX_BURDEN_CAP_LAST_YEAR) { // 기본 = 이 계산기 기준 연도 2026
     const prevTax = input.prevYearPropertyTax;
     if (prevTax !== undefined && prevTax > 0) {
-      const oldCapTax = Math.floor((prevTax * oldHouseTaxBurdenCapPercent(input.publishedPriceWon, isCorp)) / 100);
+      if (input.prevYearSingleRate && !useSingleRate && input.publishedPriceWon <= 900_000_000) {
+        prevYearTaxRecalc = { from: prevTax, to: recalcPrevYearTaxAtGeneralRate(prevTax, ownershipRatio) };
+      }
+      const oldCapTax = Math.floor(((prevYearTaxRecalc?.to ?? prevTax) * oldHouseTaxBurdenCapPercent(input.publishedPriceWon, isCorp)) / 100);
       if (propertyTax > oldCapTax) { propertyTax = oldCapTax; oldCapApplied = true; }
       notes.push("property-tax-old-cap-applied");
+      if (prevYearTaxRecalc) notes.push("property-tax-old-cap-prev-recalculated");
     } else {
       notes.push("property-tax-old-cap-not-input");
     }
@@ -207,6 +214,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
       uncappedGrandTotal: propertyTax,
       wasCapped: baseCap.wasCapped || oldCapApplied,
       comprehensiveWasCapped: false,
+      prevYearTaxRecalc, // 공시 9억 이하에서만 생긴다 → 개인은 공제 9억 이상이라 늘 종부세가 0인 이 갈래
       effectiveRate: effectivePublished > 0 ? propertyTax / effectivePublished : 0,
       appliedRate: { property: propertyResult.rate, comprehensive: 0, propertyFairMarketRatio },
       notes,

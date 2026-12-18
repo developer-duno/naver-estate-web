@@ -270,3 +270,64 @@ describe("옛 주택 세부담상한 — 2028년까지 두 상한 중 낮은 쪽
     expect(r2029.notes).not.toContain("property-tax-old-cap-applied");
   });
 });
+
+// 세션 568: 작년엔 1주택 특례세율 · 올해는 일반세율 → 작년 세액을 일반세율로 다시 계산해 옛 상한에 쓴다(시행령 §118 3호 · 원문 law-jibang-old-122.txt).
+// 기대값은 조문 식을 python 분수로 따로 계산. 세율만 바뀌고 과세표준은 작년 것 그대로 · 올해 9억 초과면 고지서 세액 그대로(4호).
+describe("작년 1주택 특례세율 → 올해 일반세율 — 작년 세액 다시 계산 (시행령 §118 3호·4호)", () => {
+  const NOTE = "property-tax-old-cap-prev-recalculated";
+  const run = (over: Partial<PropertyTaxInput>) => calculatePropertyTax(buildInput({ isSingleHouseEligible: false, taxYear: 2026, ...over }));
+
+  it.each([
+    // [이름, 공시, 작년 재산세, 지분, 다시 계산한 값, 재산세, 칸이 없을 때 재산세]
+    // 30만 → 과세표준 2.4억 → 일반 19.5만 + 9천만 × 0.25% = 420,000 · × 110%
+    ["1 5.5억 · 30만", 550_000_000, 300_000, 1, 420_000, 462_000, 330_000],
+    // 내 몫 15만 ÷ 50% = 집 전체 30만 → 420,000 × 50% (내 몫을 그대로 풀면 247,500)
+    ["2 5.5억 · 지분 50% · 내 몫 15만", 550_000_000, 150_000, 0.5, 210_000, 231_000, 165_000],
+    ["3 3억 · 10만 · 105%", 300_000_000, 100_000, 1, 165_000, 173_250, 105_000],
+    ["4 3억 · 2만 (6천만 이하 구간)", 300_000_000, 20_000, 1, 40_000, 42_000, 21_000],
+    // 50만 → (50만 + 63만) ÷ 0.35% = 322,857,142.8… → × 0.4% − 63만 = 661,428 (원 미만 버림) · × 130%
+    ["5 8.5억 · 50만 · 130%", 850_000_000, 500_000, 1, 661_428, 859_856, 650_000],
+    ["7 안 걸림 — 올해 세금이 더 낮음 (4억 · 40만)", 400_000_000, 400_000, 1, 545_000, 420_000, 420_000],
+    // 경계: 공시 정확히 9억 = 「9억원을 초과」가 아님(4호 밖) → 다시 계산
+    ["9억 정확히", 900_000_000, 500_000, 1, 661_428, 859_856, 650_000],
+    // 경계: 특례세율표 구간 끝 세액(과세표준 6천만 · 1.5억 · 3억)
+    ["구간 끝 30,000", 300_000_000, 30_000, 1, 60_000, 63_000, 31_500],
+    ["구간 끝 120,000", 300_000_000, 120_000, 1, 195_000, 204_750, 126_000],
+    ["구간 끝 420,000", 550_000_000, 420_000, 1, 570_000, 627_000, 462_000],
+    // 소수 오차: 보정이 없으면 다시 계산한 값이 1원 모자란다 (14% = 나누기 쪽 · 29% = 지분 곱하기 쪽)
+    ["지분 14% · 내 몫 14,000", 550_000_000, 14_000, 0.14, 23_100, 25_410, 15_400],
+    ["지분 29% · 내 몫 34,800", 550_000_000, 34_800, 0.29, 56_550, 62_205, 38_280],
+  ] as const)("%s", (_name, price, prevTax, ratio, recalc, tax, without) => {
+    const base = { publishedPriceWon: price, prevYearPropertyTax: prevTax, ownershipRatio: ratio };
+    const r = run({ ...base, prevYearSingleRate: true });
+    expect(r.prevYearTaxRecalc).toEqual({ from: prevTax, to: recalc });
+    expect(r.propertyTax).toBe(tax);
+    expect(r.notes).toContain("property-tax-old-cap-applied");
+    expect(r.notes).toContain(NOTE);
+    const off = run(base); // 칸을 안 주면 고지서 세액 그대로
+    expect(off.propertyTax).toBe(without);
+    expect(off.prevYearTaxRecalc).toBeUndefined();
+    expect(off.notes).not.toContain(NOTE);
+  });
+
+  // 칸이 참이어도 다시 계산하지 않는 경우 — 칸이 없을 때와 결과 전체가 같다
+  it.each([
+    ["6 9.5억 · 1주택 (4호 — 고지서 세액 그대로)", { publishedPriceWon: 950_000_000, isSingleHouseEligible: true, prevYearPropertyTax: 500_000 }, 650_000],
+    ["6-2 9.5억 · 2주택 (4호)", { publishedPriceWon: 950_000_000, houses: 2, prevYearPropertyTax: 500_000 }, 650_000],
+    ["8 5억 · 1주택 (올해도 특례세율)", { publishedPriceWon: 500_000_000, isSingleHouseEligible: true, prevYearPropertyTax: 200_000 }, 220_000],
+    // 법인: 30만 × 150% = 450,000 (다시 계산하면 630,000)
+    ["9 5.5억 · 법인", { publishedPriceWon: 550_000_000, isCorporation: true, prevYearPropertyTax: 300_000 }, 450_000],
+    ["10 2029년 (옛 상한 끝남)", { publishedPriceWon: 550_000_000, prevYearPropertyTax: 300_000, taxYear: 2029 }, 690_000],
+    ["작년 재산세액 없음", { publishedPriceWon: 550_000_000 }, 690_000],
+  ] satisfies [string, Partial<PropertyTaxInput>, number][])("%s → 칸 무시", (_name, over, tax) => {
+    const r = run({ ...over, prevYearSingleRate: true });
+    expect(r.propertyTax).toBe(tax);
+    expect(r).toEqual(run(over));
+  });
+
+  it("3주택 · 9억 → 합계·상한 걸림 표시에도 다시 계산한 상한이 반영된다", () => {
+    const r = run({ publishedPriceWon: 900_000_000, houses: 3, prevYearPropertyTax: 500_000, prevYearSingleRate: true });
+    expect(r.grandTotal).toBe(859_856);
+    expect(r.wasCapped).toBe(true);
+  });
+});

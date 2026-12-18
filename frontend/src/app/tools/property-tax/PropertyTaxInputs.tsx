@@ -12,6 +12,8 @@ interface Props {
   prevYearComprehensiveTaxManwon: number;
   prevYearPublishedManwon: number;
   prevYearPropertyTaxManwon: number;
+  prevYearSingleRate: boolean;
+  prevYearSingleRateVisible: boolean;
   excludedHouses: number;
   ownershipPercent: number;
   coOwnerType: CoOwnerType;
@@ -32,6 +34,7 @@ interface Props {
   onPrevYearComprehensiveTaxManwonChange: (v: number) => void;
   onPrevYearPublishedManwonChange: (v: number) => void;
   onPrevYearPropertyTaxManwonChange: (v: number) => void;
+  onPrevYearSingleRateChange: (v: boolean) => void;
   onExcludedHousesChange: (v: number) => void;
   onOwnershipPercentChange: (v: number) => void;
   onCoOwnerTypeChange: (v: CoOwnerType) => void;
@@ -54,13 +57,14 @@ export default function PropertyTaxInputs(props: Props) {
   const {
     publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears,
     prevYearComprehensiveTaxManwon, prevYearPublishedManwon, prevYearPropertyTaxManwon,
+    prevYearSingleRate, prevYearSingleRateVisible,
     excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse,
     corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial,
     holdPeriodSpecialMode, originalAcquisitionYear,
     onPublishedManwonChange, onHousesChange, onIsSingleHouseEligibleChange,
     onAgeYearsChange, onHoldYearsChange,
     onPrevYearComprehensiveTaxManwonChange, onPrevYearPublishedManwonChange, onPrevYearPropertyTaxManwonChange,
-    onExcludedHousesChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
+    onPrevYearSingleRateChange, onExcludedHousesChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
     onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
     onHoldPeriodSpecialModeChange, onOriginalAcquisitionYearChange,
@@ -265,6 +269,22 @@ export default function PropertyTaxInputs(props: Props) {
             : "예: 120 (120만원 — 작년 7월·9월 고지서 「재산세」 합계, 공동명의면 내 몫)"}
           className={INPUT_CLASS}
         />
+        {prevYearSingleRateVisible && (
+          <label className="mt-1 flex items-start gap-2 min-h-11">
+            <input
+              type="checkbox"
+              className="mt-1"
+              checked={prevYearSingleRate}
+              onChange={(e) => onPrevYearSingleRateChange(e.target.checked)}
+            />
+            <span className="text-sm text-gray-700">
+              작년엔 1주택 특례세율로 냈어요
+              <span className="block text-xs text-gray-500 mt-0.5">
+                올해는 1주택이 아니어서 특례가 빠진 경우에만 체크 — 법에 따라 작년 세금을 일반세율로 다시 계산해 상한을 정합니다(지방세법 시행령 §118 3호).
+              </span>
+            </span>
+          </label>
+        )}
         <p className="mt-1 text-xs text-gray-500">
           해당될 때만 입력: 2024년 1월 1일 전에 재산세가 과세된 주택이고 작년에도 {spouseJointActive ? "두 분이" : "본인이"} 재산세를 낸 경우.{" "}
           {spouseJointActive

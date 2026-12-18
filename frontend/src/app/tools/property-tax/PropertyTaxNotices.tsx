@@ -1,6 +1,6 @@
 "use client";
 
-import type { PropertyTaxNoticeKey } from "@/lib/property-tax-types";
+import type { PropertyTaxNoticeKey, PropertyTaxResult } from "@/lib/property-tax-types";
 
 type Tone = "info" | "warn" | "danger";
 
@@ -135,7 +135,13 @@ const NOTICE_MESSAGES: Record<PropertyTaxNoticeKey, { title: string; body: strin
     tone: "info",
     title: "✓ 옛 재산세 세부담상한 자동 반영",
     body:
-      "지방세법 부칙 제15조 · 종전 §122 — 재산세가 입력하신 작년 재산세액의 105%·110%·130%(공시가격 3억 이하·6억 이하·6억 초과 · 법인 소유 주택은 150%)를 넘으면 그 금액으로 제한합니다. 과세표준상한으로 낸 세액과 비교해 낮은 쪽을 적용합니다 (2028년까지).",
+      "지방세법 부칙 제15조 · 종전 §122 — 재산세가 작년 재산세액(입력하신 금액 · 일반세율로 다시 계산했으면 그 금액)의 105%·110%·130%(공시가격 3억 이하·6억 이하·6억 초과 · 법인 소유 주택은 150%)를 넘으면 그 금액으로 제한합니다. 과세표준상한으로 낸 세액과 비교해 낮은 쪽을 적용합니다 (2028년까지).",
+  },
+  "property-tax-old-cap-prev-recalculated": {
+    tone: "info",
+    title: "✓ 작년 재산세를 일반세율로 다시 계산해 세부담상한에 반영",
+    body:
+      "지방세법 시행령 §118 3호 — 올해 1주택 특례세율이 적용되지 않으면 작년에도 적용되지 않은 것으로 보고 작년 세금을 다시 계산합니다. 옛 세부담상한은 입력하신 금액이 아니라 다시 계산한 금액을 기준으로 정합니다.",
   },
   "exclusion-applied": {
     tone: "info",
@@ -293,7 +299,10 @@ const TONE_STYLES: Record<Tone, { container: string; title: string; body: string
 
 const TONE_ORDER: Record<Tone, number> = { danger: 0, warn: 1, info: 2 };
 
-export default function PropertyTaxNotices({ notes }: { notes: PropertyTaxNoticeKey[] }) {
+export default function PropertyTaxNotices({ notes, prevYearTaxRecalc }: {
+  notes: PropertyTaxNoticeKey[];
+  prevYearTaxRecalc?: PropertyTaxResult["prevYearTaxRecalc"]; // 「다시 계산」 안내에 원 단위 금액을 적는다 (세션 568)
+}) {
   if (notes.length === 0) return null;
   const sorted = [...notes].sort(
     (a, b) => TONE_ORDER[NOTICE_MESSAGES[a].tone] - TONE_ORDER[NOTICE_MESSAGES[b].tone]
@@ -303,10 +312,13 @@ export default function PropertyTaxNotices({ notes }: { notes: PropertyTaxNotice
       {sorted.map((key) => {
         const msg = NOTICE_MESSAGES[key];
         const styles = TONE_STYLES[msg.tone];
+        const lead = key === "property-tax-old-cap-prev-recalculated" && prevYearTaxRecalc
+          ? `작년 세금 ${prevYearTaxRecalc.from.toLocaleString()}원을 일반세율로 다시 계산하면 ${prevYearTaxRecalc.to.toLocaleString()}원입니다. `
+          : "";
         return (
           <div key={key} className={styles.container} role="note">
             <p className={styles.title}>{msg.title}</p>
-            <p className={styles.body}>{msg.body}</p>
+            <p className={styles.body}>{lead + msg.body}</p>
           </div>
         );
       })}

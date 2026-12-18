@@ -4,15 +4,22 @@
  * (실앱은 Providers.tsx 의 QueryClientProvider 아래에서 렌더된다).
  * 실행: npx vitest run src/app/__tests__/property-tax.test.tsx
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import PropertyTaxToolPage from "../tools/property-tax/page";
 import PropertyTaxAdvancedFields from "../tools/property-tax/PropertyTaxAdvancedFields";
+import { calculatePropertyTax } from "@/lib/property-tax";
 import { TestQueryProvider } from "@/test-setup";
 
 // CopyButton 이 쓰는 sonner 토스트 모킹 (Toaster 미마운트)
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+// 계산은 진짜 그대로 두고, 화면이 엔진에 무엇을 넘겼는지만 본다 (세션 568 작년 특례 칸)
+vi.mock("@/lib/property-tax", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/property-tax")>();
+  return { ...actual, calculatePropertyTax: vi.fn(actual.calculatePropertyTax) };
+});
 
 const renderPage = () =>
   render(
@@ -203,6 +210,88 @@ describe("/tools/property-tax 페이지", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // 세션 568: 「작년엔 1주택 특례세율로 냈어요」 칸 — 사례 1(5.5억 · 작년 30만원): 330,000원 → 체크 462,000원 (시행령 §118 3호)
+  describe("작년 1주택 특례 칸", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-06-01T00:00:00+09:00"));
+    });
+    afterEach(() => { vi.useRealTimers(); });
+    const BOX_LABEL = /^작년엔 1주택 특례세율로 냈어요/;
+    const box = () => screen.queryByLabelText(BOX_LABEL) as HTMLInputElement | null;
+    const clickBox = () => fireEvent.click(screen.getByLabelText(BOX_LABEL));
+    const setPrice = (v: string) => fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: v } });
+    const fillCase1 = () => {
+      renderPage();
+      setPrice("55000");
+      fireEvent.change(screen.getByLabelText("작년 재산세액 (만원, 선택)"), { target: { value: "30" } });
+    };
+    const has = (won: string) => expect(screen.getAllByText(won).length).toBeGreaterThan(0);
+    const RECALC_TITLE = "✓ 작년 재산세를 일반세율로 다시 계산해 세부담상한에 반영";
+
+    it("체크하면 330,000원 → 462,000원 · 안내에 300,000원 → 420,000원 · 풀면 되돌아온다", () => {
+      fillCase1();
+      expect(box()?.checked).toBe(false);
+      has("330,000원");
+      expect(screen.queryByText(RECALC_TITLE)).not.toBeInTheDocument();
+      clickBox();
+      has("462,000원");
+      expect(screen.getByText(RECALC_TITLE)).toBeInTheDocument();
+      expect(screen.getByText(/^작년 세금 300,000원을 일반세율로 다시 계산하면 420,000원입니다\. 지방세법 시행령 §118 3호/)).toBeInTheDocument();
+      clickBox();
+      has("330,000원");
+    });
+
+    it("작년 재산세액을 비우면 칸이 없다 · 공시 9억까지 보이고 9억 초과면 없다", () => {
+      renderPage();
+      setPrice("55000");
+      expect(box()).toBeNull();
+      fireEvent.change(screen.getByLabelText("작년 재산세액 (만원, 선택)"), { target: { value: "30" } });
+      expect(box()).not.toBeNull();
+      setPrice("90000");
+      expect(box()).not.toBeNull();
+      setPrice("90001");
+      expect(box()).toBeNull();
+    });
+
+    // 체크한 뒤 칸이 사라지면 옛 체크가 계산에 남지 않는다 — 엔진도 같은 경우를 막으므로 숫자만으로는 안 갈린다 → 넘긴 값을 본다
+    // 9.5억: 일반 1,650,000 · 상한 30만 × 130% = 390,000 (4호 — 고지서 세액 그대로)
+    // 1주택 체크: 5.5억 특례 304,000(올해도 특례 · 상한 330,000 아래) · 법인: 30만 × 150% = 450,000
+    it.each([
+      ["1주택 체크", () => fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/)), "304,000원"],
+      ["법인 보유 체크", () => fireEvent.click(screen.getByLabelText(/법인 보유/)), "450,000원"],
+      ["공시가격 9.5억", () => setPrice("95000"), "390,000원"],
+    ] as const)("체크한 뒤 %s → 칸이 사라지고 다시 계산 안내도 없다", (_name, act, total) => {
+      fillCase1();
+      clickBox();
+      const sent = () => vi.mocked(calculatePropertyTax).mock.lastCall?.[0].prevYearSingleRate;
+      expect(sent()).toBe(true);
+      act();
+      expect(sent()).toBe(false);
+      expect(box()).toBeNull();
+      has(total);
+      expect(screen.queryByText(RECALC_TITLE)).not.toBeInTheDocument();
+    });
+
+    it("1주택 체크가 남은 채 2주택으로 바꾸면(올해 특례 아님) 칸이 보인다", () => {
+      fillCase1();
+      fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+      expect(box()).toBeNull();
+      fireEvent.click(screen.getByLabelText("2주택"));
+      expect(box()).not.toBeNull();
+    });
+
+    it("초기화하면 체크도 풀린다", () => {
+      fillCase1();
+      clickBox();
+      fireEvent.click(screen.getByRole("button", { name: "초기화" }));
+      setPrice("55000");
+      fireEvent.change(screen.getByLabelText("작년 재산세액 (만원, 선택)"), { target: { value: "30" } });
+      expect(box()?.checked).toBe(false);
+      has("330,000원");
+    });
   });
 
   // 세션 549 검사관 M9: 초기화가 작년 칸 셋(종부세·공시가격·재산세액)을 비우는지

@@ -134,5 +134,7 @@ export function normalizeInput(input: PropertyTaxInput): PropertyTaxInput {
     corporationGeneralRateCategory,
     specialHouses,
     specialHousesRateApply,
+    // 세션 568: 법인은 1주택 특례세율(§111의2)을 받을 수 없다 → 작년 특례 칸 무시
+    prevYearSingleRate: !isCorp && input.prevYearSingleRate === true,
   };
 }

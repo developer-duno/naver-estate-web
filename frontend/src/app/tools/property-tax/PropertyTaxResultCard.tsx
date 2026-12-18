@@ -195,7 +195,7 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
               </div>
             )}
           </div>
-          <PropertyTaxNotices notes={result.notes} />
+          <PropertyTaxNotices notes={result.notes} prevYearTaxRecalc={result.prevYearTaxRecalc} />
         </>
       )}
     </section>

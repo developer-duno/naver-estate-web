@@ -313,7 +313,9 @@ describe("작년 1주택 특례세율 → 올해 일반세율 — 작년 세액 
   // 칸이 참이어도 다시 계산하지 않는 경우 — 칸이 없을 때와 결과 전체가 같다
   it.each([
     ["6 9.5억 · 1주택 (4호 — 고지서 세액 그대로)", { publishedPriceWon: 950_000_000, isSingleHouseEligible: true, prevYearPropertyTax: 500_000 }, 650_000],
-    ["6-2 9.5억 · 2주택 (4호)", { publishedPriceWon: 950_000_000, houses: 2, prevYearPropertyTax: 500_000 }, 650_000],
+    // 2주택이면 9억과 상관없이 특례가 빠지므로 3호로 볼 여지도 있다 — 원문 글자대로 4호로 읽은 해석(유권해석 미확인)
+    ["6-2 9.5억 · 2주택 (4호로 해석)", { publishedPriceWon: 950_000_000, houses: 2, prevYearPropertyTax: 500_000 }, 650_000],
+    ["9억 + 1원 (4호 경계 바로 위)", { publishedPriceWon: 900_000_001, houses: 2, prevYearPropertyTax: 500_000 }, 650_000],
     ["8 5억 · 1주택 (올해도 특례세율)", { publishedPriceWon: 500_000_000, isSingleHouseEligible: true, prevYearPropertyTax: 200_000 }, 220_000],
     // 법인: 30만 × 150% = 450,000 (다시 계산하면 630,000)
     ["9 5.5억 · 법인", { publishedPriceWon: 550_000_000, isCorporation: true, prevYearPropertyTax: 300_000 }, 450_000],
@@ -323,6 +325,17 @@ describe("작년 1주택 특례세율 → 올해 일반세율 — 작년 세액 
     const r = run({ ...over, prevYearSingleRate: true });
     expect(r.propertyTax).toBe(tax);
     expect(r).toEqual(run(over));
+  });
+
+  // 과세표준상한(작년 공시가격)과 함께 넣으면 세액이 낮은 쪽을 쓴다
+  it.each([
+    // 4억 × 60% + 3.3억 × 5% = 2.565억 → × 0.25% − 18만 = 461,250 < 다시 계산한 상한 462,000
+    ["작년 공시 4억 → 과세표준상한 쪽", 400_000_000, 461_250],
+    // 5억 × 60% + 3.3억 × 5% = 3.165억 → × 0.4% − 63만 = 636,000 > 462,000
+    ["작년 공시 5억 → 다시 계산한 옛 상한 쪽", 500_000_000, 462_000],
+  ] as const)("%s", (_name, prevPublished, tax) => {
+    const r = run({ publishedPriceWon: 550_000_000, prevYearPublishedPriceWon: prevPublished, prevYearPropertyTax: 300_000, prevYearSingleRate: true });
+    expect(r.propertyTax).toBe(tax);
   });
 
   it("3주택 · 9억 → 합계·상한 걸림 표시에도 다시 계산한 상한이 반영된다", () => {

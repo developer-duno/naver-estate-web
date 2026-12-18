@@ -280,7 +280,7 @@ export default function PropertyTaxInputs(props: Props) {
             <span className="text-sm text-gray-700">
               작년엔 1주택 특례세율로 냈어요
               <span className="block text-xs text-gray-500 mt-0.5">
-                올해는 1주택이 아니어서 특례가 빠진 경우에만 체크 — 법에 따라 작년 세금을 일반세율로 다시 계산해 상한을 정합니다(지방세법 시행령 §118 3호).
+                작년 공시가격이 9억 원 이하였고, 올해는 1세대 1주택이 아니어서(같은 세대 가족이 집을 산 경우 포함) 특례가 빠졌을 때만 체크하세요. 작년 세금을 일반세율로 다시 계산해 상한을 정합니다(지방세법 시행령 §118 3호 · 작년과 지분이 같을 때).
               </span>
             </span>
           </label>

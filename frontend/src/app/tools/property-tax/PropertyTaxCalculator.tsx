@@ -17,6 +17,7 @@ export default function PropertyTaxCalculator() {
   const [prevYearComprehensiveTaxManwon, setPrevYearComprehensiveTaxManwon] = useState(0);
   const [prevYearPublishedManwon, setPrevYearPublishedManwon] = useState(0);
   const [prevYearPropertyTaxManwon, setPrevYearPropertyTaxManwon] = useState(0);
+  const [prevYearSingleRate, setPrevYearSingleRate] = useState(false);
   const [excludedHouses, setExcludedHouses] = useState(0);
   const [ownershipPercent, setOwnershipPercent] = useState(0);
   // 세션 535: 함께 가진 사람 — 처음 값 = 같은 세대(사장님 결정 12-01 · 세금을 적게 잡지 않는 쪽)
@@ -82,6 +83,7 @@ export default function PropertyTaxCalculator() {
     setPrevYearComprehensiveTaxManwon(0);
     setPrevYearPublishedManwon(0);
     setPrevYearPropertyTaxManwon(0);
+    setPrevYearSingleRate(false);
     setExcludedHouses(0);
     setOwnershipPercent(0);
     setCoOwnerType("same-household");
@@ -94,6 +96,11 @@ export default function PropertyTaxCalculator() {
     setHoldPeriodSpecialMode("none");
     setOriginalAcquisitionYear(0);
   }, []);
+
+  // 세션 568: 「작년엔 1주택 특례세율로 냈어요」 칸이 보이는 조건 — 작년 재산세액을 넣음 · 법인 아님 · 올해 특례세율 대상 아님 · 공시 9억 이하.
+  // 엔진에는 칸이 보일 때만 참을 넘긴다(보이다가 사라진 뒤 옛 체크가 남아 계산되지 않게)
+  const prevYearSingleRateVisible = prevYearPropertyTaxManwon > 0 && !isCorporation
+    && !(isSingleHouseEligible && houses === 1) && publishedManwon <= 90_000;
 
   const result = useMemo(() => {
     // single 분기: 본인 단독 1세대1주택 OR 부부 공동명의 1주택 특례 모두 ageYears/holdYears 전달
@@ -116,6 +123,7 @@ export default function PropertyTaxCalculator() {
       prevYearPublishedPriceWon: prevYearPublishedManwon > 0 ? prevYearPublishedManwon * 10_000 : undefined,
       // 세션 549 B50-2: 작년 재산세액(만원 · 소수 입력 가능 → 원은 반올림) + 과세연도(옛 세부담상한은 2028년까지)
       prevYearPropertyTax: prevYearPropertyTaxManwon > 0 ? Math.round(prevYearPropertyTaxManwon * 10_000) : undefined,
+      prevYearSingleRate: prevYearSingleRateVisible && prevYearSingleRate,
       taxYear: new Date().getFullYear(),
       excludedHouses,
       ownershipRatio: ownershipPercent > 0 && ownershipPercent <= 100 ? ownershipPercent / 100 : 1,
@@ -138,7 +146,7 @@ export default function PropertyTaxCalculator() {
       "religious-joint-liability-cap",
     ];
     return { ...base, notes: [...base.notes, ...religiousNotes] };
-  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearComprehensiveTaxManwon, prevYearPublishedManwon, prevYearPropertyTaxManwon, excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
+  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearComprehensiveTaxManwon, prevYearPublishedManwon, prevYearPropertyTaxManwon, prevYearSingleRateVisible, prevYearSingleRate, excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
   // 결과 카드 요약 줄은 칸이 보일 때만 「함께 가진 사람」을 적는다
   const coOwnerVisible = isCoOwnerFieldVisible({ houses, ownershipPercent, isCorporation, isSingleHouseEligible, isSpouseJointSingleHouse });
 
@@ -158,6 +166,8 @@ export default function PropertyTaxCalculator() {
         prevYearComprehensiveTaxManwon={prevYearComprehensiveTaxManwon}
         prevYearPublishedManwon={prevYearPublishedManwon}
         prevYearPropertyTaxManwon={prevYearPropertyTaxManwon}
+        prevYearSingleRate={prevYearSingleRate}
+        prevYearSingleRateVisible={prevYearSingleRateVisible}
         excludedHouses={excludedHouses}
         ownershipPercent={ownershipPercent}
         coOwnerType={coOwnerType}
@@ -177,6 +187,7 @@ export default function PropertyTaxCalculator() {
         onPrevYearComprehensiveTaxManwonChange={setPrevYearComprehensiveTaxManwon}
         onPrevYearPublishedManwonChange={setPrevYearPublishedManwon}
         onPrevYearPropertyTaxManwonChange={setPrevYearPropertyTaxManwon}
+        onPrevYearSingleRateChange={setPrevYearSingleRate}
         onExcludedHousesChange={setExcludedHouses}
         onOwnershipPercentChange={setOwnershipPercent}
         onCoOwnerTypeChange={setCoOwnerType}

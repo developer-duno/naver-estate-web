@@ -11,7 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function NewPasswordForm({ onDone }: { onDone: () => void }) {
+interface Props {
+  /** 메일 링크로 로그인된 계정 — 다른 탭에서 로그인이 바뀌면 남의 비밀번호를 바꾸게 되므로 저장 직전에 견준다 */
+  userId: string;
+  onClose: (reason: "done" | "other-account") => void;
+}
+
+export function NewPasswordForm({ userId, onClose }: Props) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -26,9 +32,12 @@ export function NewPasswordForm({ onDone }: { onDone: () => void }) {
 
     setSaving(true);
     try {
-      const { error: updateError } = await createClient().auth.updateUser({ password });
+      const { auth } = createClient();
+      const { data: { session } } = await auth.getSession();
+      if (session && session.user.id !== userId) return onClose("other-account");
+      const { error: updateError } = await auth.updateUser({ password });
       if (updateError) setError(passwordChangeErrorText(updateError));
-      else onDone();
+      else onClose("done");
     } catch {
       setError(passwordChangeErrorText({}));
     } finally {

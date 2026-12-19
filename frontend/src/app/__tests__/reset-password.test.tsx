@@ -4,7 +4,7 @@
  * 실행: npx vitest run src/app/__tests__/reset-password.test.tsx
  */
 import { StrictMode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createBrowserClient } from "@supabase/ssr";
 
@@ -16,11 +16,16 @@ const GOOD = "Abcdefg1!";
 const jwtPart = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
 const USER = { id: "u1", aud: "authenticated", email: "test@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01" };
 
-function session() {
+/** 메일 링크의 주인(USER)과 다른, 이미 로그인해 둔 계정 */
+const ACCOUNT_A = { ...USER, id: "a9", email: "already@example.com" };
+
+/** method = 세션이 어떻게 생겼나. 로그인 서버가 토큰의 amr 에 적는다(supabase/auth sessions.go CalculateAALAndAMR) */
+function session(user = USER, method = "recovery") {
   const exp = Math.floor(Date.now() / 1000) + 3600;
+  const claims = { sub: user.id, exp, amr: [{ method, timestamp: exp - 3600 }] };
   return {
-    access_token: `${jwtPart({ alg: "HS256", typ: "JWT" })}.${jwtPart({ sub: "u1", exp })}.c2ln`,
-    refresh_token: "r1", token_type: "bearer", expires_in: 3600, expires_at: exp, user: USER,
+    access_token: `${jwtPart({ alg: "HS256", typ: "JWT" })}.${jwtPart(claims)}.c2ln`,
+    refresh_token: `r-${user.id}`, token_type: "bearer", expires_in: 3600, expires_at: exp, user,
   };
 }
 
@@ -38,6 +43,18 @@ async function requestMail() {
   await newClient().auth.resetPasswordForEmail("test@example.com", { redirectTo: "http://localhost/reset-password" });
 }
 
+/** 같은 브라우저(쿠키)에 다른 계정으로 로그인해 둔다 — 다른 탭에서 로그인한 것과 같다 */
+async function logIn(user = ACCOUNT_A, method = "password") {
+  const before = replies["/user"];
+  replies["/user"] = () => json(200, user);
+  const { access_token, refresh_token } = session(user, method);
+  const { error } = await newClient().auth.setSession({ access_token, refresh_token });
+  expect(error).toBeNull();
+  replies["/user"] = before;
+}
+
+const whoIsLoggedIn = async () => (await newClient().auth.getSession()).data.session?.user.id;
+
 async function openPage(address: string, strict = false) {
   window.history.replaceState(null, "", address);
   // 서버가 받은 주소 — 클라이언트(머리말이 먼저 만든다)는 화면이 뜨기 전에 교환을 끝내고 주소에서 code 를 지울 수 있다
@@ -53,6 +70,9 @@ function fillAndSubmit(password = GOOD, confirm = password) {
   fireEvent.change(screen.getByLabelText("새 비밀번호 확인"), { target: { value: confirm } });
   fireEvent.click(screen.getByRole("button", { name: "비밀번호 바꾸기" }));
 }
+
+// 화면 파일을 처음 읽는 시간은 시험 시간(5초)에서 뺀다 — 전체 시험과 함께 돌면 그것만으로 첫 시험이 넘긴다
+beforeAll(async () => { await import("../(auth)/reset-password/page"); }, 60_000);
 
 beforeEach(() => {
   vi.resetModules(); // 확인 결과를 문서마다 한 번 기억하므로, 시험마다 새 문서처럼
@@ -83,6 +103,7 @@ describe("메일을 요청한 브라우저에서 링크를 열었을 때", () =>
     expect(screen.getByRole("status")).toHaveTextContent("링크를 확인하고 있습니다");
     expect(await screen.findByLabelText("새 비밀번호")).toBeInTheDocument();
     expect(window.location.href).not.toContain("code");
+    expect(screen.getByText("test@example.com 계정의 새 비밀번호를 정해 주세요")).toBeInTheDocument();
 
     fillAndSubmit();
     expect(await screen.findByText("비밀번호를 바꿨습니다")).toBeInTheDocument();
@@ -129,7 +150,7 @@ describe("메일을 요청한 브라우저에서 링크를 열었을 때", () =>
   });
 
   it.each([
-    [422, "same_password", /지금 쓰는 비밀번호와 같습니다/],
+    [422, "same_password", /지금 쓰는 비밀번호와 같습니다\. 방금 바꾸셨다면 이미 바뀐 것입니다\./],
     [422, "weak_password", /밖으로 새어 나간 적이 있는/],
     [403, "session_not_found", /메일을 다시 요청해 주세요/],
     [429, "over_request_rate_limit", /몇 분 뒤에 다시/],
@@ -191,31 +212,87 @@ describe("입력칸을 보여 주지 않는 경우", () => {
     await expectBlocked("링크를 확인하지 못했습니다", "다시 요청하기");
   });
 
-  it.each([false, true])("링크 없이 주소만 — 로그인한 사람 %s", async (loggedIn) => {
-    if (loggedIn) {
-      const { access_token, refresh_token } = session();
-      replies["/user"] = () => json(200, USER);
-      await newClient().auth.setSession({ access_token, refresh_token });
-      expect(document.cookie).toContain("auth-token");
-    }
+  it("링크 없이 주소만", async () => {
     await openPage("/reset-password");
     await expectBlocked("메일 속 링크로 들어와 주세요", "비밀번호 찾기");
   });
-});
 
-describe("token_hash 꼴 링크(메일 틀을 바꾸면 쓸 길)", () => {
-  it("짝이 없는 다른 기기에서도 입력칸이 열리고 주소에서 지운다 · 두 번 실행에도 한 번만 확인", async () => {
-    await openPage("/reset-password?token_hash=h1&type=recovery", true);
-    expect(await screen.findByLabelText("새 비밀번호")).toBeInTheDocument();
-    expect(calls("/verify")).toHaveLength(1);
-    expect(JSON.parse(String(calls("/verify")[0][1]?.body))).toMatchObject({ token_hash: "h1", type: "recovery" });
-    expect(window.location.search).toBe("");
+  // 실패한 링크는 옛 세션을 지우지 않는다 — 「로그인돼 있으니 열자」가 되면 링크 주인이 아닌 A 의 비밀번호가 바뀐다
+  describe("이미 계정 A 로 로그인한 채 열었을 때 — 입력칸이 열리지 않고 A 그대로", () => {
+    const EXPIRED = "/reset-password?error=access_denied&error_code=otp_expired";
+    it.each([
+      ["만료된 링크", EXPIRED, false, "시간이 지났거나 이미 쓴 링크입니다", "다시 요청하기"],
+      ["짝이 없는 링크", "/reset-password?code=abc", false, "메일을 요청한 곳에서 열어 주세요", "다시 요청하기"],
+      ["교환 오류", "/reset-password?code=abc", true, "링크를 확인하지 못했습니다", "다시 요청하기"],
+      ["링크 없음", "/reset-password", false, "메일 속 링크로 들어와 주세요", "비밀번호 찾기"],
+    ])("%s", async (_name, address, mailRequestedHere, title, action) => {
+      replies["/token"] = () => authError(400, "unexpected_failure");
+      await logIn();
+      if (mailRequestedHere) await requestMail();
+      await openPage(address);
+      await expectBlocked(title, action);
+      expect(calls("/token")).toHaveLength(mailRequestedHere ? 1 : 0);
+      expect(await whoIsLoggedIn()).toBe("a9");
+    });
+
+    it("token_hash 꼴 주소는 쓰지 않는다 — 남이 만든 링크로 로그인이 바뀌지 않게", async () => {
+      await logIn();
+      await openPage("/reset-password?token_hash=h1&type=recovery");
+      expect(await screen.findByText("메일 속 링크로 들어와 주세요")).toBeInTheDocument();
+      expect(screen.queryByLabelText("새 비밀번호")).toBeNull();
+      expect(calls("/verify")).toHaveLength(0);
+      expect(await whoIsLoggedIn()).toBe("a9");
+    });
+
+    it("code 가 왔다는데 교환한 흔적이 없으면 열지 않는다", async () => {
+      await logIn();
+      holder.client = newClient();
+      window.history.replaceState(null, "", "/reset-password");
+      const { ResetPasswordClient } = await import("../(auth)/reset-password/ResetPasswordClient");
+      render(<ResetPasswordClient hasCode />);
+      await expectBlocked("링크를 확인하지 못했습니다", "다시 요청하기");
+    });
   });
 
-  it("이미 쓴 token_hash 는 만료로 알린다", async () => {
-    replies["/verify"] = () => authError(403, "otp_expired");
-    await openPage("/reset-password?token_hash=h1&type=recovery");
-    expect(await screen.findByText("시간이 지났거나 이미 쓴 링크입니다")).toBeInTheDocument();
+  it.each([
+    ["재설정 메일이 아닌 로그인(카카오)의 code 면", () => json(200, session(USER, "oauth"))],
+    ["교환 응답에 세션이 없으면", () => json(200, {})],
+  ])("%s 열지 않는다", async (_name, reply) => {
+    replies["/token"] = reply;
+    await requestMail();
+    await openPage("/reset-password?code=abc");
+    await expectBlocked("링크를 확인하지 못했습니다", "다시 요청하기");
+  });
+});
+
+describe("저장하기 전에 로그인한 계정이 바뀌면", () => {
+  it("아무 비밀번호도 바꾸지 않고 알린다 · 뒤로 가기로 돌아와도 입력칸이 없다", async () => {
+    await requestMail();
+    const first = await openPage("/reset-password?code=abc");
+    await screen.findByLabelText("새 비밀번호");
+    await logIn();
+    vi.mocked(fetch).mockClear();
+
+    fillAndSubmit();
+    expect(await screen.findByText("다른 계정으로 로그인되어 있습니다")).toBeInTheDocument();
+    expect(screen.getByText(/메일 속 링크를 새로 요청해 주세요/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "다시 요청하기" })).toHaveAttribute("href", "/forgot-password");
+    expect(calls("/user")).toHaveLength(0);
+    first.unmount();
+
+    const { ResetPasswordClient } = await import("../(auth)/reset-password/ResetPasswordClient");
+    render(<ResetPasswordClient hasCode />);
+    expect(await screen.findByText("메일 속 링크로 들어와 주세요")).toBeInTheDocument();
+  });
+
+  it("로그아웃됐으면 다시 요청하라고 알린다", async () => {
+    await requestMail();
+    await openPage("/reset-password?code=abc");
+    await screen.findByLabelText("새 비밀번호");
+    for (const c of document.cookie.split("; ")) document.cookie = `${c.split("=")[0]}=; Max-Age=0; Path=/`;
+    fillAndSubmit();
+    expect(await screen.findByText(/메일을 다시 요청해 주세요/)).toBeInTheDocument();
+    expect(calls("/user")).toHaveLength(0);
   });
 });
 

@@ -5,6 +5,7 @@
  * - 돌아올 주소 = /reset-password
  * - 요청 실패는 오류 code 로 알아보고 우리말로만
  */
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -78,12 +79,28 @@ describe("ForgotPasswordPage", () => {
     fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "test@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "재설정 링크 보내기" }));
     await screen.findByText("재설정 링크를 보냈어요");
-    expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
+  });
+
+  // 느린 휴대폰에서는 화면이 준비되기 전에 이메일을 먼저 적는다(아이폰 엔진 실측: 로그인 확인이 끝날 때 10번 다 지워졌다)
+  it("화면이 준비되기 전에 적은 이메일이 지워지지 않고 그대로 보내진다", async () => {
+    session = { access_token: "t" };
+    mockReset.mockResolvedValueOnce({ error: null });
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(<ForgotPasswordPage />);
+    container.querySelector("input")!.value = "early@example.com";
+
+    render(<ForgotPasswordPage />, { container, hydrate: true });
+    await screen.findByRole("link", { name: "첫 화면으로 돌아가기" });
+    expect(screen.getByLabelText("이메일")).toHaveValue("early@example.com");
+    fireEvent.click(screen.getByRole("button", { name: "재설정 링크 보내기" }));
+    expect(await screen.findByText(/early@example\.com로 메일을 보냈을/)).toBeInTheDocument();
+    expect(mockReset).toHaveBeenCalledWith("early@example.com", expect.anything());
   });
 
   // 서버는 남은 초를 그때그때 적어 보낸다(「after 37 seconds」) — 글자가 아니라 code 로 알아봐야 한다
   it.each([
-    ["over_email_send_rate_limit", "For security purposes, you can only request this after 37 seconds.", /1분쯤 뒤에 다시/],
+    ["over_email_send_rate_limit", "For security purposes, you can only request this after 37 seconds.", /1분쯤 뒤에 다시 시도해 주세요\. 계속 안 되면 한 시간쯤 뒤에 해 주세요\./],
     ["over_request_rate_limit", "Request rate limit reached", /몇 분 뒤에 다시/],
     ["email_address_invalid", "Email address \"a@b\" is invalid", /이메일 주소를 다시 확인/],
     ["unexpected_failure", "Error sending recovery email", /발송에 실패했습니다/],

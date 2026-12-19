@@ -6,13 +6,13 @@ import { CircleCheck, Link2Off, Loader2, MailQuestion, type LucideIcon } from "l
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { checkRecoveryLink, markRecoveryLinkUsed, type RecoveryLinkState } from "@/lib/recovery-link";
+import { checkRecoveryLink, markRecoveryLinkUsed, type BlockedLinkState, type RecoveryLink } from "@/lib/recovery-link";
 import { NewPasswordForm } from "./NewPasswordForm";
 
 const PAGE_TITLE = "새 비밀번호 정하기";
 
 /** 입력칸이 없는 화면들 — 바꿈 끝 + 막힌 까닭(메일 링크는 한 번 열면 끝이라 어느 쪽이든 새 메일이 필요하다) */
-type NoticeState = Exclude<RecoveryLinkState, "ready"> | "done";
+type NoticeState = BlockedLinkState | "other-account" | "done";
 const NOTICES: Record<NoticeState, { icon: LucideIcon; title: string; description: string; action: string }> = {
   done: {
     icon: CircleCheck,
@@ -33,6 +33,12 @@ const NOTICES: Record<NoticeState, { icon: LucideIcon; title: string; descriptio
       "비밀번호 찾기를 누른 그 기기, 그 브라우저에서 열어야 합니다. 이 링크는 이제 쓸 수 없으니, 여기서 새 메일을 요청해 이 브라우저에서 열어 주세요.",
     action: "다시 요청하기",
   },
+  "other-account": {
+    icon: Link2Off,
+    title: "다른 계정으로 로그인되어 있습니다",
+    description: "그사이 로그인한 계정이 바뀌어 비밀번호를 바꾸지 않았습니다. 메일 속 링크를 새로 요청해 주세요.",
+    action: "다시 요청하기",
+  },
   failed: {
     icon: Link2Off,
     title: "링크를 확인하지 못했습니다",
@@ -48,30 +54,35 @@ const NOTICES: Record<NoticeState, { icon: LucideIcon; title: string; descriptio
 };
 
 export function ResetPasswordClient({ hasCode }: { hasCode: boolean }) {
-  const [state, setState] = useState<NoticeState | "ready" | "checking">("checking");
+  const [link, setLink] = useState<RecoveryLink | { state: NoticeState | "checking" }>({ state: "checking" });
 
   useEffect(() => {
     let alive = true;
     void checkRecoveryLink(hasCode).then((next) => {
-      if (alive) setState(next);
+      if (alive) setLink(next);
     });
     return () => { alive = false; };
   }, [hasCode]);
 
-  if (state === "ready") {
+  if (link.state === "ready") {
     return (
-      <AuthLayout title={PAGE_TITLE} description="앞으로 로그인할 때 쓸 비밀번호를 정해 주세요" hideBadges>
+      <AuthLayout
+        title={PAGE_TITLE}
+        description={<span className="break-keep wrap-anywhere">{link.email} 계정의 새 비밀번호를 정해 주세요</span>}
+        hideBadges
+      >
         <NewPasswordForm
-          onDone={() => {
+          userId={link.userId}
+          onClose={(state) => {
             markRecoveryLinkUsed();
-            setState("done");
+            setLink({ state });
           }}
         />
       </AuthLayout>
     );
   }
 
-  if (state === "checking") {
+  if (link.state === "checking") {
     return (
       <AuthLayout title={PAGE_TITLE} hideBadges>
         <div role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
@@ -82,7 +93,7 @@ export function ResetPasswordClient({ hasCode }: { hasCode: boolean }) {
     );
   }
 
-  const notice = NOTICES[state];
+  const notice = NOTICES[link.state];
   return (
     <AuthLayout title={PAGE_TITLE} hideBadges>
       <div className="break-keep">
@@ -92,7 +103,7 @@ export function ResetPasswordClient({ hasCode }: { hasCode: boolean }) {
           description={notice.description}
           action={
             <Button asChild className="bg-accent-blue hover:bg-accent-blue/90 text-white">
-              <Link href={state === "done" ? "/" : "/forgot-password"}>{notice.action}</Link>
+              <Link href={link.state === "done" ? "/" : "/forgot-password"}>{notice.action}</Link>
             </Button>
           }
         />

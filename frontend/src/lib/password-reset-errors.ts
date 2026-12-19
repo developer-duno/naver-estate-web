@@ -13,8 +13,9 @@ const EXPIRED_SESSION_TEXT = "확인한 지 오래되어 바꿀 수 없습니다
 /** 재설정 메일 요청 실패 */
 export function resetRequestErrorText(error: AuthErrorLike): string {
   switch (error.code) {
+    // 60초 제한과 전체 메일 한도가 같은 code 로 온다
     case "over_email_send_rate_limit":
-      return "방금 메일을 보냈거나 요청이 몰렸습니다. 1분쯤 뒤에 다시 요청해 주세요.";
+      return "방금 메일을 보냈거나 요청이 몰렸습니다. 1분쯤 뒤에 다시 시도해 주세요. 계속 안 되면 한 시간쯤 뒤에 해 주세요.";
     case "over_request_rate_limit":
       return "요청이 너무 잦습니다. 몇 분 뒤에 다시 요청해 주세요.";
     case "email_address_invalid":
@@ -32,7 +33,7 @@ export function passwordChangeErrorText(error: AuthErrorLike): string {
   if (error.name === "AuthRetryableFetchError") return "서버가 대답하지 않습니다. 인터넷 연결을 확인하고 잠시 뒤에 다시 눌러 주세요.";
   switch (error.code) {
     case "same_password":
-      return "지금 쓰는 비밀번호와 같습니다. 다른 비밀번호로 정해 주세요.";
+      return "지금 쓰는 비밀번호와 같습니다. 방금 바꾸셨다면 이미 바뀐 것입니다. 아니면 다른 비밀번호로 정해 주세요.";
     case "weak_password":
       return "너무 쉽거나 밖으로 새어 나간 적이 있는 비밀번호입니다. 다른 비밀번호로 정해 주세요.";
     case "over_request_rate_limit":

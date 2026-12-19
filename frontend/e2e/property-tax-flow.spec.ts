@@ -104,14 +104,15 @@ test("multi-house (공시 30억 + 3주택+) → 다주택 9억 공제 + 과세�
 });
 
 // ── 케이스 7: B-2 합산배제 (3주택 중 1채 임대) ──
-// PropertyTaxAdvancedFields details/summary 펼친 후 합산배제 select 1 선택
+// 세션 569: 집마다 한 줄 — 집 줄의 「합산배제 신고한 집」 체크
 test("B-2 합산배제 (3주택 중 1채 임대) → exclusion-applied notice + effectiveHouses 반영", async ({ page }) => {
   await page.goto("/tools/property-tax");
   await fillBaseInputs(page, { publishedManwon: 300_000, houses: 3 });
-  // 해당하면 펼쳐서 입력 details 펼치기
-  await page.getByText(/해당하면 펼쳐서 입력.*합산배제.*공동명의.*법인/).click();
-  // 합산배제 select 1채 선택
-  await page.getByLabel(/합산배제 신청 주택 수/).selectOption("1");
+  // 1주택 화면에 넣은 공시가격이 집 1 로 이어진다
+  await expect(page.getByLabel("집 1 공시가격 (만원)", { exact: true })).toHaveValue("300000");
+  await page.getByLabel("집 2 공시가격 (만원)", { exact: true }).fill("70000");
+  await page.getByRole("checkbox", { name: /^집 2 합산배제 신고한 집/ }).check();
+  await expect(page.getByText("합산배제 신고: 1채를 종부세에서 뺌 (종부세 주택 수 2채)")).toBeVisible();
   // Notices 라벨 (고유 단어 "합산배제 신청 주택 반영")
   await expect(page.getByText(/합산배제 신청 주택 반영/)).toBeVisible();
 });
@@ -143,7 +144,7 @@ test("B-3 공동명의 (1세대1주택 + 50%) → ownership-applied + 함께 가
 test("B-4 법인 (2주택 단일세율) → corporation 분기 + 단일세율 라벨", async ({ page }) => {
   await page.goto("/tools/property-tax");
   await fillBaseInputs(page, { publishedManwon: 150_000, houses: 2 });
-  await page.getByText(/해당하면 펼쳐서 입력.*합산배제.*공동명의.*법인/).click();
+  await page.getByText(/해당하면 펼쳐서 입력.*법인/).click();
   // 법인 토글 켜기 (Advanced 영역 안의 체크박스)
   await page.getByRole("checkbox", { name: /법인 보유.*단일세율.*공제.*차단/ }).check();
   // ResultCard BRANCH_TEXT["corporation"] 라벨 (strict mode prefix "분기:" 한정)

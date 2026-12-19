@@ -1,6 +1,7 @@
 /** 비밀번호 규칙·강도 — 회원가입과 새 비밀번호 정하기(/reset-password)가 같이 쓴다(규칙이 두 벌이 되지 않게) */
 
-const SPECIAL_CHAR_REGEX = /[!@#$%^&*(),.?":{}|<>]/;
+// 자판에 있는 기호 전부 — 줄표·밑줄을 빼면 「특수문자를 넣으라」는 글이 거짓이 된다
+const SPECIAL_CHAR_REGEX = /[!-/:-@[-`{-~]/;
 
 export interface PasswordStrength {
   level: number;

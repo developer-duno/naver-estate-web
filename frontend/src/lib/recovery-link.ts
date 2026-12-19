@@ -16,9 +16,15 @@ export type RecoveryLink = { state: "ready"; userId: string; email: string } | {
 // 문서가 열려 있는 동안 확인은 한 번 — StrictMode 이중 실행·화면 재방문에도 결과가 같다(메일 링크는 늘 새로 열리는 문서)
 let checking: Promise<RecoveryLink> | null = null;
 
+/** 로그인 서버가 대답하지 않아도 「확인하고 있습니다」에 머물지 않게 */
+const CHECK_TIMEOUT_MS = 20_000;
+
 /** hasCode = 서버가 받은 주소에 code 가 있었나. 클라이언트가 교환하며 주소에서 먼저 지울 수 있어 서버에서 받아 온다 */
 export function checkRecoveryLink(hasCode: boolean): Promise<RecoveryLink> {
-  checking ??= verifyLink(hasCode).catch(() => ({ state: "failed" as const }));
+  checking ??= Promise.race([
+    verifyLink(hasCode),
+    new Promise<RecoveryLink>((resolve) => setTimeout(() => resolve({ state: "failed" }), CHECK_TIMEOUT_MS)),
+  ]).catch(() => ({ state: "failed" as const }));
   return checking;
 }
 

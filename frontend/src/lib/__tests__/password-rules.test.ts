@@ -9,12 +9,21 @@ describe("findPasswordProblem", () => {
     ["Abcde1!", "Abcde1!", "비밀번호는 8자 이상이어야 합니다."],
     ["abcdef1!", "abcdef1!", null],
     ["ABCDEF1!", "ABCDEF1!", null],
+    ["abcdef1-", "abcdef1-", null],
+    ["abcdef1 ", "abcdef1 ", "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
+    ["abcdef1가", "abcdef1가", "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
     ["Abcdefg!", "Abcdefg!", "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
     ["Abcdefg1", "Abcdefg1", "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
     ["1234567!", "1234567!", "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
   ])("%s / %s → %s", (password, confirm, expected) => {
     expect(findPasswordProblem(password, confirm)).toBe(expected);
   });
+});
+
+it("자판의 기호 32개를 모두 특수문자로 쳐 준다", () => {
+  for (const symbol of "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~") {
+    expect(findPasswordProblem(`abcdef1${symbol}`, `abcdef1${symbol}`), symbol).toBeNull();
+  }
 });
 
 describe("getPasswordStrength", () => {

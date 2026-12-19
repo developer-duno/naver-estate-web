@@ -5,7 +5,7 @@
  */
 import { StrictMode } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createBrowserClient } from "@supabase/ssr";
 
 const holder = vi.hoisted(() => ({ client: null as unknown }));
@@ -13,16 +13,17 @@ vi.mock("@/lib/supabase", () => ({ createClient: () => holder.client }));
 
 const SUPABASE_URL = "https://example.supabase.co";
 const GOOD = "Abcdefg1!";
-const jwtPart = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
+// 진짜 토큰처럼 + / 대신 - _ 를 쓴다(base64url)
+const jwtPart = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 const USER = { id: "u1", aud: "authenticated", email: "test@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01" };
 
 /** 메일 링크의 주인(USER)과 다른, 이미 로그인해 둔 계정 */
 const ACCOUNT_A = { ...USER, id: "a9", email: "already@example.com" };
 
 /** method = 세션이 어떻게 생겼나. 로그인 서버가 토큰의 amr 에 적는다(supabase/auth sessions.go CalculateAALAndAMR) */
-function session(user = USER, method = "recovery") {
+function session(user = USER, method = "recovery", claim: object = {}) {
   const exp = Math.floor(Date.now() / 1000) + 3600;
-  const claims = { sub: user.id, exp, amr: [{ method, timestamp: exp - 3600 }] };
+  const claims = { sub: user.id, exp, amr: [{ method, timestamp: exp - 3600 }], ...claim };
   return {
     access_token: `${jwtPart({ alg: "HS256", typ: "JWT" })}.${jwtPart(claims)}.c2ln`,
     refresh_token: `r-${user.id}`, token_type: "bearer", expires_in: 3600, expires_at: exp, user,
@@ -116,6 +117,33 @@ describe("메일을 요청한 브라우저에서 링크를 열었을 때", () =>
     await openPage("/reset-password?code=abc", true);
     expect(await screen.findByLabelText("새 비밀번호")).toBeInTheDocument();
     expect(calls("/token?grant_type=pkce")).toHaveLength(1);
+  });
+
+  it.each([
+    ["이름에 - _ 로 바뀌는 글자가 든 토큰", { user_metadata: { name: "~~~???>>>~???>>>" } }],
+    ["2단계 인증이 섞인 토큰", { amr: [{ method: "totp", timestamp: 2 }, { method: "recovery", timestamp: 1 }] }],
+  ])("%s이어도 입력칸이 나온다", async (_name, claim) => {
+    const reply = session(USER, "recovery", claim);
+    if ("user_metadata" in claim) expect(reply.access_token).toMatch(/-.*_|_.*-/);
+    replies["/token"] = () => json(200, reply);
+    await requestMail();
+    await openPage("/reset-password?code=abc");
+    expect(await screen.findByLabelText("새 비밀번호")).toBeInTheDocument();
+  });
+
+  it("로그인 서버가 끝내 대답하지 않으면 20초 뒤 확인하지 못했다고 알린다(그 전에는 기다린다)", async () => {
+    await requestMail();
+    replies["/token"] = () => new Promise<Response>(() => {}) as unknown as Response;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await openPage("/reset-password?code=abc");
+      await act(() => vi.advanceTimersByTimeAsync(19_000));
+      expect(screen.getByRole("status")).toHaveTextContent("링크를 확인하고 있습니다");
+      await act(() => vi.advanceTimersByTimeAsync(1_500));
+      expect(screen.getByText("링크를 확인하지 못했습니다")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("바꾼 뒤 뒤로 가기로 돌아오면 입력칸이 다시 나오지 않는다", async () => {

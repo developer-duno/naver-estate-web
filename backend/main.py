@@ -23,6 +23,7 @@ from starlette.responses import Response
 
 from auth.rate_limiter import RateLimitMiddleware
 from config.payment_flags import require_payment_enabled
+from config.site_urls import OLD_SITE_URLS, SITE_URL
 from routers import (
     admin,
     articles,
@@ -216,6 +217,10 @@ _frontend_urls = os.getenv("FRONTEND_URL", "http://localhost:3000" if IS_DEBUG e
 if not IS_DEBUG and not _frontend_urls:
     logger.critical("FRONTEND_URL 환경변수가 설정되지 않았습니다 (프로덕션 모드)")
 allowed_origins = [u.strip() for u in _frontend_urls.split(",") if u.strip()]
+# 손님 홈페이지 주소(대표·옛)는 환경값과 상관없이 늘 허용한다 — 정확히 같은 주소만(세션 569)
+for site_url in (SITE_URL, *OLD_SITE_URLS):
+    if site_url not in allowed_origins:
+        allowed_origins.append(site_url)
 if IS_DEBUG:
     for dev_url in ["http://localhost:3000", "http://localhost:3001"]:
         if dev_url not in allowed_origins:

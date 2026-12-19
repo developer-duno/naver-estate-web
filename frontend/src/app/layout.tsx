@@ -30,8 +30,17 @@ export const viewport = {
   maximumScale: 5,
 };
 
-const GOOGLE_VERIFICATION = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
-const NAVER_VERIFICATION = process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION;
+// 검색 콘솔 소유 확인 값(화면에 나가는 공개값). 환경변수 = 옛 주소 등록분, 뒤의 글자 = 그집얼마.com 등록분(세션 569).
+// 옛 주소로 들어온 확인 봇도 이 화면으로 넘어오므로 둘 다 남긴다.
+const present = (v: string | undefined): v is string => Boolean(v);
+const GOOGLE_VERIFICATION = [
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+  "WU1_gP9jcMp6gtTH1RE903DT1-UGpUGqTmWc5VeDqzo",
+].filter(present);
+const NAVER_VERIFICATION = [
+  process.env.NEXT_PUBLIC_NAVER_SITE_VERIFICATION,
+  "805923e3de7ddccb356ddade6e5a60d9a1636687",
+].filter(present);
 
 // 사이트 제목·설명 (세션 484 PR 3c-1a · 결정 6·31). "누구나 무료" 는 결제 재개 때 정정 — 루트 CLAUDE.md 재개 체크리스트 ⑤
 const SITE_TITLE = "아파트·오피스텔 실거래가·공시가격 조회 — 누구나 무료";
@@ -68,16 +77,10 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
-  ...(GOOGLE_VERIFICATION || NAVER_VERIFICATION
-    ? {
-        verification: {
-          ...(GOOGLE_VERIFICATION ? { google: GOOGLE_VERIFICATION } : {}),
-          ...(NAVER_VERIFICATION
-            ? { other: { "naver-site-verification": NAVER_VERIFICATION } }
-            : {}),
-        },
-      }
-    : {}),
+  verification: {
+    google: GOOGLE_VERIFICATION,
+    other: { "naver-site-verification": NAVER_VERIFICATION },
+  },
 };
 
 export default function RootLayout({

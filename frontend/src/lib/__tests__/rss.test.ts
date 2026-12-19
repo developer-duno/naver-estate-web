@@ -18,7 +18,7 @@ function makePost(overrides: Partial<BlogPost> = {}): BlogPost {
   };
 }
 
-const BASE_URL = "https://2u.pe.kr";
+const BASE_URL = "https://xn--2i0b17tjtjo6d.com";
 
 describe("escapeXml", () => {
   it("5문자(& < > \" ')를 모두 XML 엔티티로 치환한다", () => {

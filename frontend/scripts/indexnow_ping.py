@@ -18,13 +18,13 @@ IndexNow(https://www.indexnow.org/documentation)는 "이 주소가 새로 생겼
 쓰는 때: 첫 HTML 이 바뀌는 배포 뒤(제목·설명·소개문) · sitemap 에 주소를 더한 뒤.
 기본값은 첫 화면 하나. 더 보내려면 인자로 주소를 나열하거나 사이트맵(파일 또는 주소)을 준다.
 2u 사이트맵은 Next 동적 라우트라 디스크에 파일이 없다 → `--from-sitemap` 에 https 주소를 주면 받아서 읽는다
-(이때는 2u.pe.kr 에 GET 한 번이 나간다 — `--dry-run` 이어도 사이트맵 주소를 주면 그 GET 은 한다).
+(이때는 우리 홈페이지에 GET 한 번이 나간다 — `--dry-run` 이어도 사이트맵 주소를 주면 그 GET 은 한다).
 규격상 POST 한 번에 주소 1만 개까지라서 **1만 개씩 나눠 보낸다**(덩어리 사이 1초 쉼).
 
     python frontend/scripts/indexnow_ping.py                                  # 첫 화면 알림
     python frontend/scripts/indexnow_ping.py --dry-run                        # 보낼 본문만 출력(네트워크 0)
-    python frontend/scripts/indexnow_ping.py https://2u.pe.kr/tools https://2u.pe.kr/blog   # 주소 여러 개
-    python frontend/scripts/indexnow_ping.py --from-sitemap https://2u.pe.kr/sitemaps/regions.xml   # 사이트맵의 <loc> 전부
+    python frontend/scripts/indexnow_ping.py https://xn--2i0b17tjtjo6d.com/tools https://xn--2i0b17tjtjo6d.com/blog   # 주소 여러 개
+    python frontend/scripts/indexnow_ping.py --from-sitemap https://xn--2i0b17tjtjo6d.com/sitemaps/regions.xml   # 사이트맵의 <loc> 전부
 
 종료 코드: 0 = 덩어리 전부 200/202 · 1 = 그 밖의 응답 · 2 = 연결 실패(하나라도).
 400·403·422·429 가 나오면 같은 오류를 되풀이하지 않도록 나머지 덩어리는 보내지 않고 멈춘다.
@@ -43,7 +43,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlparse
 
-SITE = "https://2u.pe.kr/"
+SITE = "https://xn--2i0b17tjtjo6d.com/"
 MAX_PER_POST = 10000  # 규격: POST 한 번에 urlList 1만 개까지
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 # 이 응답이 나오면 나머지 덩어리를 보내지 않는다(같은 오류 반복 방지)
@@ -53,7 +53,7 @@ CODE_MEANING = {
     403: "열쇠 불일치(배포가 아직이거나 파일 내용이 다름)", 422: "주소가 이 호스트가 아님",
     429: "너무 잦음", -1: "연결 실패",
 }
-HOST = "2u.pe.kr"
+HOST = "xn--2i0b17tjtjo6d.com"  # 그집얼마.com — 규격은 영문 꼴로 받는다
 ENDPOINT = "https://api.indexnow.org/indexnow"
 # 열쇠 = frontend/public/<key>.txt 파일 이름과 내용 — 아래 main() 이 보내기 전에 둘이 같은지 확인한다.
 KEY = "ed3b56a47a6f1126e795deee41d43078"
@@ -62,7 +62,7 @@ KEY_FILE = Path(__file__).resolve().parent.parent / "public" / f"{KEY}.txt"
 
 def build_body(urls: list[str]) -> dict:
     """규격의 POST 본문 — host·key·keyLocation·urlList."""
-    # 사이트맵의 홈 loc 은 끝 슬래시가 없다(`https://2u.pe.kr`) → 접두어가 아니라 호스트로 본다
+    # 사이트맵의 홈 loc 은 끝 슬래시가 없다(`https://xn--2i0b17tjtjo6d.com`) → 접두어가 아니라 호스트로 본다
     bad = [u for u in urls if not (urlparse(u).scheme == "https" and urlparse(u).hostname == HOST)]
     if bad:
         raise ValueError(f"이 사이트 주소가 아님: {bad}")

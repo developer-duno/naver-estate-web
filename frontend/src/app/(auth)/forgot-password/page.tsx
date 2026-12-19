@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import { resetRequestErrorText } from "@/lib/password-reset-errors";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -26,15 +27,11 @@ export default function ForgotPasswordPage() {
       const supabase = createClient();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
         email.trim(),
-        { redirectTo: `${window.location.origin}/login` },
+        { redirectTo: `${window.location.origin}/reset-password` },
       );
 
       if (resetError) {
-        setError(
-          resetError.message === "For security purposes, you can only request this after 60 seconds."
-            ? "보안상 60초 후에 다시 요청할 수 있습니다."
-            : "비밀번호 재설정 이메일 발송에 실패했습니다.",
-        );
+        setError(resetRequestErrorText(resetError));
       } else {
         setSent(true);
       }
@@ -58,7 +55,10 @@ export default function ForgotPasswordPage() {
             </Button>
           }
         />
-        <p className="text-xs text-gray-500 mt-3 text-center">
+        <p className="text-xs text-gray-500 mt-3 text-center break-keep">
+          링크는 지금 이 기기, 이 브라우저에서 열어 주세요. 다른 곳에서 열면 비밀번호를 바꿀 수 없습니다.
+        </p>
+        <p className="text-xs text-gray-500 mt-2 text-center">
           등록된 이메일이면 메일이 도착합니다 (보안상 미등록 이메일도 동일 메시지가 표시됩니다).
         </p>
       </AuthLayout>
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage() {
       title="비밀번호 재설정"
       description="가입 이메일로 재설정 링크를 보내드립니다"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4 break-keep">
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>

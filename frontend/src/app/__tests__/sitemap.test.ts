@@ -104,8 +104,8 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)·후순위 장(새 틀 띠)은 2026-11-20
       expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
       expect(byPath.get("/tools/second-mortgage")!).toBe(new Date("2026-11-20").getTime());
-      // 세션 531 — 취득세 장 안내 글 정정은 2026-11-20 · 세션 549 B43 — 양도세 장 한시배제 선택지 글·D-N 상자 지움은 2026-12-08
-      for (const [p, day] of [["/tools/acquisition-tax", "2026-11-20"], ["/tools/transfer-tax", "2026-12-08"]]) {
+      // 세션 531 — 취득세 장 안내 글 정정은 2026-11-20 · 세션 549 B43 — 양도세 장 한시배제 선택지 글·D-N 상자 지움은 2026-12-08 · 세션 569 — 양도세 장 한시배제 안내 제목은 2026-12-19
+      for (const [p, day] of [["/tools/acquisition-tax", "2026-11-20"], ["/tools/transfer-tax", "2026-12-19"]]) {
         expect(byPath.get(p)!).toBe(new Date(day).getTime());
       }
       // 세션 534 — 보유세 장 안내 글 고친 날 2026-12-01 · 세션 549 B50·B53 — 과세표준상한·옛 세부담상한 칸과 부부 특례 끄기는 2026-12-08 · 세션 568 — 작년 특례 칸은 2026-12-19

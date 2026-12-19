@@ -44,6 +44,8 @@ const components: MDXComponents = {
   code: ({ children }) => (
     <code className="bg-gray-100 text-pink-700 px-1.5 py-0.5 rounded text-xs sm:text-sm">{children}</code>
   ),
+  // 긴 계산식 줄이 휴대폰에서 페이지 전체를 옆으로 밀지 않게 상자 안에서만 넘긴다
+  pre: ({ children }) => <pre className="overflow-x-auto">{children}</pre>,
   hr: () => <hr className="my-8 border-gray-200" />,
   // raw <img> 금지 (web-rules.md). next/Image 로 강제 매핑.
   // src 가 /로 시작하는 절대 경로 또는 외부 URL 만 허용. width/height 미지정 시 차트 비율 기본값.

@@ -16,8 +16,8 @@ const RATE_APPLY_OPTIONS: Array<{
 }> = [
   { key: "inheritedRA", label: "① 상속주택", qualification: "상속개시일 ≤5년 (5년 초과 시 지분율 ≤40% or 지분 공시가 ≤6억(수도권 밖 3억) 포함)" },
   { key: "unauthorizedLand", label: "② 무허가주택의 부속토지", qualification: "허가·신고 없는 무허가주택의 부속토지 (건축법 등 관계 법령 미준수)" },
-  { key: "smallNewHouse", label: "③ 소형 신축주택", qualification: "2024.1.10~2025.12.31 취득 + 전용 ≤60㎡ + 6억 이하(수도권 밖 3억) + 같은 기간 준공 + 도시형 생활주택만(아파트 제외) + 양도자 사업주체/시공자 + 첫 매매계약 + 미입주" },
-  { key: "postCompletionUnsoldRA", label: "④ 준공 후 미분양주택", qualification: "2024.1.10~2025.12.31 취득 + ≤85㎡ + 6억 이하 + 수도권 밖 + 양도자 사업주체/시공자 + 첫 매매계약 + 시·군·구청장 확인" },
+  { key: "smallNewHouse", label: "③ 소형 신축주택", qualification: "2024.1.10~2027.12.31 취득 + 전용 ≤60㎡ + 6억 이하(수도권 밖 3억) + 같은 기간 준공 + 아파트 제외(도시형 생활주택인 아파트는 포함) + 양도자 사업주체/시공자 + 첫 매매계약 + 미입주" },
+  { key: "postCompletionUnsoldRA", label: "④ 준공 후 미분양주택", qualification: "2024.1.10~2027.12.31 취득 + ≤85㎡ + 7억 이하(2026.2.26 이전 취득은 6억) + 수도권 밖 + 양도자 사업주체/시공자 + 첫 매매계약 + 시·군·구청장 확인" },
 ];
 
 const INPUT_CLASS =

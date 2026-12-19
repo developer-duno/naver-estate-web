@@ -53,11 +53,11 @@ const SPECIAL_HOUSE_OPTIONS: Array<{
   label: string;
   qualification: string;
 }> = [
-  { key: "temporary2", label: "① 일시적2주택 (신규주택)", qualification: "신규주택 취득일 ≤3년" },
+  { key: "temporary2", label: "① 일시적2주택 (신규주택)", qualification: "신규주택 취득일 ≤3년 (종전·신규 모두 조정대상지역이면 ≤2년)" },
   { key: "inherited", label: "② 상속주택", qualification: "상속개시일 ≤5년 (5년 초과 시 지분 ≤40% or 지분 공시가 ≤6억(수도권 밖 3억) 포함)" },
   { key: "ruralLowPrice", label: "③ 지방저가주택", qualification: "공시가 ≤4억 + 수도권 밖 (수도권은 가평·연천·강화·옹진만)" },
-  { key: "populationDecline", label: "④ 인구감소지역주택", qualification: "공시가 ≤4억 + 인구감소지역 + 2024~2026.12.31 취득 + 기존 1주택과 다른 시·군·구" },
-  { key: "postCompletionUnsold", label: "⑤ 준공후미분양주택", qualification: "전용 ≤85㎡ + 취득가 ≤6억 + 수도권 밖 + 2024.1.10~2025.12.31 + 양도자 사업주체/시공자 + 시·군·구청장 확인" },
+  { key: "populationDecline", label: "④ 인구감소지역주택", qualification: "기준시가(집+딸린 토지, 취득일과 과세기준일 모두) ≤9억(2025.8.13 이전 취득·수도권은 ≤4억) + 인구감소지역(수도권은 접경지역, 광역시는 군만) + 2024~2026.12.31 취득 + 기존 1주택과 다른 시·군·구. 수도권 밖 인구감소관심지역(광역시는 군만, 2025.11.28 이후 취득)은 ≤4억" },
+  { key: "postCompletionUnsold", label: "⑤ 준공후미분양주택", qualification: "전용 ≤85㎡ + 취득가 ≤7억(2026.2.26 이전 취득은 ≤6억) + 수도권 밖 + 2024.1.10~2026.12.31 + 양도자 사업주체/시공자 + 시·군·구청장 확인" },
 ];
 
 // PDF #14 페이지 2 표 직접 박제 — 9 카테고리 라벨 (UI 표시 + Notice 본문 동일)
@@ -160,7 +160,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             <p className="mt-1 text-xs text-gray-500">
               {advancedDisabled
                 ? "법인은 합산배제 신청 불가 (자동 비활성화)"
-                : "종부세법 §8③ — 합산배제 신청한 주택은 종부세 산정에서 제외 (재산세 영향 없음)."}
+                : "종부세법 §8② — 합산배제 신청한 주택은 종부세 산정에서 제외 (재산세 영향 없음)."}
             </p>
           </div>
         )}

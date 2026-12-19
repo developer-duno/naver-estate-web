@@ -3,6 +3,8 @@
  * 권위 출처: 국세청 종부세 PDF 16개 박제값 기반 손계산 결과와 대조.
  */
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { calculatePropertyTax } from "@/lib/property-tax";
 import type { PropertyTaxInput } from "@/lib/property-tax-types";
@@ -893,5 +895,59 @@ describe("블로그 예시 숫자 (property-tax-tool-guide.mdx 손님 예 ①·�
     expect([flat.comprehensiveTax, flat.ruralTax]).toEqual([85_680_000, 17_136_000]);
     expect([general.comprehensiveTax, general.ruralTax]).toEqual([7_356_000, 1_471_200]);
     expect(general.comprehensiveDeduction).toBe(900_000_000);
+  });
+});
+
+// 세션 569: property-tax-guide.mdx 「절감 효과 수치 예시」 — 옛 글은 재지 않고 「30억은 특례가 보통 유리」라 적어 거꾸로였다
+describe("블로그 예시 숫자 (property-tax-guide.mdx 부부 반반 1주택 · 60세 · 보유 10년)", () => {
+  type Row = [propertyTax: number, comprehensiveTax: number, grandTotal: number];
+  const run = (price: number, over: Partial<PropertyTaxInput> = {}, people = 1): Row => {
+    const r = calculatePropertyTax(buildInput({ publishedPriceWon: price, ageYears: 60, holdYears: 10, ...over }));
+    return [r.propertyTax * people, r.comprehensiveTax * people, r.grandTotal * people];
+  };
+  const split = { ownershipRatio: 0.5, coOwnerType: "same-household" } as const;
+
+  it.each<[string, number, Row, Row]>([
+    ["12억", 1_200_000_000, [1_530_000, 0, 1_530_000], [1_530_000, 0, 1_530_000]],
+    ["18억", 1_800_000_000, [2_610_000, 508_800, 3_220_560], [2_610_000, 0, 2_610_000]],
+    ["30억", 3_000_000_000, [4_770_000, 2_582_400, 7_868_880], [4_770_000, 2_346_784, 7_586_140]],
+    ["40억", 4_000_000_000, [6_570_000, 5_126_400, 12_721_680], [6_570_000, 5_772_000, 13_496_400]],
+  ])("공시 %s — 단독명의 = 부부 특례 · 미신청은 두 사람 합계", (_name, price, single, joint) => {
+    expect(run(price)).toEqual(single);
+    expect(run(price, { isSpouseJointSingleHouse: true })).toEqual(single);
+    expect(run(price, split, 2)).toEqual(joint);
+  });
+
+  it("30억 · 70세 · 보유 15년(공제 80%) → 특례 6,319,440원 (나이·보유와 무관한 미신청 7,586,140원보다 적음)", () => {
+    expect(run(3_000_000_000, { ageYears: 70, holdYears: 15, isSpouseJointSingleHouse: true })[2]).toBe(6_319_440);
+    expect(run(3_000_000_000, { ageYears: 70, holdYears: 15, ...split }, 2)[2]).toBe(7_586_140);
+  });
+
+  // 글 속 금액을 나온 순서대로 전부 뽑아 엔진 값과 맞댄다 — 글 숫자가 1원만 달라져도 떨어진다
+  it("글의 금액 전부(차액 포함)가 엔진 값과 같다", () => {
+    const guide = readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8");
+    const section = guide.split("### 절감 효과 수치 예시")[1].split("## 법인 보유")[0];
+    const inGuide = (section.match(/[\d,]+원/g) ?? []).map((v) => Number(v.replace(/[,원]/g, "")));
+
+    const single = (price: number) => run(price);
+    const joint = (price: number) => run(price, split, 2);
+    const [p12, p18, p30, p40] = [1_200_000_000, 1_800_000_000, 3_000_000_000, 4_000_000_000];
+    const older = run(p30, { ageYears: 70, holdYears: 15, isSpouseJointSingleHouse: true });
+    expect(inGuide).toEqual([
+      single(p12)[1], joint(p12)[1], run(p12, { isSpouseJointSingleHouse: true })[1], single(p12)[2],
+      single(p18)[1], single(p18)[2], joint(p18)[1], joint(p18)[2], single(p18)[2] - joint(p18)[2],
+      single(p30)[1], single(p30)[2], joint(p30)[1], joint(p30)[2], single(p30)[2] - joint(p30)[2],
+      single(p40)[2], joint(p40)[2], older[2], joint(p30)[2],
+    ]);
+  });
+
+  // 「합산배제 신청」 예시: 화면은 3주택을 고르면 1세대1주택 체크가 꺼진다 → 공제 9억 · 재산세 공정시장가액비율 60%
+  it("3주택 · 합산배제 2채 → 2주택 이하 세율표 · 공제 9억 · 재산세 60%", () => {
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 4_000_000_000, houses: 3, excludedHouses: 2, isSingleHouseEligible: false, ageYears: 0, holdYears: 0,
+    }));
+    expect(r.comprehensiveDeduction).toBe(900_000_000);
+    expect(r.appliedRate.comprehensive).toBe(0.013); // (40억 − 9억) × 60% = 18.6억 → 25억 이하 1.3% (3주택 이상 세율표면 2.0%)
+    expect(r.appliedRate.propertyFairMarketRatio).toBe(0.6);
   });
 });

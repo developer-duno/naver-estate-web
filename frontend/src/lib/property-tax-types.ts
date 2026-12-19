@@ -18,11 +18,11 @@ export type PropertyTaxBranch = "empty" | "below-threshold" | "single-house" | "
  * - 자격 본인 책임 (PDF 본문 자격 요건 사용자가 직접 확인 필요)
  *
  * 카테고리별 자격 (PDF #12 페이지 1·2 본문):
- * - temporary2:           ① 신규주택(일시적2주택) — 신규주택 취득일 ≤3년
+ * - temporary2:           ① 신규주택(일시적2주택) — 신규주택 취득일 ≤3년 (종전·신규 모두 조정대상지역이면 ≤2년, 시행령 §4의2①)
  * - inherited:            ② 상속주택 — 상속개시일 ≤5년 (5년 초과 시 지분율 ≤40% or 지분 공시가 ≤6억(수도권 밖 3억) 포함)
  * - ruralLowPrice:        ③ 지방저가주택 — 공시가 ≤4억 + 수도권 밖 (수도권은 가평·연천·강화·옹진만)
- * - populationDecline:    ④ 인구감소지역주택 — 공시가 ≤4억 + 인구감소지역 + 2024~2026.12.31 취득 + 기존 1주택과 다른 시·군·구
- * - postCompletionUnsold: ⑤ 준공후미분양주택 — 전용 ≤85㎡ + 취득가 ≤6억 + 수도권 밖 + 2024.1.10~2025.12.31 + 양도자 사업주체/시공자 + 시·군·구청장 확인
+ * - populationDecline:    ④ 인구감소지역주택 — 기준시가(집+딸린 토지, 취득일과 과세기준일 모두) ≤9억(2025.8.13 이전 취득·수도권은 ≤4억) + 인구감소지역(수도권은 접경지역, 광역시는 군만) + 2024~2026.12.31 취득 + 기존 1주택과 다른 시·군·구. 수도권 밖 인구감소관심지역(광역시는 군만, 2025.11.28 이후 취득)은 ≤4억
+ * - postCompletionUnsold: ⑤ 준공후미분양주택 — 전용 ≤85㎡ + 취득가 ≤7억(2026.2.26 이전 취득은 ≤6억) + 수도권 밖 + 2024.1.10~2026.12.31 + 양도자 사업주체/시공자 + 시·군·구청장 확인
  */
 export interface SpecialHouseEntry {
   count: number;             // 채수 (0~3, normalize 에서 clamp)
@@ -54,8 +54,8 @@ export interface SpecialHousesInput {
  * 카테고리별 자격 (PDF #13 페이지 1·2 본문):
  * - inheritedRA:        ① 상속주택 — 상속개시일 ≤5년 (5년 초과 시 지분율 ≤40% or 지분 공시가 ≤6억(수도권 밖 3억) 포함)
  * - unauthorizedLand:   ② 무허가주택의 부속토지 — 허가·신고 없는 무허가주택의 부속토지
- * - smallNewHouse:      ③ 소형 신축주택 — 2024.1.10~2025.12.31 취득 + 전용 ≤60㎡ + 6억(수도권 밖 3억) 이하 + 같은 기간 준공 + 아파트 제외(도시형 생활주택만) + 양도자 사업주체 + 첫 매매계약 + 미입주
- * - postCompletionUnsoldRA: ④ 준공 후 미분양주택 — 2024.1.10~2025.12.31 취득 + ≤85㎡ + 6억 이하 + 수도권 밖 + 양도자 사업주체 + 첫 매매계약 + 시·군·구청장 확인
+ * - smallNewHouse:      ③ 소형 신축주택 — 2024.1.10~2027.12.31 취득 + 전용 ≤60㎡ + 6억(수도권 밖 3억) 이하 + 같은 기간 준공 + 아파트 제외(도시형 생활주택인 아파트는 포함) + 양도자 사업주체 + 첫 매매계약 + 미입주
+ * - postCompletionUnsoldRA: ④ 준공 후 미분양주택 — 2024.1.10~2027.12.31 취득 + ≤85㎡ + 7억 이하(2026.2.26 이전 취득은 6억) + 수도권 밖 + 양도자 사업주체 + 첫 매매계약 + 시·군·구청장 확인
  *
  * 신청서: 종합부동산세법 시행규칙 별지 제27호 서식, 매년 9.16~9.30 신고.
  * 특례 신청 시 자격 본인 책임.
@@ -194,6 +194,7 @@ export interface PropertyTaxResult {
   uncappedGrandTotal: number;     // 종부세를 깎기 전 총 부담 (안 걸렸으면 grandTotal 과 같음)
   wasCapped: boolean;             // 상한(재산세 과세표준상한 · 옛 세부담상한 · 종부세 150%) 중 하나라도 실제 걸렸는지
   comprehensiveWasCapped: boolean; // 종부세 세부담 상한 150%(종부세법 §10)가 실제 걸렸는지 — 결과 카드 「1.5배를 넘어 깎았습니다」 줄 전용 (세션 549)
+  comprehensiveCapCut: number;    // 세부담 상한으로 깎은 종부세 (농특세 제외, 안 걸렸으면 0) — 결과 카드 표시용 (세션 569)
   comprehensiveCapBasis?: ComprehensiveTaxBurdenCapBasis; // 세부담 상한 근거 — 작년 공시가격을 넣어 상한을 견준 때만(걸리든 아니든)
   prevYearTaxRecalc?: { from: number; to: number }; // 작년 재산세액을 일반세율로 다시 계산했을 때만 (넣은 값 → 다시 계산한 값, 원, 시행령 §118 3호)
   effectiveRate: number;          // 공시가격 대비 실효세율 (상한 뒤 grandTotal 기준)
@@ -211,7 +212,7 @@ export const EMPTY_PROPERTY_TAX_RESULT: PropertyTaxResult = {
   comprehensiveDeduction: 0, comprehensiveTaxBase: 0,
   comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
   totalTax: 0, ruralTax: 0, grandTotal: 0,
-  uncappedGrandTotal: 0, wasCapped: false, comprehensiveWasCapped: false,
+  uncappedGrandTotal: 0, wasCapped: false, comprehensiveWasCapped: false, comprehensiveCapCut: 0,
   effectiveRate: 0,
   appliedRate: { property: 0, comprehensive: 0, propertyFairMarketRatio: 0 },
   notes: ["disclaimer"],

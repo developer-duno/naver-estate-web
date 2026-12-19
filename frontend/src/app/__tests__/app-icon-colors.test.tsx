@@ -82,6 +82,7 @@ describe("공유 그림 — 이름 옆에 앱 아이콘과 같은 그림(세션 
       expect(svg.getAttribute("width")).toBe(px);
       expect(svg.querySelector("rect")?.getAttribute("rx")).toBe("7");
       expect(text).toMatch(/^그집얼마/);
+      expect(text).toContain("그집얼마.com"); // 사람이 읽는 주소는 한글(세션 569)
     }
   });
 });

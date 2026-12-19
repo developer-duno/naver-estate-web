@@ -185,9 +185,9 @@ describe("/tools/property-tax 페이지", () => {
   });
 
   // 세션 549 4차(적대 변이 A·B): 특례 체크가 남아 있어도 2주택·법인이면 엔진은 특례를 안 쓴다 → 칸 글도 「내 몫」으로
-  // 5억 · 작년 20(만원): 2주택 = 일반 570,000 → 옛 상한 110% 220,000원 · 법인 = 570,000 → 본문 150% 300,000원
+  // 5억 · 작년 20(만원): 법인 = 570,000 → 본문 150% 300,000원
+  // 2주택은 세션 569 부터 이 칸 대신 집마다 한 줄(글이 다름) → PropertyTaxHomeRows.test.tsx 「부부 특례 체크한 채 2주택」
   it.each([
-    ["보유 주택 2주택으로 바꿈", () => fireEvent.click(screen.getByLabelText("2주택")), "220,000원"],
     ["법인 보유 체크", () => fireEvent.click(screen.getByLabelText(/법인 보유/)), "300,000원"],
   ] as const)("부부 특례 체크한 채 %s → 칸 글이 「내 몫」으로 돌아옴", (_name, act, total) => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -331,11 +331,11 @@ describe("/tools/property-tax 페이지", () => {
 describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
   const noop = () => {};
   const baseProps: ComponentProps<typeof PropertyTaxAdvancedFields> = {
-    houses: 1, excludedHouses: 0, ownershipPercent: 50, coOwnerType: "same-household",
+    houses: 1, ownershipPercent: 50, coOwnerType: "same-household",
     isCorporation: false, isSingleHouseEligible: true, isSpouseJointSingleHouse: false,
     corporationGeneralRateCategory: "", specialHouses: {}, specialHousesRateApply: {}, isReligiousSpecial: false,
     holdPeriodSpecialMode: "none", originalAcquisitionYear: 0,
-    onExcludedHousesChange: noop, onOwnershipPercentChange: noop, onCoOwnerTypeChange: noop, onIsCorporationChange: noop,
+    onOwnershipPercentChange: noop, onCoOwnerTypeChange: noop, onIsCorporationChange: noop,
     onIsSpouseJointSingleHouseChange: noop, onCorporationGeneralRateCategoryChange: noop, onSpecialHouseEntryChange: noop,
     onRateApplyEntryChange: noop, onIsReligiousSpecialChange: noop, onHoldPeriodSpecialModeChange: noop,
     onOriginalAcquisitionYearChange: noop,

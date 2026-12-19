@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { AppIconArt } from "@/lib/app-icon-art";
+import { SITE_HOST_LABEL } from "@/lib/constants";
 
 export const alt = "그집얼마 — 아파트 실거래가·공시가격";
 export const size = { width: 1200, height: 630 };
@@ -74,7 +75,7 @@ export default function OpengraphImage() {
             marginTop: 40,
           }}
         >
-          2u.pe.kr
+          {SITE_HOST_LABEL}
         </div>
       </div>
     ),

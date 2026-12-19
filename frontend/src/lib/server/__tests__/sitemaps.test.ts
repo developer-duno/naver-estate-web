@@ -53,7 +53,7 @@ describe("XML 만들기", () => {
     const xml = urlsetXml(["/complex/7", "/x?a=1&b=2"]);
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
-    expect(locs(xml)).toEqual(["https://2u.pe.kr/complex/7", "https://2u.pe.kr/x?a=1&amp;b=2"]);
+    expect(locs(xml)).toEqual(["https://xn--2i0b17tjtjo6d.com/complex/7", "https://xn--2i0b17tjtjo6d.com/x?a=1&amp;b=2"]);
     expect(xml).not.toContain("lastmod");
   });
 });
@@ -66,7 +66,7 @@ describe("단지 사이트맵 /sitemaps/complexes.xml", () => {
     expect(res.headers.get("Content-Type")).toBe("application/xml; charset=utf-8");
     expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=86400, stale-while-revalidate=3600");
     const xml = await res.text();
-    expect(locs(xml)).toEqual(["https://2u.pe.kr/complex/7", "https://2u.pe.kr/complex/16", "https://2u.pe.kr/complex/21"]);
+    expect(locs(xml)).toEqual(["https://xn--2i0b17tjtjo6d.com/complex/7", "https://xn--2i0b17tjtjo6d.com/complex/16", "https://xn--2i0b17tjtjo6d.com/complex/21"]);
     expect(xml.match(/<url>/g)).toHaveLength(3);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
@@ -127,10 +127,10 @@ describe("지역 사이트맵 /sitemaps/regions.xml", () => {
     expect(res.headers.get("Content-Type")).toBe("application/xml; charset=utf-8");
     expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=86400, stale-while-revalidate=3600");
     expect(locs(await res.text())).toEqual([
-      "https://2u.pe.kr/region",
-      "https://2u.pe.kr/region/11110",
-      "https://2u.pe.kr/region/30200",
-      "https://2u.pe.kr/region/30200/3020011800",
+      "https://xn--2i0b17tjtjo6d.com/region",
+      "https://xn--2i0b17tjtjo6d.com/region/11110",
+      "https://xn--2i0b17tjtjo6d.com/region/30200",
+      "https://xn--2i0b17tjtjo6d.com/region/30200/3020011800",
     ]);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("http://api.test/api/regions/sitemap-codes");

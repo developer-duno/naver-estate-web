@@ -7,6 +7,8 @@ DB 의존 없는 순수 함수 — 정상/엣지 케이스를 dict 입력만으�
 from datetime import datetime, timezone
 from unittest.mock import patch
 
+import pytest
+
 from crawler.alert_format import format_issue_message
 
 # 테스트용 헤더 컨텍스트 — 17:40 KST (= 08:40 UTC).
@@ -207,12 +209,13 @@ def test_resolved_event_uses_check_emoji():
 
 
 def test_admin_link_with_frontend_url():
-    """정상: FRONTEND_URL 설정 시 절대 링크"""
+    """정상: FRONTEND_URL 설정 시 절대 링크 — 환경값이 옛 주소여도 링크는 대표 주소(세션 569)"""
     data = {"label": "매물", "status": "red", "spinning": False,
             "processed": None, "total": None, "new_rows": None, "link_path": "/admin#freshness"}
     with patch.dict("os.environ", {"FRONTEND_URL": "https://2u.pe.kr"}, clear=False):
         msg = format_issue_message("freshness", data, event="new", header_ctx=_ctx())
-    assert "https://2u.pe.kr/admin#freshness" in msg
+    assert "https://xn--2i0b17tjtjo6d.com/admin#freshness" in msg
+    assert "2u.pe.kr" not in msg
 
 
 def test_admin_link_without_frontend_url():
@@ -280,7 +283,17 @@ def test_admin_link_skips_localhost_for_comma_separated_urls():
     # 콤마 통째로 들어가면 안 됨 + localhost 도 skip
     assert "localhost" not in msg, f"localhost 누출: {msg}"
     assert "," not in msg.split("→")[-1], f"콤마 누출: {msg}"
-    assert "https://2u.pe.kr/admin#freshness" in msg, f"운영 도메인 사용 필요: {msg}"
+    assert "https://xn--2i0b17tjtjo6d.com/admin#freshness" in msg, f"운영 도메인 사용 필요: {msg}"
+
+
+@pytest.mark.parametrize("first", ["https://2u.pe.kr", "https://www.2u.pe.kr"])
+def test_admin_link_old_site_first_becomes_new_site(first):
+    """FRONTEND_URL 첫 값이 옛 주소 둘 중 무엇이든 두 알림 창구의 링크는 대표 주소로(세션 569)."""
+    from crawler import alert_format, job_error_listener
+
+    with patch.dict("os.environ", {"FRONTEND_URL": f"{first},https://example.com"}, clear=False):
+        for mod in (alert_format, job_error_listener):
+            assert mod._admin_link("/admin") == "https://xn--2i0b17tjtjo6d.com/admin"
 
 
 def test_admin_link_uses_only_origin_when_single():

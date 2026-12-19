@@ -108,8 +108,8 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       for (const [p, day] of [["/tools/acquisition-tax", "2026-11-20"], ["/tools/transfer-tax", "2026-12-19"]]) {
         expect(byPath.get(p)!).toBe(new Date(day).getTime());
       }
-      // 세션 534 — 보유세 장 안내 글 고친 날 2026-12-01 · 세션 549 B50·B53 — 과세표준상한·옛 세부담상한 칸과 부부 특례 끄기는 2026-12-08 · 세션 568 — 작년 특례 칸은 2026-12-19
-      expect(byPath.get("/tools/property-tax")!).toBe(new Date("2026-12-19").getTime());
+      // 세션 534 — 보유세 장 안내 글 고친 날 2026-12-01 · 세션 549 B50·B53 — 과세표준상한·옛 세부담상한 칸과 부부 특례 끄기는 2026-12-08 · 세션 568 — 작년 특례 칸은 2026-12-19 · 세션 569 — 집마다 한 줄은 2026-12-20
+      expect(byPath.get("/tools/property-tax")!).toBe(new Date("2026-12-20").getTime());
       expect(byPath.get("/checklist/jeonse-tenant")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/checklist/jeonse-landlord")!).toBe(new Date("2026-11-16").getTime());
       for (const p of [
@@ -144,31 +144,31 @@ describe("sitemap — 공개 대표 URL 만 (세션 458 SEO)", () => {
   it("계산기 허브 /tools 가 들어 있고, 잠긴·비공개 경로(/pricing·/search·/complex·/mibunyang·/admin)는 없다", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ items: [] }) });
     const urls = (await sitemap()).map((x) => x.url);
-    expect(urls).toContain("https://2u.pe.kr/tools");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/tools");
     // 세션 511 — 「중개 실무」 공개 장
-    expect(urls).toContain("https://2u.pe.kr/broker");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/broker");
     // 세션 513 — 체크 목록 장은 checklists.ts 한 목록에서 나온다
-    expect(urls).toContain("https://2u.pe.kr/broker/jeonse");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/broker/jeonse");
     // 세션 514 — 당사자용 목록은 /checklist/<type> 에만, /broker/<type> 은 중개사용만
-    expect(urls).toContain("https://2u.pe.kr/checklist");
-    expect(urls).toContain("https://2u.pe.kr/checklist/jeonse-tenant");
-    expect(urls).toContain("https://2u.pe.kr/checklist/jeonse-landlord");
-    expect(urls).not.toContain("https://2u.pe.kr/broker/jeonse-tenant");
-    expect(urls).not.toContain("https://2u.pe.kr/checklist/jeonse");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/checklist");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/checklist/jeonse-tenant");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/checklist/jeonse-landlord");
+    expect(urls).not.toContain("https://xn--2i0b17tjtjo6d.com/broker/jeonse-tenant");
+    expect(urls).not.toContain("https://xn--2i0b17tjtjo6d.com/checklist/jeonse");
     // 세션 516 — 매매: 중개사용 /broker/sale · 매수인·매도인 /checklist/sale-buyer·sale-seller
-    expect(urls).toContain("https://2u.pe.kr/broker/sale");
-    expect(urls).toContain("https://2u.pe.kr/checklist/sale-buyer");
-    expect(urls).toContain("https://2u.pe.kr/checklist/sale-seller");
-    expect(urls).not.toContain("https://2u.pe.kr/broker/sale-buyer");
-    expect(urls).not.toContain("https://2u.pe.kr/checklist/sale");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/broker/sale");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/checklist/sale-buyer");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/checklist/sale-seller");
+    expect(urls).not.toContain("https://xn--2i0b17tjtjo6d.com/broker/sale-buyer");
+    expect(urls).not.toContain("https://xn--2i0b17tjtjo6d.com/checklist/sale");
     // 세션 517 — 월세: 중개사용 /broker/wolse · 세입자·집주인 /checklist/wolse-tenant·wolse-landlord
-    expect(urls).toContain("https://2u.pe.kr/broker/wolse");
-    expect(urls).toContain("https://2u.pe.kr/checklist/wolse-tenant");
-    expect(urls).toContain("https://2u.pe.kr/checklist/wolse-landlord");
-    expect(urls).not.toContain("https://2u.pe.kr/broker/wolse-tenant");
-    expect(urls).not.toContain("https://2u.pe.kr/checklist/wolse");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/broker/wolse");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/checklist/wolse-tenant");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/checklist/wolse-landlord");
+    expect(urls).not.toContain("https://xn--2i0b17tjtjo6d.com/broker/wolse-tenant");
+    expect(urls).not.toContain("https://xn--2i0b17tjtjo6d.com/checklist/wolse");
     // 세션 520 — 전세보증 한도 계산(정적 폴더 · /broker/[type] 목록 밖)
-    expect(urls).toContain("https://2u.pe.kr/broker/jeonse-guarantee");
+    expect(urls).toContain("https://xn--2i0b17tjtjo6d.com/broker/jeonse-guarantee");
     // 경로 머리글자로 판정 — 블로그 글 주소(/blog/mibunyang-…)는 비공개 경로가 아니다
     const paths = urls.map((u) => new URL(u).pathname);
     for (const bad of ["/pricing", "/search", "/complex", "/mibunyang", "/admin", "/login"]) {

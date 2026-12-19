@@ -4,7 +4,7 @@
  * 실행: npx vitest run src/app/__tests__/robots.test.ts
  */
 import { describe, expect, it } from "vitest";
-import robots, { AI_TRAINING_BOTS, COMMON_DISALLOW } from "../robots";
+import robots, { AI_TRAINING_BOTS, COMMON_DISALLOW, DAUM_VERIFICATION, robotsText } from "@/lib/robots";
 
 const conf = robots();
 const rules = Array.isArray(conf.rules) ? conf.rules : [conf.rules];
@@ -75,10 +75,32 @@ describe("robots — 학습 봇 묶음(결정 18)", () => {
 describe("robots — 사이트맵·host", () => {
   it("사이트맵 3개 정확히 · host 그대로", () => {
     expect(conf.sitemap).toEqual([
-      "https://2u.pe.kr/sitemap.xml",
-      "https://2u.pe.kr/sitemaps/complexes.xml",
-      "https://2u.pe.kr/sitemaps/regions.xml",
+      "https://xn--2i0b17tjtjo6d.com/sitemap.xml",
+      "https://xn--2i0b17tjtjo6d.com/sitemaps/complexes.xml",
+      "https://xn--2i0b17tjtjo6d.com/sitemaps/regions.xml",
     ]);
-    expect(conf.host).toBe("https://2u.pe.kr");
+    expect(conf.host).toBe("https://xn--2i0b17tjtjo6d.com");
+  });
+});
+
+describe("robots.txt 글 — 실제로 나가는 줄", () => {
+  const lines = robotsText().trimEnd().split("\n");
+  it("봇 이름·차단·host·사이트맵 줄이 설정과 순서까지 같다", () => {
+    const group = (agents: string[], dis: string[]) => [
+      ...agents.map((a) => `User-Agent: ${a}`),
+      ...dis.map((d) => `Disallow: ${d}`),
+      "",
+    ];
+    expect(lines).toEqual([
+      ...group(["*"], COMMON_DISALLOW),
+      ...group(AI_TRAINING_BOTS, [...COMMON_DISALLOW, "/complex/", "/region/"]),
+      `Host: ${conf.host}`,
+      ...asList(conf.sitemap).map((s) => `Sitemap: ${s}`),
+      "",
+      DAUM_VERIFICATION,
+    ]);
+  });
+  it("맨 끝 줄 = 다음 웹마스터도구 확인 줄", () => {
+    expect(lines.at(-1)).toMatch(/^#DaumWebMasterTool:[0-9a-f]{64}:\S+$/);
   });
 });

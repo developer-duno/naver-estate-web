@@ -2,6 +2,7 @@
  * 앱 아이콘·앱 색 (세션 509 · B36 ① — 사장님이 고른 「후보 1 · 아파트 세 동 + 주황 꺾은선」 · 앱 색 남색)
  * - /icon(32) · /apple-icon(180): 남색 바탕 · 흰 막대 3개 · 주황 꺾은선 · 「2u」 글자 없음
  * - /apple-icon 은 꽉 찬 바탕(rx 0 — 기기가 모서리를 깎음), /icon 은 둥근 사각(rx 7)
+ * - 공유 그림 둘(홈·블로그 글)도 같은 그림을 쓴다(세션 569)
  * - manifest: theme_color #0b1f3a · 192·512 PNG 가 icons 에 있고 public/ 에 실제 파일이 있다
  * 실행: npx vitest run src/app/__tests__/app-icon-colors.test.tsx
  */
@@ -26,6 +27,8 @@ vi.mock("next/og", () => ({
 import Icon, { size as iconSize } from "../icon";
 import AppleIcon, { size as appleSize } from "../apple-icon";
 import manifest from "../manifest";
+import OgHome from "../opengraph-image";
+import OgBlog from "../blog/[slug]/opengraph-image";
 
 type Captured = { element: ReactElement; options: { width: number; height: number } };
 
@@ -66,6 +69,20 @@ describe("앱 아이콘 — 아파트 세 동 + 주황 꺾은선", () => {
     expectArt(svg);
     expect(svg.querySelector("rect")?.getAttribute("rx")).toBe("0");
     expect(text).not.toContain("2u");
+  });
+});
+
+describe("공유 그림 — 이름 옆에 앱 아이콘과 같은 그림(세션 569)", () => {
+  it("홈 80px · 블로그 글 56px · 둥근 사각 · 이름은 「그집얼마」 · 「2u」 네모 없음", async () => {
+    const home = OgHome() as unknown as Captured;
+    const blog = (await OgBlog({ params: Promise.resolve({ slug: "compare-workflow" }) })) as unknown as Captured;
+    for (const [res, px] of [[home, "80"], [blog, "56"]] as const) {
+      const { svg, text } = svgOf(res);
+      expectArt(svg);
+      expect(svg.getAttribute("width")).toBe(px);
+      expect(svg.querySelector("rect")?.getAttribute("rx")).toBe("7");
+      expect(text).toMatch(/^그집얼마/);
+    }
   });
 });
 

@@ -55,7 +55,7 @@ describe("이름", () => {
 });
 
 describe("제목", () => {
-  it("목록·허브·동 — 템플릿 '| 2u부동산' 은 루트가 붙인다", () => {
+  it("목록·허브·동 — 템플릿 '| 그집얼마' 는 루트가 붙인다", () => {
     expect(INDEX_TITLE).toBe("전국 아파트 실거래가·공시가격 — 시도·시군구별");
     expect(hubTitle(makeHub())).toBe("대전 유성구 아파트 실거래가·공시가격");
     expect(dongTitle(makeDong())).toBe("대전 유성구 봉명동 아파트 실거래가·공시가격");
@@ -99,9 +99,9 @@ describe("메타", () => {
     expect(m.alternates?.canonical).toBe("/region/30200");
     const og = m.openGraph as Record<string, unknown>;
     expect(og.url).toBe("/region/30200");
-    expect(og.siteName).toBe("2u부동산");
+    expect(og.siteName).toBe("그집얼마");
     expect(og.locale).toBe("ko_KR");
-    expect(og.images).toEqual([{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }]);
+    expect(og.images).toEqual([{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }]);
     expect(dongMetadata(makeDong()).alternates?.canonical).toBe("/region/30200/3020011800");
     expect((dongMetadata(makeDong()).openGraph as Record<string, unknown>).url).toBe("/region/30200/3020011800");
     expect(indexMetadata().alternates?.canonical).toBe("/region");

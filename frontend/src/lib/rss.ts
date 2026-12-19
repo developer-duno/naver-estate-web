@@ -48,7 +48,7 @@ export function buildRssFeed(posts: BlogPost[], baseUrl: string): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>2u부동산 블로그</title>
+    <title>그집얼마 블로그</title>
     <link>${baseUrl}/blog</link>
     <atom:link href="${baseUrl}/feed.xml" rel="self" type="application/rss+xml"/>
     <description>전세가율·시세 분석·미분양·세금 — 공인중개사 실무 인사이트</description>

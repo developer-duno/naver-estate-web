@@ -19,6 +19,11 @@ describe("/terms 이용약관", () => {
     expect(text).not.toContain("정확하지 않을 수");
   });
 
+  it("제1조 — 새 이름과 옛 이름을 함께 적는다(세션 569)", () => {
+    const { container } = render(<TermsPage />);
+    expect(container.textContent).toContain('이 약관은 그집얼마(옛 이름 2u부동산, 이하 "서비스")가 제공하는');
+  });
+
   it("제4조 면책 — 「고의 또는 중대한 과실」 한 번 · 제2조 목록 4줄", () => {
     const { container } = render(<TermsPage />);
     const text = container.textContent ?? "";
@@ -42,7 +47,7 @@ describe("/terms 이용약관", () => {
       "제7조 (청약철회 및 환불)",
       "제8조 (약관 변경)",
     ]);
-    expect(screen.getByText(/부칙: 이 약관은 2026년 11월 16일 제1조·제2조·제4조를 고쳤습니다\./)).toBeInTheDocument();
+    expect(screen.getByText(/부칙: 이 약관은 2026년 11월 16일 제1조·제2조·제4조를, 2026년 12월 20일 제1조\(서비스 이름\)를 고쳤습니다\./)).toBeInTheDocument();
   });
 
   it("메타 canonical /terms 그대로", () => {

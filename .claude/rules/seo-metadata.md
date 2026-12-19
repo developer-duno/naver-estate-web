@@ -39,7 +39,7 @@ title/description 만 적어도) root opengraph-image 자동 상속이 끊겨 og
   ```ts
   openGraph: {
     title: "...", description: "...", type: "website",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
   ```
   `metadataBase`(root layout)가 상대경로 `/opengraph-image` 를 절대 URL 로 변환한다.

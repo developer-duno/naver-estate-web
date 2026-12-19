@@ -146,12 +146,12 @@ function pageMeta(title: string, description: string, url: string, robots: Metad
     // openGraph 를 직접 쓰면 루트 opengraph-image·site_name·locale 상속이 끊긴다 → 명시(seo-metadata 룰 2 · complex-page.ts 와 같이)
     openGraph: {
       type: "website",
-      siteName: "2u부동산",
+      siteName: "그집얼마",
       locale: "ko_KR",
       title,
       description,
       url,
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
     },
     twitter: { card: "summary_large_image", title, description },
     robots,

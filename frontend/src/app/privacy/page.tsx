@@ -3,27 +3,28 @@ import PaidServicePausedNotice from "@/components/PaidServicePausedNotice";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침",
-  description: "2u부동산이 수집하는 개인정보 항목·이용 목적·보관 기간·국외 이전·보호책임자 연락처를 안내합니다.",
+  description: "그집얼마가 수집하는 개인정보 항목·이용 목적·보관 기간·국외 이전·보호책임자 연락처를 안내합니다.",
   alternates: { canonical: "/privacy" },
   openGraph: {
     url: "/privacy",
-    title: "개인정보처리방침 | 2u부동산",
-    description: "2u부동산이 수집하는 개인정보 항목·이용 목적·보관 기간·국외 이전·보호책임자 연락처를 안내합니다.",
+    title: "개인정보처리방침 | 그집얼마",
+    description: "그집얼마가 수집하는 개인정보 항목·이용 목적·보관 기간·국외 이전·보호책임자 연락처를 안내합니다.",
     type: "website",
     // openGraph 를 직접 쓰면 root opengraph-image 상속이 끊긴다 → images 를 꼭 적는다(seo-metadata.md 룰 2)
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
 };
 
 /** 시행일 — 방침을 고치면 이 날짜와 맨 아래 개정 이력을 함께 고친다 */
-const EFFECTIVE_DATE = "2026년 11월 23일";
+const EFFECTIVE_DATE = "2026년 12월 27일";
 
 /**
  * 개정 예고(세션 513) — 11절 「시행 7일 전부터 알린다」 약속에 따라, 고친 방침의 시행일 전까지 시행일 줄 아래에 띄운다.
  * 합치는 날이 바뀌면 이 파일 안의 세 곳(EFFECTIVE_DATE · 이 문장 · REVISIONS 첫 줄)만 고친다. 시행일이 지나면 null 로 바꿔 지운다.
- * 지금은 null(2026-11-23 시행) — 다음에 방침을 고칠 때 이 자리에 다시 문장을 넣는다.
+ * 지금 = 서비스 이름 변경 예고(세션 569 · 2026-12-20 예고) — 2026-12-27 이 지나면 null 로 바꾼다.
  */
-const REVISION_NOTICE: string | null = null; // 2026-11-23 시행일이 되어 지움(세션 528 준비 · 11절 7일 예고 끝)
+const REVISION_NOTICE: string | null =
+  "개정 예고 — 서비스 이름이 「2u부동산」에서 「그집얼마」로 바뀌어 2026년 12월 27일부터 이 방침의 이름 표기를 고칩니다. 수집 항목·이용 목적은 그대로입니다. 그 전까지는 2026년 11월 23일 방침이 적용됩니다.";
 
 /** 개인정보 보호책임자 연락처 */
 const PRIVACY_OFFICER_EMAIL = "kyh11kyh@gmail.com";
@@ -87,6 +88,7 @@ const OVERSEAS_TRANSFERS: {
 
 /** 개정 이력 — 내용이 바뀐 날만 적는다(git log 기준) */
 const REVISIONS: { date: string; summary: string }[] = [
+  { date: "2026-12-27", summary: "서비스 이름을 「2u부동산」에서 「그집얼마」로 변경 (2026-12-20 예고)" },
   { date: "2026-11-23", summary: "브라우저 저장소에 중개 실무·계약 체크 목록 추가 (2026-11-16 예고)" },
   { date: "2026-10-06", summary: "화면 오류 자동 수집, 국외 이전, 정보주체 권리, 파기, 안전성 조치, 쿠키·브라우저 저장소, 보호책임자 연락처 추가" },
   { date: "2026-10-06", summary: "의견 보내기 추가" },
@@ -274,7 +276,7 @@ export default function PrivacyPage() {
           개인정보 관련 문의·요청은 아래 보호책임자에게 연락해 주시기 바랍니다.
         </p>
         <ul className="list-disc pl-5 space-y-1">
-          <li>보호책임자: 2u부동산 운영팀</li>
+          <li>보호책임자: 그집얼마 운영팀</li>
           <li>
             이메일:{" "}
             <a href={`mailto:${PRIVACY_OFFICER_EMAIL}`} className="underline underline-offset-2">

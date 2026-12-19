@@ -11,10 +11,10 @@ export const metadata: Metadata = {
   alternates: { canonical: "/tools/second-mortgage" },
   openGraph: {
     url: "/tools/second-mortgage",
-    title: "후순위 대출 한도 계산기 | 2u부동산",
+    title: "후순위 대출 한도 계산기 | 그집얼마",
     description: "집 시세에서 남는 만큼 — 추가 대출 한도와 매달 이자 계산",
     // openGraph 직접 지정 시 root opengraph-image 자동 상속이 끊겨 브랜드 PNG og 를 명시(seo-metadata 룰 2)
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
 };
 

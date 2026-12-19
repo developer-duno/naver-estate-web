@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
+import { AppIconArt } from "@/lib/app-icon-art";
 
-export const alt = "2u부동산 — 아파트 실거래가·공시가격";
+export const alt = "그집얼마 — 아파트 실거래가·공시가격";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -28,23 +29,8 @@ export default function OpengraphImage() {
             marginBottom: 32,
           }}
         >
-          <div
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: 16,
-              background: "#3b82f6",
-              color: "white",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 44,
-              fontWeight: 700,
-              letterSpacing: -1,
-            }}
-          >
-            2u
-          </div>
+          {/* 앱 아이콘과 같은 그림(세션 569) */}
+          <AppIconArt size={80} rounded />
           <div
             style={{
               fontSize: 56,
@@ -53,7 +39,7 @@ export default function OpengraphImage() {
               letterSpacing: -1.5,
             }}
           >
-            2u부동산
+            그집얼마
           </div>
         </div>
         <div
@@ -79,7 +65,7 @@ export default function OpengraphImage() {
             textAlign: "center",
           }}
         >
-          누구나 무료 · 공인중개사 업무 도구 · 2u부동산
+          누구나 무료 · 공인중개사 업무 도구 · 그집얼마
         </div>
         <div
           style={{

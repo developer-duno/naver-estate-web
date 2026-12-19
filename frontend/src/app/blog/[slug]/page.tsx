@@ -28,7 +28,7 @@ export async function generateMetadata({
     alternates: { canonical: `/blog/${slug}` },
     openGraph: {
       url: `/blog/${slug}`,
-      title: `${post.title} | 2u부동산`,
+      title: `${post.title} | 그집얼마`,
       description: post.description,
       type: "article",
       publishedTime: post.date,

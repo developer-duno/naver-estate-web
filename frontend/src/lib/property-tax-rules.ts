@@ -5,13 +5,14 @@
  * - ownershipRatio: 0 < x ≤ 1 로 clamp (0/음수 → 1, Infinity/NaN → 1, 1 초과 → 1)
  * - isCorporation === true 시: excludedHouses=0, ownershipRatio=1, isSingleHouseEligible=false 강제
  *   (법인은 합산배제·공동명의·1세대1주택 공제 모두 불가)
+ * - homes 2개 이상(세션 569) 시: 위 한 채용 칸은 모두 비우고 줄마다 정리한다. 이 길에서는 법인도 합산배제를 쓴다(normalizeHomes)
  * - isSpouseJointSingleHouse === true 시: houses === 1 + 법인 아님 + 1세대1주택자 체크일 때만 유효 (그 외 false 강제) — PDF 자격 "부부가 1주택만 공동소유"
  * - specialHouses (세션 112, PDF #12): houses === 1 + isSingleHouseEligible + 비법인 시만 활성. 그 외 undefined 강제.
  *   카테고리별 count 0~3 clamp / publishedAverage ≥0 clamp / count===0 시 publishedAverage 도 0 강제 (양립 모순 차단)
  */
 
 import type {
-  PropertyTaxInput, SpecialHousesInput, SpecialHouseEntry,
+  Houses, PropertyTaxHome, PropertyTaxInput, SpecialHousesInput, SpecialHouseEntry,
   SpecialHousesRateApplyInput, RateApplyExclusionEntry,
 } from "./property-tax-types";
 
@@ -79,11 +80,48 @@ function normalizeRateApply(input: PropertyTaxInput, isCorp: boolean): SpecialHo
   return hasAny ? normalized : undefined;
 }
 
+/** 지분 정리: 법인 = 1(공동명의 개념 없음) · 0/음수/NaN/1 초과 = 1 */
+function normalizeRatio(ratio: number | undefined, isCorp: boolean): number {
+  if (isCorp || ratio === undefined || !Number.isFinite(ratio) || ratio <= 0 || ratio > 1) return 1;
+  return ratio;
+}
+
+/**
+ * 집 여러 채 정규화 (세션 569). 2개 이상일 때만 값이 있고, 그때 normalizeInput 은 한 채용 칸을 모두 비운다.
+ * 합산배제는 법인도 된다 — 종부세법 §8② 는 납세의무자를 가리지 않고, 시행령 §3① 은 「법인세법 제111조 사업자등록」 임대사업자를 함께 적는다.
+ */
+function normalizeHomes(input: PropertyTaxInput, isCorp: boolean): PropertyTaxHome[] | undefined {
+  if (!input.homes || input.homes.length < 2) return undefined;
+  return input.homes.map((h) => ({
+    ...h,
+    ownershipRatio: normalizeRatio(h.ownershipRatio, isCorp),
+    excluded: h.excluded === true,
+    prevYearSingleRate: !isCorp && h.prevYearSingleRate === true,
+  }));
+}
+
 export function normalizeInput(input: PropertyTaxInput): PropertyTaxInput {
   const isCorp = input.isCorporation === true;
   // 세션 111: 법인 9종 일반 누진세율 특례 카테고리 — 법인 아니면 자동 undefined 강제 (양립 가드)
   const corporationGeneralRateCategory = isCorp ? input.corporationGeneralRateCategory : undefined;
   const isCorpGeneral = isCorp && corporationGeneralRateCategory != null;
+
+  const homes = normalizeHomes(input, isCorp);
+  if (homes) {
+    return {
+      ...input,
+      homes,
+      houses: Math.min(3, homes.length) as Houses,
+      isCorporation: isCorp,
+      corporationGeneralRateCategory,
+      specialHousesRateApply: normalizeRateApply(input, isCorp),
+      // 한 채용 칸은 쓰지 않는다 — 화면에서 숨긴 값이 남아 있어도 계산에 새지 않게
+      isSingleHouseEligible: false, isSpouseJointSingleHouse: false, specialHouses: undefined,
+      excludedHouses: homes.filter((h) => h.excluded).length,
+      ownershipRatio: 1, coOwnerType: undefined,
+      prevYearPublishedPriceWon: undefined, prevYearPropertyTax: undefined, prevYearSingleRate: false,
+    };
+  }
 
   // 합산배제: 단일세율 법인은 0 강제 / 일반 누진세율 신청 법인 + 개인은 입력 허용
   // (PDF #14 합산배제 신고기간 9.16~9.30 동일, 양립 가능)
@@ -92,16 +130,7 @@ export function normalizeInput(input: PropertyTaxInput): PropertyTaxInput {
     ? 0
     : Math.max(0, Math.min(input.houses, Math.floor(excludedRaw)));
 
-  const ratioRaw = input.ownershipRatio;
-  let ownershipRatio: number;
-  if (isCorp) {
-    // 법인은 단일세율·일반세율 무관 공동명의 개념 없음 (1 강제)
-    ownershipRatio = 1;
-  } else if (ratioRaw === undefined || !Number.isFinite(ratioRaw) || ratioRaw <= 0 || ratioRaw > 1) {
-    ownershipRatio = 1;
-  } else {
-    ownershipRatio = ratioRaw;
-  }
+  const ownershipRatio = normalizeRatio(input.ownershipRatio, isCorp);
 
   const isSingleHouseEligible = isCorp ? false : input.isSingleHouseEligible;
 
@@ -125,6 +154,7 @@ export function normalizeInput(input: PropertyTaxInput): PropertyTaxInput {
 
   return {
     ...input,
+    homes: undefined, // 1개짜리 목록은 쓰지 않는다 — 한 채는 늘 한 채용 칸으로
     excludedHouses,
     ownershipRatio,
     coOwnerType,

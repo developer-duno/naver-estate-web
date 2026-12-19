@@ -108,8 +108,8 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       for (const [p, day] of [["/tools/acquisition-tax", "2026-11-20"], ["/tools/transfer-tax", "2026-12-19"]]) {
         expect(byPath.get(p)!).toBe(new Date(day).getTime());
       }
-      // 세션 534 — 보유세 장 안내 글 고친 날 2026-12-01 · 세션 549 B50·B53 — 과세표준상한·옛 세부담상한 칸과 부부 특례 끄기는 2026-12-08 · 세션 568 — 작년 특례 칸은 2026-12-19
-      expect(byPath.get("/tools/property-tax")!).toBe(new Date("2026-12-19").getTime());
+      // 세션 534 — 보유세 장 안내 글 고친 날 2026-12-01 · 세션 549 B50·B53 — 과세표준상한·옛 세부담상한 칸과 부부 특례 끄기는 2026-12-08 · 세션 568 — 작년 특례 칸은 2026-12-19 · 세션 569 — 집마다 한 줄은 2026-12-20
+      expect(byPath.get("/tools/property-tax")!).toBe(new Date("2026-12-20").getTime());
       expect(byPath.get("/checklist/jeonse-tenant")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/checklist/jeonse-landlord")!).toBe(new Date("2026-11-16").getTime());
       for (const p of [

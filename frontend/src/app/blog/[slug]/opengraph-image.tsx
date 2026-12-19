@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { AppIconArt } from "@/lib/app-icon-art";
+import { SITE_HOST_LABEL } from "@/lib/constants";
 import { POSTS, getPostBySlug } from "../posts";
 
 /**
@@ -97,7 +98,7 @@ export default async function Image({
         {/* 하단: 도메인 + 강조선 */}
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <div style={{ width: 60, height: 6, background: accent, borderRadius: 9999 }} />
-          <div style={{ fontSize: 24, color: "#6b7280" }}>2u.pe.kr/blog</div>
+          <div style={{ fontSize: 24, color: "#6b7280" }}>{`${SITE_HOST_LABEL}/blog`}</div>
         </div>
       </div>
     ),

@@ -74,10 +74,10 @@ describe("robots — 학습 봇 묶음(결정 18)", () => {
 describe("robots — 사이트맵·host", () => {
   it("사이트맵 3개 정확히 · host 그대로", () => {
     expect(conf.sitemap).toEqual([
-      "https://2u.pe.kr/sitemap.xml",
-      "https://2u.pe.kr/sitemaps/complexes.xml",
-      "https://2u.pe.kr/sitemaps/regions.xml",
+      "https://xn--2i0b17tjtjo6d.com/sitemap.xml",
+      "https://xn--2i0b17tjtjo6d.com/sitemaps/complexes.xml",
+      "https://xn--2i0b17tjtjo6d.com/sitemaps/regions.xml",
     ]);
-    expect(conf.host).toBe("https://2u.pe.kr");
+    expect(conf.host).toBe("https://xn--2i0b17tjtjo6d.com");
   });
 });

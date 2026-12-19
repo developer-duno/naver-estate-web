@@ -128,10 +128,10 @@ describe("빵부스러기", () => {
   it("BreadcrumbList — 주소 있는 단계만(구글: 마지막 외 item 필수) · 절대 주소 · position 1부터", () => {
     const ld = breadcrumbJsonLd(complexCrumbs(makeSummary(), true)) as { itemListElement: Record<string, unknown>[] };
     expect(ld.itemListElement).toEqual([
-      { "@type": "ListItem", position: 1, name: "홈", item: "https://2u.pe.kr/" },
-      { "@type": "ListItem", position: 2, name: "유성구", item: "https://2u.pe.kr/region/30200" },
-      { "@type": "ListItem", position: 3, name: "봉명동", item: "https://2u.pe.kr/region/30200/3020011800" },
-      { "@type": "ListItem", position: 4, name: "햇살마을", item: "https://2u.pe.kr/complex/6139" },
+      { "@type": "ListItem", position: 1, name: "홈", item: "https://xn--2i0b17tjtjo6d.com/" },
+      { "@type": "ListItem", position: 2, name: "유성구", item: "https://xn--2i0b17tjtjo6d.com/region/30200" },
+      { "@type": "ListItem", position: 3, name: "봉명동", item: "https://xn--2i0b17tjtjo6d.com/region/30200/3020011800" },
+      { "@type": "ListItem", position: 4, name: "햇살마을", item: "https://xn--2i0b17tjtjo6d.com/complex/6139" },
     ]);
     for (const el of ld.itemListElement) expect(el.item).toBeTruthy();
   });

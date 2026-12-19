@@ -63,7 +63,7 @@ def test_new_opinion_text_lines(sent):
         "화면: /complex/12345",
         "보낸 분: 로그인(ab***@gmail.com)",
         "내용: 검색 화면에서 가격이 안 보여요",
-        "답하기: https://2u.pe.kr/admin/opinions",
+        "답하기: https://xn--2i0b17tjtjo6d.com/admin/opinions",
     ]
     assert "abcd@gmail.com" not in text
 
@@ -110,7 +110,7 @@ def test_hourly_limit_pause_notice_once(sent):
     assert parse_mode is None
     assert pause.splitlines() == [
         "[서버 알림] 💬 이번 시간엔 의견이 20건을 넘어 알림을 잠시 멈춰요(관리자 화면에서 보세요)",
-        "답하기: https://2u.pe.kr/admin/opinions",
+        "답하기: https://xn--2i0b17tjtjo6d.com/admin/opinions",
     ]
     _notify()
     _notify()
@@ -214,7 +214,7 @@ def test_error_hourly_limit_10_then_error_pause_once(sent):
     assert parse_mode is None and _previews[-1] is True
     assert pause.splitlines() == [
         "[서버 알림] 🧯 이번 시간엔 처음 보는 오류가 10건을 넘어 오류 알림을 잠시 멈춰요(관리자 화면에서 보세요)",
-        "보기: https://2u.pe.kr/admin/opinions",
+        "보기: https://xn--2i0b17tjtjo6d.com/admin/opinions",
     ]
     _error(11)
     assert len(sent) == 11

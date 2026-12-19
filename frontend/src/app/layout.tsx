@@ -30,7 +30,7 @@ export const viewport = {
   maximumScale: 5,
 };
 
-// 검색 콘솔 소유 확인 값(화면에 나가는 공개값). 환경변수 = 옛 주소 2u.pe.kr 등록분, 뒤의 글자 = 그집얼마.com 등록분(세션 569).
+// 검색 콘솔 소유 확인 값(화면에 나가는 공개값). 환경변수 = 옛 주소 등록분, 뒤의 글자 = 그집얼마.com 등록분(세션 569).
 // 옛 주소로 들어온 확인 봇도 이 화면으로 넘어오므로 둘 다 남긴다.
 const present = (v: string | undefined): v is string => Boolean(v);
 const GOOGLE_VERIFICATION = [

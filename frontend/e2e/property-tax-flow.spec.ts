@@ -99,7 +99,7 @@ test("multi-house (공시 30억 + 3주택+) → 다주택 9억 공제 + 과세�
   await expect(page.getByText(/일반 종부세 공제 9억/)).toBeVisible();
   // 안내 제목은 글자 그대로 (새 이름표에도 「3주택 이상 … 12억 초과 … 중과」가 들어 있어 정규식은 두 곳을 잡는다)
   await expect(page.getByText("⚠ 3주택 이상 + 과세표준 12억 초과 = 중과 세율", { exact: true })).toBeVisible();
-  // 세부담 상한 150% 황색 박스 항상 표시 (empty 제외)
+  // 작년 공시가격을 비우면 「재산세 + 종부세 세부담 상한 150% 미반영」 노란 안내가 뜬다 (종부세법 §10)
   await expect(page.getByText(/세부담 상한 150% 미반영/).first()).toBeVisible();
 });
 

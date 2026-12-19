@@ -884,4 +884,14 @@ describe("블로그 예시 숫자 (property-tax-tool-guide.mdx 손님 예 ①·�
     expect(spouse(4_000_000_000).comprehensiveTax).toBe(5_126_400);
     expect(spouse(4_000_000_000).ruralTax).toBe(1_025_280);
   });
+
+  // 과세표준 18억 × 5% − 공제할 재산세 4,320,000 = 85,680,000 · (30억 − 9억) × 60% = 12.6억 × 1.3% − 600만 − 3,024,000 = 7,356,000
+  it("법인 4주택(3주택 이상) 30억 — 단일세율 85,680,000 (농특세 17,136,000) · 사회적기업 특례 7,356,000 (1,471,200)", () => {
+    const corp = { publishedPriceWon: 3_000_000_000, houses: 3 as const, isSingleHouseEligible: false, isCorporation: true };
+    const flat = calculatePropertyTax(buildInput(corp));
+    const general = calculatePropertyTax(buildInput({ ...corp, corporationGeneralRateCategory: "social-enterprise" }));
+    expect([flat.comprehensiveTax, flat.ruralTax]).toEqual([85_680_000, 17_136_000]);
+    expect([general.comprehensiveTax, general.ruralTax]).toEqual([7_356_000, 1_471_200]);
+    expect(general.comprehensiveDeduction).toBe(900_000_000);
+  });
 });

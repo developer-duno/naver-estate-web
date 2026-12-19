@@ -106,8 +106,9 @@ export type PropertyTaxNoticeKey =
   | "age-deduction-eligible"      // 연령 세액공제 가능 (1주택만)
   | "hold-deduction-eligible"     // 보유 세액공제 가능 (1주택만)
   | "rural-tax-20"                // 농어촌특별세 종부세액의 20% 별도
-  | "tax-burden-cap-150"          // 종부세 세부담 상한 150% 가드 (전년도 미입력 시, 종부세법 §10)
-  | "tax-burden-cap-applied"      // 종부세 세부담 상한 150% 자동 적용됨 (전년도 입력 시, 종부세법 §10)
+  | "tax-burden-cap-150"          // 재산세+종부세 150% 상한 미반영 (작년 공시가격 미입력 시, 종부세법 §10)
+  | "tax-burden-cap-applied"      // 재산세+종부세 150% 상한을 견줌 (작년 공시가격 입력 시 — 걸리든 아니든, 종부세법 §10)
+  | "tax-burden-cap-corp-excluded" // 법인 단일세율은 150% 상한 없음 (종부세법 §10 단서)
   | "property-tax-base-cap-not-input" // 재산세 과세표준상한 안내 (작년 공시가격 미입력 시, 지방세법 §110③)
   | "property-tax-base-cap-applied"   // 재산세 과세표준상한 자동 적용됨 (작년 공시가격 입력 시, 지방세법 §110③)
   | "property-tax-old-cap-not-input"  // 옛 세부담상한 안내 (2028년까지 · 작년 재산세액 미입력 시, 부칙 <19230> 제15조)
@@ -148,8 +149,7 @@ export interface PropertyTaxInput {
   isSingleHouseEligible: boolean; // 1세대1주택자 여부 (공제 12억 + 특례세율)
   ageYears: number;               // 연령 (1주택 세액공제용, 0=공제없음)
   holdYears: number;              // 보유연수 (1주택 세액공제용, 0=공제없음)
-  prevYearComprehensiveTax?: number; // 전년도 종부세+농특세 합계 (원, 옵션) — 종부세 세부담상한 150% cap 자동 적용용 (종부세법 §10)
-  prevYearPublishedPriceWon?: number; // 작년 공시가격 (원, 옵션, 집 한 채 전체) — 재산세 과세표준상한 자동 적용용 (지방세법 §110③ + 시행령 §109의2)
+  prevYearPublishedPriceWon?: number; // 작년 공시가격 (원, 옵션, publishedPriceWon 과 같은 기준 · 지분 곱하기 전) — 재산세 과세표준상한(지방세법 §110③)과 재산세+종부세 150% 상한(종부세법 §10)에 씀
   prevYearPropertyTax?: number;   // 작년 재산세액 (원, 옵션, 고지서의 재산세 — 공동명의면 내 몫) — 옛 세부담상한(종전 §122 · 부칙 <19230> 제15조) 적용용
   prevYearSingleRate?: boolean;   // 작년 재산세를 1주택 특례세율로 냈는지 (옵션, 세션 568) — 올해 특례세율이 빠지면 작년 세액을 일반세율로 다시 계산(시행령 §118 3호)
   taxYear?: number;               // 과세연도 (옵션, 없으면 이 계산기 기준 연도 2026) — 옛 세부담상한은 2028년까지만
@@ -167,6 +167,13 @@ export interface PropertyTaxInput {
   originalAcquisitionYear?: number; // PDF #16 원래 주택 취득연도 (옵션, 멸실 주택 또는 사망 배우자 취득일 기준, 세션 115). Calculator 단계에서 holdYears 와 max 비교
 }
 
+/** 종부세 세부담 상한의 근거 (종부세법 §10 · 시행령 §5②, 원) — 작년 세금은 작년 공시가격으로 다시 계산한 값(고지서 금액 아님) */
+export interface ComprehensiveTaxBurdenCapBasis {
+  prevPropertyTax: number;          // 작년 재산세액상당액 (내 몫)
+  prevComprehensiveTax: number;     // 작년 종부세액상당액 (농특세 제외)
+  capAmount: number;                // 상한액 = floor((작년 재산세 + 작년 종부세) × 1.5)
+}
+
 export interface PropertyTaxResult {
   branch: PropertyTaxBranch;
   // 재산세
@@ -179,16 +186,17 @@ export interface PropertyTaxResult {
   comprehensiveTaxBeforeDeduction: number; // 종부세 산출세액 (공제할 재산세액 적용 전)
   comprehensivePropertyTaxCredit: number;  // 공제할 재산세액 — 종부세법 시행령 §4의3 ① · 시행규칙 별지 제35호서식 (이중과세 방지)
   comprehensiveTaxCredit: number; // 1세대1주택 세액공제 (연령+보유, 한도 80%, 공제할 재산세액 차감 후 기준 — 대법원 2019두39796)
-  comprehensiveTax: number;       // 종부세 최종 (공제할 재산세액 + 세액공제 모두 차감 후)
+  comprehensiveTax: number;       // 종부세 최종 (공제할 재산세액 + 세액공제 차감 후 · 세부담 상한까지 반영)
   // 합계
   totalTax: number;               // 보유세 합계 (재산세 + 종부세)
   ruralTax: number;               // 농어촌특별세 (종부세 × 20%)
-  grandTotal: number;             // 총 부담 (cap 적용 후 최종 — 보유세 + 농특세)
-  uncappedGrandTotal: number;     // cap 적용 전 원본 (cap 미적용 시 grandTotal 과 동일)
+  grandTotal: number;             // 총 부담 (재산세 + 상한 뒤 종부세 + 농특세)
+  uncappedGrandTotal: number;     // 종부세를 깎기 전 총 부담 (안 걸렸으면 grandTotal 과 같음)
   wasCapped: boolean;             // 상한(재산세 과세표준상한 · 옛 세부담상한 · 종부세 150%) 중 하나라도 실제 걸렸는지
-  comprehensiveWasCapped: boolean; // 종부세 세부담 상한 150%(종부세법 §10)가 실제 걸렸는지 — 결과 카드 「150% cap 적용」 줄 전용 (세션 549)
+  comprehensiveWasCapped: boolean; // 종부세 세부담 상한 150%(종부세법 §10)가 실제 걸렸는지 — 결과 카드 「1.5배를 넘어 깎았습니다」 줄 전용 (세션 549)
+  comprehensiveCapBasis?: ComprehensiveTaxBurdenCapBasis; // 세부담 상한 근거 — 작년 공시가격을 넣어 상한을 견준 때만(걸리든 아니든)
   prevYearTaxRecalc?: { from: number; to: number }; // 작년 재산세액을 일반세율로 다시 계산했을 때만 (넣은 값 → 다시 계산한 값, 원, 시행령 §118 3호)
-  effectiveRate: number;          // 공시가격 대비 실효세율 (cap 후 grandTotal 기준)
+  effectiveRate: number;          // 공시가격 대비 실효세율 (상한 뒤 grandTotal 기준)
   appliedRate: {                  // 적용된 누진세율 (UI 표시용)
     property: number;
     comprehensive: number;

@@ -5,6 +5,7 @@ const { chromium } = require((process.env.PW_MODULES || "D:/naver-estate-web/fro
 const [base, outDir, tag, casesFile] = process.argv.slice(2);
 // 넷째 인자로 사례 JSON 파일을 주면 그것을 쓴다(s534) — [{key,label,manwon,single,share,coOwner?,spouse?}]
 //   coOwner "same"|"other" = 「함께 가진 사람」 라디오(s535 · 칸 그림은 <이름표>-<key>-<폭>-field.png) · spouse true = 부부 특례 체크
+//   fill {"#칸id":"값"} = 그 밖의 칸 채우기 · areaShot "#칸id" = 그 칸이 든 입력 묶음 사진(s569)
 //   thenHouses 2|3 = 마지막에 「보유 주택수」를 바꿈(s536)
 const CASES = casesFile ? JSON.parse(fs.readFileSync(casesFile, "utf8")) : [
   { key: "single15", label: "15억·혼자·1주택", manwon: "150000", single: true, share: "" },
@@ -37,11 +38,18 @@ const VIEWS = [{ name: "m390", width: 390, height: 844 }, { name: "d1280", width
         if (c.spouse) await page.getByLabel(/부부 공동명의 1주택자 특례 신청/).check();
         // s536: thenHouses = 2|3 — 앞 단계를 다 한 뒤 「보유 주택수」 라디오를 바꾼다(체크 상태가 남은 채 주택 수만 바뀌는 흐름 재현)
         if (c.thenHouses) { await page.waitForTimeout(600); await page.locator(`input[name="houses"][value="${c.thenHouses}"]`).check(); }
+        // s569: fill = {"#칸id": "값"} — 그 밖의 칸(작년 공시가격·연령·보유연수 등). 없는 칸은 알리고 건너뜀(전/후 화면의 칸이 다를 때)
+        for (const [sel, val] of Object.entries(c.fill || {})) {
+          if (await page.locator(sel).count()) await page.fill(sel, val);
+          else console.log(`   (${sel} 칸 없음)`);
+        }
         await page.waitForTimeout(1200);
         // 붙어 다니는 머리 띠·개발 표식(Next 표식·React Query 개발 도구 단추)·떠 있는 단추가 칸·카드를 가리지 않게 먼저 숨긴다(s536 — 칸 사진보다 앞에)
         await page.addStyleTag({ content: "header,nav{position:static!important} nextjs-portal,[data-nextjs-toast],.tsqd-parent-container,button[aria-label*='의견'],a[aria-label*='의견']{display:none!important}" });
         await page.waitForTimeout(300);
         if (field && (await field.count())) await field.screenshot({ path: `${outDir}/${tag}-${c.key}-${v.name}-field.png` });
+        // s569: areaShot = 사진 찍을 칸의 id — 그 칸을 감싼 입력 묶음(section)을 찍는다
+        if (c.areaShot) await page.locator("section", { has: page.locator(c.areaShot) }).last().screenshot({ path: `${outDir}/${tag}-${c.key}-${v.name}-area.png` });
         const boxes = page.locator('section[aria-live="polite"]').filter({ hasText: /총 부담|내가 내는 돈|부부 합계/ });
         const hasTable = (await boxes.count()) > 0;
         const card = hasTable ? boxes.first() : page.locator("body");

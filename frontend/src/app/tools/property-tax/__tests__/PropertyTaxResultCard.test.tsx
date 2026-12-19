@@ -149,38 +149,44 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
     expect(screen.getByText(/세부담 상한 150% 미반영/)).toBeInTheDocument();
   });
 
-  it("종부세 150% 상한 걸림(comprehensiveWasCapped) → 총 부담 박스에 'cap 적용' + 원본 표시", () => {
-    render(<PropertyTaxResultCard result={buildTestResult({
-      branch: "single-house",
-      grandTotal: 1_500_000,
-      uncappedGrandTotal: 5_000_000,
-      wasCapped: true, comprehensiveWasCapped: true,
-      notes: ["disclaimer", "tax-burden-cap-applied"],
-    })} />);
-    expect(screen.getByText(/세부담 상한 150% cap 적용/)).toBeInTheDocument();
-    expect(screen.getByText(/5,000,000원/)).toBeInTheDocument(); // 원본
+  // 세션 568: 종부세법 §10 — 엔진 결과를 그대로 그려 본다 (숫자 근거 = property-tax-cap.test.ts 식 풀이)
+  const CAP_LINE = /재산세와 종부세를 더한 세금이 작년의 1\.5배를 넘어/;
+  const calc = (publishedPriceWon: number, prevYearPublishedPriceWon?: number) => calculatePropertyTax({
+    publishedPriceWon, houses: 1, isSingleHouseEligible: true, ageYears: 45, holdYears: 3, prevYearPublishedPriceWon,
   });
 
-  it("wasCapped=false → 'cap 적용' 표시 미렌더 (cap 발동 안 함)", () => {
-    render(<PropertyTaxResultCard result={buildTestResult({
-      branch: "single-house",
-      grandTotal: 1_000_000,
-      uncappedGrandTotal: 1_000_000,
-      wasCapped: false,
-    })} />);
-    expect(screen.queryByText(/세부담 상한 150% cap 적용/)).not.toBeInTheDocument();
+  it("상한 걸림(14억 → 18억) → 합계 3,682,800원 + 깎기 전 금액 + 작년 세금 근거, 종부세·농특세 줄은 깎인 값", () => {
+    render(<PropertyTaxResultCard result={calc(1_800_000_000, 1_400_000_000)} />);
+    expect(screen.getByText("3,682,800원")).toBeInTheDocument();
+    const line = screen.getByText(CAP_LINE);
+    expect(line).toHaveTextContent("넘는 만큼 종부세를 깎았습니다 (깎기 전 3,744,645원)");
+    expect(screen.getByText(/작년 세금은 작년 공시가격으로 다시 계산한 값/)).toHaveTextContent(
+      "재산세 1,890,000원 + 종부세 384,000원 (1.5배 = 3,411,000원)");
+    // 줄을 더하면 합계가 된다: 2,052,000 + 1,359,000 + 271,800
+    for (const v of ["2,052,000원", "1,359,000원", "271,800원"]) expect(screen.getByText(v)).toBeInTheDocument();
+    expect(screen.queryByText(/cap|원본/)).not.toBeInTheDocument();
   });
 
-  // 세션 549 검사관 🟠1: 재산세 과세표준상한만 걸렸을 때 「150% cap 적용」 줄이 뜨던 결함 — 엔진 결과 그대로 그려 확인
-  it("재산세 과세표준상한만 걸림(공시 15억·작년 공시 14억, 종부세 작년 칸 없음) → 'cap 적용' 줄 미렌더", () => {
-    const result = calculatePropertyTax({
-      publishedPriceWon: 1_500_000_000, houses: 1, isSingleHouseEligible: true,
-      ageYears: 0, holdYears: 0, prevYearPublishedPriceWon: 1_400_000_000,
-    });
-    expect(result.wasCapped).toBe(true);
+  it("재산세만으로 1.5배를 넘음(2억 → 16억) → 「종부세를 모두 깎았습니다」", () => {
+    render(<PropertyTaxResultCard result={calc(1_600_000_000, 200_000_000)} />);
+    expect(screen.getByText(CAP_LINE)).toHaveTextContent("종부세를 모두 깎았습니다 (깎기 전 1,562,366원)");
+  });
+
+  it.each([
+    ["작년 공시가격 없음", undefined],
+    // 세션 549 검사관 🟠1: 재산세 과세표준상한만 걸린 때 이 줄이 뜨던 결함
+    ["재산세 과세표준상한만 걸림(작년 17억)", 1_700_000_000],
+  ] as const)("18억 · %s → 「1.5배를 넘어」 줄 없음", (_name, prev) => {
+    const result = calc(1_800_000_000, prev);
+    expect(result.wasCapped).toBe(prev !== undefined);
     expect(result.comprehensiveWasCapped).toBe(false);
     render(<PropertyTaxResultCard result={result} />);
-    expect(screen.queryByText(/세부담 상한 150% cap 적용/)).not.toBeInTheDocument();
+    expect(screen.queryByText(CAP_LINE)).not.toBeInTheDocument();
+  });
+
+  it("법인 단일세율 안내 → 「법인 단일세율은 세부담 상한 없음」", () => {
+    render(<PropertyTaxResultCard result={buildTestResult({ branch: "corporation", notes: ["disclaimer", "tax-burden-cap-corp-excluded"] })} />);
+    expect(screen.getByText("법인 단일세율은 세부담 상한 없음")).toBeInTheDocument();
   });
 });
 

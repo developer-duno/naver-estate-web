@@ -14,7 +14,6 @@ export default function PropertyTaxCalculator() {
   const [isSingleHouseEligible, setIsSingleHouseEligible] = useState(false);
   const [ageYears, setAgeYears] = useState(0);
   const [holdYears, setHoldYears] = useState(0);
-  const [prevYearComprehensiveTaxManwon, setPrevYearComprehensiveTaxManwon] = useState(0);
   const [prevYearPublishedManwon, setPrevYearPublishedManwon] = useState(0);
   const [prevYearPropertyTaxManwon, setPrevYearPropertyTaxManwon] = useState(0);
   const [prevYearSingleRate, setPrevYearSingleRate] = useState(false);
@@ -80,7 +79,6 @@ export default function PropertyTaxCalculator() {
     setIsSingleHouseEligible(false);
     setAgeYears(0);
     setHoldYears(0);
-    setPrevYearComprehensiveTaxManwon(0);
     setPrevYearPublishedManwon(0);
     setPrevYearPropertyTaxManwon(0);
     setPrevYearSingleRate(false);
@@ -119,7 +117,6 @@ export default function PropertyTaxCalculator() {
       isSingleHouseEligible: isSingleHouseEligible && houses === 1,
       ageYears: single ? ageYears : 0,
       holdYears: single ? effectiveHoldYears : 0,
-      prevYearComprehensiveTax: prevYearComprehensiveTaxManwon > 0 ? prevYearComprehensiveTaxManwon * 10_000 : undefined,
       prevYearPublishedPriceWon: prevYearPublishedManwon > 0 ? prevYearPublishedManwon * 10_000 : undefined,
       // 세션 549 B50-2: 작년 재산세액(만원 · 소수 입력 가능 → 원은 반올림) + 과세연도(옛 세부담상한은 2028년까지)
       prevYearPropertyTax: prevYearPropertyTaxManwon > 0 ? Math.round(prevYearPropertyTaxManwon * 10_000) : undefined,
@@ -146,7 +143,7 @@ export default function PropertyTaxCalculator() {
       "religious-joint-liability-cap",
     ];
     return { ...base, notes: [...base.notes, ...religiousNotes] };
-  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearComprehensiveTaxManwon, prevYearPublishedManwon, prevYearPropertyTaxManwon, prevYearSingleRateVisible, prevYearSingleRate, excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
+  }, [publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears, prevYearPublishedManwon, prevYearPropertyTaxManwon, prevYearSingleRateVisible, prevYearSingleRate, excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial, holdPeriodSpecialMode, originalAcquisitionYear]);
   // 결과 카드 요약 줄은 칸이 보일 때만 「함께 가진 사람」을 적는다
   const coOwnerVisible = isCoOwnerFieldVisible({ houses, ownershipPercent, isCorporation, isSingleHouseEligible, isSpouseJointSingleHouse });
 
@@ -163,7 +160,6 @@ export default function PropertyTaxCalculator() {
         isSingleHouseEligible={isSingleHouseEligible}
         ageYears={ageYears}
         holdYears={holdYears}
-        prevYearComprehensiveTaxManwon={prevYearComprehensiveTaxManwon}
         prevYearPublishedManwon={prevYearPublishedManwon}
         prevYearPropertyTaxManwon={prevYearPropertyTaxManwon}
         prevYearSingleRate={prevYearSingleRate}
@@ -184,7 +180,6 @@ export default function PropertyTaxCalculator() {
         onIsSingleHouseEligibleChange={handleIsSingleHouseEligibleChange}
         onAgeYearsChange={setAgeYears}
         onHoldYearsChange={setHoldYears}
-        onPrevYearComprehensiveTaxManwonChange={setPrevYearComprehensiveTaxManwon}
         onPrevYearPublishedManwonChange={setPrevYearPublishedManwon}
         onPrevYearPropertyTaxManwonChange={setPrevYearPropertyTaxManwon}
         onPrevYearSingleRateChange={setPrevYearSingleRate}

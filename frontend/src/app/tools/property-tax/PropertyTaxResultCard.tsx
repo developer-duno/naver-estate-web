@@ -188,10 +188,15 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
             <div className="text-2xl font-bold text-blue-900 mt-1">
               {result.grandTotal.toLocaleString()}원
             </div>
-            {result.comprehensiveWasCapped && (
-              <div className="mt-1 text-xs text-blue-700">
-                ✓ 세부담 상한 150% cap 적용 (cap 적용 전 원본:{" "}
-                <span className="font-semibold">{result.uncappedGrandTotal.toLocaleString()}원</span>)
+            {result.comprehensiveWasCapped && result.comprehensiveCapBasis && (
+              <div className="mt-1 space-y-1 text-xs text-blue-700">
+                <p>
+                  ✓ 재산세와 종부세를 더한 세금이 작년의 1.5배를 넘어, {result.comprehensiveTax > 0 ? "넘는 만큼 종부세를" : "종부세를 모두"} 깎았습니다
+                  (깎기 전 <span className="font-semibold">{result.uncappedGrandTotal.toLocaleString()}원</span>).
+                </p>
+                <p>
+                  작년 세금은 작년 공시가격으로 다시 계산한 값: 재산세 {result.comprehensiveCapBasis.prevPropertyTax.toLocaleString()}원 + 종부세 {result.comprehensiveCapBasis.prevComprehensiveTax.toLocaleString()}원 (1.5배 = {result.comprehensiveCapBasis.capAmount.toLocaleString()}원)
+                </p>
               </div>
             )}
           </div>

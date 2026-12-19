@@ -576,7 +576,7 @@ def test_reply_email_escapes_original_and_reply():
     assert subject == "[그집얼마] 보내 주신 의견에 답장이 왔어요"
     assert "<script>" not in html and "&lt;script&gt;" in html
     assert '<a href="http://evil">' not in html and "&lt;a href=&quot;http://evil&quot;&gt;" in html
-    assert "a&lt;b&gt;@test.com" in html
+    assert "a&lt;b&gt;@test.com님, 그집얼마에 의견을" in html
     assert "가" * 300 not in html  # 원문은 200자로 자른다
     _, purged = build_opinion_reply_email("x@test.com", None, "답")
     assert "None" not in purged

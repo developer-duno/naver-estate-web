@@ -55,7 +55,7 @@ describe("이름", () => {
 });
 
 describe("제목", () => {
-  it("목록·허브·동 — 템플릿 '| 그집얼마' 은 루트가 붙인다", () => {
+  it("목록·허브·동 — 템플릿 '| 그집얼마' 는 루트가 붙인다", () => {
     expect(INDEX_TITLE).toBe("전국 아파트 실거래가·공시가격 — 시도·시군구별");
     expect(hubTitle(makeHub())).toBe("대전 유성구 아파트 실거래가·공시가격");
     expect(dongTitle(makeDong())).toBe("대전 유성구 봉명동 아파트 실거래가·공시가격");

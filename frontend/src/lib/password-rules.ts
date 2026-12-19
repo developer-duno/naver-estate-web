@@ -27,8 +27,8 @@ export function getPasswordStrength(password: string): PasswordStrength {
 export function findPasswordProblem(password: string, confirmPassword: string): string | null {
   if (password !== confirmPassword) return "비밀번호가 일치하지 않습니다.";
   if (password.length < 8) return "비밀번호는 8자 이상이어야 합니다.";
-  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !SPECIAL_CHAR_REGEX.test(password)) {
-    return "비밀번호는 대문자, 소문자, 숫자, 특수문자를 각 1개 이상 포함해야 합니다.";
+  if (!/[a-z]/i.test(password) || !/\d/.test(password) || !SPECIAL_CHAR_REGEX.test(password)) {
+    return "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다.";
   }
   return null;
 }

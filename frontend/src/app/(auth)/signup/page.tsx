@@ -115,7 +115,7 @@ export default function SignupPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            placeholder="8자 이상 (대문자+소문자+숫자+특수문자)"
+            placeholder="8자 이상 (영문+숫자+특수문자)"
           />
           <PasswordStrengthMeter password={password} />
         </div>

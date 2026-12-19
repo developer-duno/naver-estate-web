@@ -96,7 +96,7 @@ describe("SignupPage", () => {
   it.each([
     ["Strong1!@#", "Strong1!@", "비밀번호가 일치하지 않습니다."],
     ["St1!", "St1!", "비밀번호는 8자 이상이어야 합니다."],
-    ["strong1!@#", "strong1!@#", "비밀번호는 대문자, 소문자, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
+    ["strongpw!@#", "strongpw!@#", "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
   ])("규칙에 어긋난 비밀번호(%s)는 가입을 보내지 않고 알린다", (password, confirm, text) => {
     render(<SignupPage />);
     fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "test@example.com" } });

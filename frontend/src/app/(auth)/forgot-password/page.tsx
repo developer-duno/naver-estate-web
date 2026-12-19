@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import { useSessionToken } from "@/hooks/useSessionToken";
 import { resetRequestErrorText } from "@/lib/password-reset-errors";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,6 +18,11 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
+  // 로그인한 사람도 이 화면을 연다(proxy) — 그 사람이 /login 을 누르면 첫 화면으로 밀리므로 단추 글과 가는 곳을 맞춘다
+  const { sessionToken } = useSessionToken();
+  const back = sessionToken
+    ? { href: "/", label: "첫 화면으로 돌아가기" }
+    : { href: "/login", label: "로그인으로 돌아가기" };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +57,7 @@ export default function ForgotPasswordPage() {
           description={`${email}로 메일을 보냈을 거예요. 1시간 안에 도착합니다.`}
           action={
             <Button asChild variant="link" className="text-accent-blue">
-              <Link href="/login">로그인으로 돌아가기</Link>
+              <Link href={back.href}>{back.label}</Link>
             </Button>
           }
         />
@@ -98,8 +104,8 @@ export default function ForgotPasswordPage() {
         </Button>
 
         <p className="text-center text-sm text-gray-500">
-          <Link href="/login" className="text-accent-blue hover:underline">
-            로그인으로 돌아가기
+          <Link href={back.href} className="text-accent-blue hover:underline">
+            {back.label}
           </Link>
         </p>
       </form>

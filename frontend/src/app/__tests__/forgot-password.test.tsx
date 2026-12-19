@@ -9,11 +9,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const mockReset = vi.fn();
+let session: { access_token: string } | null = null;
 
 vi.mock("@/lib/supabase", () => ({
   createClient: () => ({
     auth: {
       resetPasswordForEmail: mockReset,
+      getSession: async () => ({ data: { session } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     },
   }),
 }));
@@ -31,6 +34,7 @@ async function request() {
 describe("ForgotPasswordPage", () => {
   beforeEach(() => {
     mockReset.mockReset();
+    session = null;
   });
 
   it("이메일 input 과 재설정 링크 버튼이 렌더", () => {
@@ -60,6 +64,21 @@ describe("ForgotPasswordPage", () => {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     expect(await screen.findByText(/이 기기, 이 브라우저에서 열어 주세요/)).toBeInTheDocument();
+  });
+
+  // 로그인한 사람이 /login 을 누르면 proxy 가 첫 화면으로 보낸다 — 단추 글이 실제 가는 곳과 같아야 한다
+  it.each([
+    ["로그인 안 한 사람", null, "로그인으로 돌아가기", "/login"],
+    ["로그인한 사람", { access_token: "t" }, "첫 화면으로 돌아가기", "/"],
+  ])("%s의 돌아가기 단추는 보내기 전·뒤 모두 가는 곳과 글이 맞다", async (_who, who, name, href) => {
+    session = who;
+    mockReset.mockResolvedValueOnce({ error: null });
+    render(<ForgotPasswordPage />);
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", href);
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "test@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "재설정 링크 보내기" }));
+    await screen.findByText("재설정 링크를 보냈어요");
+    expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
   });
 
   // 서버는 남은 초를 그때그때 적어 보낸다(「after 37 seconds」) — 글자가 아니라 code 로 알아봐야 한다

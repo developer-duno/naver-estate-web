@@ -123,8 +123,8 @@ describe("메일을 요청한 브라우저에서 링크를 열었을 때", () =>
     await requestMail();
     await openPage("/reset-password?code=abc");
     await screen.findByLabelText("새 비밀번호");
-    fillAndSubmit("abcdefg1!");
-    expect(await screen.findByText(/대문자, 소문자, 숫자, 특수문자를 각 1개 이상/)).toBeInTheDocument();
+    fillAndSubmit("abcdefgh!");
+    expect(await screen.findByText(/영문, 숫자, 특수문자를 각 1개 이상/)).toBeInTheDocument();
     expect(calls("/user")).toHaveLength(0);
   });
 

@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from services.email import (
     build_approval_email,
+    build_billing_failed_email,
     build_rejection_email,
     send_email,
 )
@@ -27,6 +28,16 @@ def test_rejection_email_format():
     assert "반려" in subject
     assert "서류 불충분" in html
     assert "재신청" in html
+
+
+def test_subjects_carry_our_service_name():
+    """메일 제목 머리 = 우리 서비스 이름(세션 569 — 네이버가 보낸 것으로 오인될 옛 이름을 바꿈)"""
+    subjects = [
+        build_approval_email("u@test.com")[0],
+        build_rejection_email("u@test.com", "사유")[0],
+        build_billing_failed_email("u@test.com")[0],
+    ]
+    assert all(s.startswith("[그집얼마] ") for s in subjects), subjects
 
 
 def test_rejection_email_xss_escape():

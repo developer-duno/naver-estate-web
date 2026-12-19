@@ -7,11 +7,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/refund" },
   openGraph: {
     url: "/refund",
-    title: "환불정책 | 2u부동산",
+    title: "환불정책 | 그집얼마",
     description: "유료 구독 이용권의 청약철회 및 환불 규정 안내 — 결제 후 7일 이내 미사용 시 전액 환불.",
     type: "website",
     // openGraph 를 직접 쓰면 root opengraph-image 상속이 끊긴다 → images 를 꼭 적는다(seo-metadata.md 룰 2)
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
 };
 

@@ -41,7 +41,7 @@ export default function AcquisitionResultCard({ result }: Props) {
         <CopyButton
           className="self-center"
           label="취득세 결과 복사"
-          text={`[2u부동산] 취득세 합계: ${fmt(total)}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
+          text={`[그집얼마] 취득세 합계: ${fmt(total)}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
         />
       </div>
 

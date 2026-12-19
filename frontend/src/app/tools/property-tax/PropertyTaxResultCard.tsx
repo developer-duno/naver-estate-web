@@ -182,7 +182,7 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
               </div>
               <CopyButton
                 label="보유세 결과 복사"
-                text={`[2u부동산] 보유세 ${showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : totalLabel}: ${result.grandTotal.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
+                text={`[그집얼마] 보유세 ${showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : totalLabel}: ${result.grandTotal.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
               />
             </div>
             <div className="text-2xl font-bold text-blue-900 mt-1">

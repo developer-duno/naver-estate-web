@@ -417,7 +417,7 @@ def mails(monkeypatch):
     """send_email 호출 기록 — 기본은 성공(True). result 를 바꾸면 실패를 흉내."""
     state = {"result": True, "calls": []}
 
-    def _fake(to, subject, html_body, sender_name="네이버부동산"):
+    def _fake(to, subject, html_body, sender_name="그집얼마"):
         state["calls"].append({"to": to, "subject": subject, "html": html_body, "sender_name": sender_name})
         return state["result"]
 
@@ -471,8 +471,8 @@ def test_reply_sends_mail_once_and_edit_does_not_resend(client, db, admin_header
     assert body["replied_at"] and body["status"] == "replied"
     assert len(mails["calls"]) == 1
     call = mails["calls"][0]
-    assert call["to"] == "secret@test.com" and call["sender_name"] == "2u부동산"
-    assert call["subject"] == "[2u부동산] 보내 주신 의견에 답장이 왔어요"
+    assert call["to"] == "secret@test.com" and call["sender_name"] == "그집얼마"
+    assert call["subject"] == "[그집얼마] 보내 주신 의견에 답장이 왔어요"
 
     res2 = client.patch(f"/api/admin/opinions/{r.id}", json={"reply": "고쳤어요(수정)"}, headers=admin_headers)
     assert res2.json()["mail_sent"] is False and res2.json()["reply"] == "고쳤어요(수정)"
@@ -573,7 +573,7 @@ def test_reply_email_escapes_original_and_reply():
     subject, html = build_opinion_reply_email(
         "a<b>@test.com", "<script>alert(1)</script>" + "가" * 300, '<a href="http://evil">눌러</a>',
     )
-    assert subject == "[2u부동산] 보내 주신 의견에 답장이 왔어요"
+    assert subject == "[그집얼마] 보내 주신 의견에 답장이 왔어요"
     assert "<script>" not in html and "&lt;script&gt;" in html
     assert '<a href="http://evil">' not in html and "&lt;a href=&quot;http://evil&quot;&gt;" in html
     assert "a&lt;b&gt;@test.com" in html
@@ -583,7 +583,7 @@ def test_reply_email_escapes_original_and_reply():
 
 
 def test_send_email_sender_name(monkeypatch):
-    """발신자 이름 인자 — 기본값은 그대로, 의견 메일만 2u부동산."""
+    """발신자 이름 인자 — 기본값은 우리 서비스 이름(세션 569), 인자를 주면 그 이름."""
     import email as email_pkg
     from email.header import decode_header, make_header
 
@@ -611,9 +611,9 @@ def test_send_email_sender_name(monkeypatch):
     monkeypatch.setenv("SMTP_PASS", "pw")
     monkeypatch.setattr(em.smtplib, "SMTP_SSL", _FakeSMTP)
     assert em.send_email("to@test.com", "제목", "<p>x</p>") is True
-    assert em.send_email("to@test.com", "제목", "<p>x</p>", sender_name="2u부동산") is True
+    assert em.send_email("to@test.com", "제목", "<p>x</p>", sender_name="다른이름") is True
     froms = [str(make_header(decode_header(email_pkg.message_from_string(m)["From"]))) for m in sent_msgs]
-    assert froms[0].startswith("네이버부동산") and froms[1].startswith("2u부동산")
+    assert froms[0].startswith("그집얼마 <") and froms[1].startswith("다른이름 <")
 
 
 # ══ 1년 정리(매일 03:50 정비 잡의 곁다리) ══

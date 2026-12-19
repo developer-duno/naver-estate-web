@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { AppIconArt } from "@/lib/app-icon-art";
 import { POSTS, getPostBySlug } from "../posts";
 
 /**
@@ -13,7 +14,7 @@ import { POSTS, getPostBySlug } from "../posts";
  * dynamicParams=false 인 [slug] 라우트라 generateStaticParams 로 빌드 시 정적 생성.
  */
 
-export const alt = "2u부동산 블로그";
+export const alt = "그집얼마 블로그";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -36,7 +37,7 @@ export default async function Image({
 }) {
   const { slug } = await params;
   const post = getPostBySlug(slug);
-  const title = post?.title ?? "2u부동산 블로그";
+  const title = post?.title ?? "그집얼마 블로그";
   const category = post?.category ?? "";
   const accent = CATEGORY_COLOR[category] ?? "#3b82f6";
 
@@ -56,25 +57,10 @@ export default async function Image({
       >
         {/* 상단: 브랜드 + 카테고리 */}
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <div
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 12,
-              background: "#3b82f6",
-              color: "white",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 30,
-              fontWeight: 700,
-              letterSpacing: -1,
-            }}
-          >
-            2u
-          </div>
+          {/* 앱 아이콘과 같은 그림(세션 569) */}
+          <AppIconArt size={56} rounded />
           <div style={{ fontSize: 30, fontWeight: 700, color: "#1f2937", letterSpacing: -1 }}>
-            2u부동산
+            그집얼마
           </div>
           {category ? (
             <div

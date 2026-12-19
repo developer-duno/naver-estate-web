@@ -1,4 +1,4 @@
-# 2u부동산 — 프론트엔드
+# 그집얼마 — 프론트엔드
 
 > **공인중개사 B2B 구독** 부동산 SaaS `2u.pe.kr` 의 Next.js 16 + TypeScript + Tailwind CSS 4 프론트엔드.
 

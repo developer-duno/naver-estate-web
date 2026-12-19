@@ -250,7 +250,7 @@ describe("공동명의 지분 — 재산세 줄·합계 이름표", () => {
     expect(screen.getByText("총 부담 (재산세 + 종부세 + 농특세)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 총 부담: /);
+    expect(writeText.mock.calls[0][0]).toMatch(/^\[그집얼마\] 보유세 총 부담: /);
   });
 });
 
@@ -288,7 +288,7 @@ describe("함께 가진 사람 · 부부 합계", () => {
     expect(screen.queryByText(/총 부담/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 부부 합계: /);
+    expect(writeText.mock.calls[0][0]).toMatch(/^\[그집얼마\] 보유세 부부 합계: /);
   });
 
   // 적대검증 🟠1(세션 535): 부부 특례 체크가 남은 채 2주택·법인으로 바꾸면 엔진은 특례를 안 쓴다(normalizeInput)
@@ -310,7 +310,7 @@ describe("함께 가진 사람 · 부부 합계", () => {
     expect(screen.queryByText("부부 공동명의 1주택자 특례 적용 (1인 합산 12억 공제)")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "보유세 결과 복사" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-    expect(writeText.mock.calls[0][0]).toMatch(/^\[2u부동산\] 보유세 총 부담: /);
+    expect(writeText.mock.calls[0][0]).toMatch(/^\[그집얼마\] 보유세 총 부담: /);
     expect(writeText.mock.calls[0][0]).not.toContain("부부 합계");
   });
 });
@@ -379,7 +379,7 @@ describe("PropertyTaxResultCard 결과 복사 버튼 (세션 265)", () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(writeText.mock.calls[0][0]).toBe(
-      "[2u부동산] 보유세 내가 내는 돈(지분 50%): 4,442,236원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.",
+      "[그집얼마] 보유세 내가 내는 돈(지분 50%): 4,442,236원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.",
     );
   });
 

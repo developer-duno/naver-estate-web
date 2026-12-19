@@ -41,8 +41,8 @@ const SITE_DESCRIPTION =
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_TITLE} | 2u부동산`,
-    template: "%s | 2u부동산",
+    default: `${SITE_TITLE} | 그집얼마`,
+    template: "%s | 그집얼마",
   },
   description: SITE_DESCRIPTION,
   alternates: {
@@ -53,11 +53,11 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "ko_KR",
-    siteName: "2u부동산",
+    siteName: "그집얼마",
     url: SITE_URL,
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -96,7 +96,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <WebSiteJsonLd
-          name="2u부동산"
+          name="그집얼마"
           url={SITE_URL}
           description={SITE_DESCRIPTION}
         />

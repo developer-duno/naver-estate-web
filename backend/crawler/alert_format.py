@@ -17,6 +17,7 @@ import os
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from config.site_urls import OLD_SITE_URLS, SITE_URL
 from crawler.plain_words import (
     action_words_for_job_type,
     explain_error,
@@ -104,7 +105,7 @@ def _admin_link(path: str) -> str:
     if not candidates:
         # ⚠ 이 분기는 운영에서 도달하지 않는다 — 라이브 backend/.env 는 FRONTEND_URL 을
         #    3값으로 갖고 있고(localhost + 2u.pe.kr + www), 아래 non_local 선택이
-        #    https://2u.pe.kr 을 고른다(세션 407 실측). 세션 407 적대검증이 "미설정이면
+        #    https://2u.pe.kr 을 골라 대표 주소로 바꾼다(세션 407 실측 · 569). 세션 407 적대검증이 "미설정이면
         #    텔레그램에서 /admin#freshness 가 링크가 아니라 봇 명령으로 렌더된다"고
         #    지적했으나 전제(미설정)가 운영과 달라 실무 영향 0 — 다음 세션이 같은 조사를
         #    반복하지 않도록 박아 둔다. dev/CI 에서만 경로가 그대로 나온다.
@@ -113,6 +114,8 @@ def _admin_link(path: str) -> str:
     # 모두 localhost 면 어쩔 수 없이 그대로 (dev 환경).
     non_local = [u for u in candidates if "localhost" not in u and "127.0.0.1" not in u]
     base = (non_local or candidates)[0]
+    if base in OLD_SITE_URLS:  # 환경값이 아직 옛 주소여도 링크는 대표 주소로(세션 569)
+        base = SITE_URL
     return f"{base}{path}"
 
 

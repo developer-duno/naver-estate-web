@@ -22,12 +22,14 @@ import threading
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from config.site_urls import SITE_URL
+
 logger = logging.getLogger(__name__)
 
 KST = ZoneInfo("Asia/Seoul")
 HOURLY_LIMIT = 20  # 새 의견 알림 시간당 상한
 ERROR_HOURLY_LIMIT = 10  # 처음 보는 오류 알림 시간당 상한(의견과 카운터가 따로다)
-ADMIN_URL = "https://2u.pe.kr/admin/opinions"
+ADMIN_URL = f"{SITE_URL}/admin/opinions"
 _MESSAGE_PREVIEW_CHARS = 150
 _ERROR_PREVIEW_CHARS = 100
 

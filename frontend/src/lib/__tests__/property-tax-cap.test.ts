@@ -2,9 +2,12 @@
  * 보유세 세부담 상한 자동 cap 테스트 (B-1a, 세션 384 근본수정).
  * 권위 출처: 종합부동산세법 §10(종부세 150%) + 지방세법 §110③(재산세 과세표준상한 5%).
  *
- * 세션 384 재검증 결과: 지방세법 §122 는 2023.3.14 개정으로 "주택의 경우 적용하지 아니한다"는
- * 단서가 신설돼 주택 재산세에는 적용되지 않는다(150% cap 은 종부세법 §10 소관, 종부세+농특세
- * 몫에만 적용). 재산세의 상한은 §110③ 과세표준상한제 — 단 부칙 <19230> 제15조로 2024 전부터 과세된 주택은
+ * 세션 568: 옛 시험은 「150% 는 종부세+농특세 몫에만」이라는 틀린 풀이를 그대로 단언하고 있어 법 식으로 다시 세웠다.
+ *   종부세법 §10: (올해 재산세 + 종부세) > (작년 재산세상당액 + 작년 종부세상당액) × 150% 이면 초과분의 종부세를 없앤다.
+ *   시행령 §5②: 작년 값 = 올해 집을 작년에도 가졌다고 보고 작년 법으로 다시 계산(과세표준상한·이 상한 빼고 · 작년 나이·보유기간).
+ *
+ * 지방세법 §122 는 2023.3.14 개정으로 "주택의 경우 적용하지 아니한다"는 단서가 신설돼 주택 재산세에는 적용되지 않는다.
+ * 재산세의 상한은 §110③ 과세표준상한제 — 단 부칙 <19230> 제15조로 2024 전부터 과세된 주택은
  * 2028년까지 종전 §122(105/110/130%)도 적용된다(세션 549 B50-2 · 맨 아래 describe).
  *
  * 세션 549 B50: 재산세 과세표준상한 식을 조문에서 다시 세움 (옛 「작년 과세표준 × 1.05」는 틀린 식이었다).
@@ -14,11 +17,10 @@
  *   기대값은 python 으로 따로 계산(세율표: 일반 3억 초과 0.4% − 63만, 특례 6천만 이하 0.05%).
  *
  * 케이스 설계:
- * - prevYearComprehensiveTax 미입력 → 종부세 cap 미적용, notes 에 "tax-burden-cap-150"
- * - prevYearComprehensiveTax 입력 + (종부세+농특세) > cap → cap 발동 (재산세는 별도, 영향 없음)
+ * - 작년 공시가격 미입력 → 150% 상한 미적용, notes 에 "tax-burden-cap-150" · 입력 → 걸리든 아니든 "tax-burden-cap-applied"
  * - prevYearPublishedPriceWon 미입력 → 재산세 cap 미적용, notes 에 "property-tax-base-cap-not-input"
  * - prevYearPublishedPriceWon 입력 + 재산세 과세표준 > cap → cap 발동 (세율 곱하기 전 단계)
- * - below-threshold 분기(종부세 0)에서는 재산세 과세표준상한만 유효, 종부세 150% cap 은 대상 자체가 없음
+ * - below-threshold 분기(올해 종부세 0)에서는 재산세 과세표준상한만 유효, 150% 상한으로 깎을 종부세가 없음
  */
 
 import { describe, it, expect } from "vitest";
@@ -36,43 +38,146 @@ function buildInput(over: Partial<PropertyTaxInput>): PropertyTaxInput {
   };
 }
 
-describe("종부세 세부담 상한 150% cap (종부세법 §10) — 미입력/0/음수", () => {
-  it("prevYearComprehensiveTax 미입력 → cap 미적용, notes 에 tax-burden-cap-150", () => {
-    const r = calculatePropertyTax(buildInput({}));
-    expect(r.notes).toContain("tax-burden-cap-150");
-    expect(r.notes).not.toContain("tax-burden-cap-applied");
-    // grandTotal = 재산세(cap 미입력, 원본) + 종부세+농특세(cap 미입력, 원본)
-    expect(r.grandTotal).toBe(r.uncappedGrandTotal);
-  });
-
-  it("prevYearComprehensiveTax 0 → cap 미적용 (가드)", () => {
-    const r = calculatePropertyTax(buildInput({ prevYearComprehensiveTax: 0 }));
-    expect(r.notes).toContain("tax-burden-cap-150");
-    expect(r.grandTotal).toBe(r.uncappedGrandTotal);
-  });
-
-  it("prevYearComprehensiveTax 음수 → cap 미적용 (가드)", () => {
-    const r = calculatePropertyTax(buildInput({ prevYearComprehensiveTax: -1_000_000 }));
-    expect(r.grandTotal).toBe(r.uncappedGrandTotal);
-  });
-});
-
-describe("종부세 세부담 상한 150% cap — 발동 케이스 (재산세는 영향 없음)", () => {
-  it("prevYearComprehensiveTax 1만원 → 종부세+농특세만 1.5만원으로 cap, 재산세는 그대로 더해짐", () => {
-    const r = calculatePropertyTax(buildInput({ prevYearComprehensiveTax: 10_000 }));
+// 기대값은 조문 식을 python 분수로 따로 계산했다(엔진 값을 옮긴 것이 아님).
+//   상한액 = (작년 재산세 + 작년 종부세) × 1.5 · 종부세' = max(0, min(종부세, 상한액 − 올해 재산세)) · 농특세 = 종부세' × 20%
+// 식 풀이 예 — 1주택 14억 → 18억(45세·3년):
+//   작년 재산세 = 14억 × 45% × 0.4% − 63만 = 1,890,000 · 작년 종부세 = (14억 − 12억) × 60% × 0.5% − 공제할 재산세 216,000 = 384,000
+//   상한액 = 2,274,000 × 1.5 = 3,411,000 · 올해 재산세 = (14억 × 45% + 8.1억 × 5%) × 0.4% − 63만 = 2,052,000
+//   종부세' = 3,411,000 − 2,052,000 = 1,359,000 (깎기 전 1,410,538) · 농특세 271,800 · 합 3,682,800
+// 홈택스 대조 2026-12-19(간이세액계산 · 우리 재산세를 「실제재산세」 칸에 넣음): 14억 → 18억 · 12억 → 16억 · 20억 → 30억(1주택 아님) ·
+//   지분 50% 28억 → 44억 = 종부세 1원 이내 · 농특세 같음 · 7억 → 13억 · 8.5억 → 14억(작년 재산세는 특례세율 없이 표준세율) = 같음. 나이·보유 경계 두 줄(14억 → 22억)만 갈림 — 까닭은 그 줄 주석.
+// 1주택 14억 → 18억 · 12억 → 16억 · 2주택 20억 → 30억은 블로그(property-tax-guide · property-tax-tool-guide)의 예시 숫자이기도 하다.
+const E = 100_000_000; // 1억
+describe("재산세 + 종부세 세부담 상한 150% (종부세법 §10 · 시행령 §5)", () => {
+  it.each([
+    // [이름, 올해 공시, 작년 공시, 주택 수, 1주택, 나이, 보유, 작년 재산세, 작년 종부세, 상한액, 올해 재산세, 종부세, 농특세, 합계, 깎기 전 합계]
+    ["1주택 14억 → 18억 걸림", 18 * E, 14 * E, 1, true, 45, 3, 1_890_000, 384_000, 3_411_000, 2_052_000, 1_359_000, 271_800, 3_682_800, 3_744_645],
+    // 작년 종부세가 0(공제 12억 이하)이던 집도 재산세 1,530,000 × 1.5 = 2,295,000 에 걸린다
+    ["1주택 12억 → 16억 · 작년 종부세 0 인데 걸림", 16 * E, 12 * E, 1, true, 45, 3, 1_530_000, 0, 2_295_000, 1_674_000, 621_000, 124_200, 2_419_200, 2_728_310],
+    ["1주택 10억 → 14억 안 걸림", 14 * E, 10 * E, 1, true, 45, 3, 1_170_000, 0, 1_755_000, 1_296_000, 451_886, 90_377, 1_838_263, 1_838_263],
+    ["2주택 20억 → 30억 걸림", 30 * E, 20 * E, 2, false, 0, 0, 4_170_000, 2_616_000, 10_179_000, 4_530_000, 5_649_000, 1_129_800, 11_308_800, 14_483_950],
+    ["2주택 14억 → 18억 안 걸림", 18 * E, 14 * E, 2, false, 0, 0, 2_730_000, 780_000, 5_265_000, 2_946_000, 2_145_308, 429_061, 5_520_369, 5_520_369],
+    // 작년 9억 이하라도 작년 재산세는 표준세율(서식 부표 ⑦): 7억 × 45% × 0.4% − 63만 = 630,000 (특례세율이면 472,500 → 종부세가 0 이 되는 옛 결함)
+    ["1주택 7억 → 13억 · 작년 재산세는 표준세율", 13 * E, 7 * E, 1, true, 45, 3, 630_000, 0, 945_000, 747_000, 198_000, 39_600, 984_600, 1_050_386],
+    ["1주택 8.5억 → 14억 · 작년 재산세는 표준세율", 14 * E, 8.5 * E, 1, true, 45, 3, 900_000, 0, 1_350_000, 1_026_000, 324_000, 64_800, 1_414_800, 1_605_291],
+    // 특례세율 경계(9억) 양옆: 작년 값이 이어진다 — 4.05억 × 0.4% − 63만 = 990,000 · 405,004,500 × 0.4% − 63만 = 990,018
+    ["1주택 9억 → 14억 · 경계", 14 * E, 9 * E, 1, true, 45, 3, 990_000, 0, 1_485_000, 1_116_000, 369_000, 73_800, 1_558_800, 1_682_949],
+    ["1주택 9억 1만원 → 14억 · 경계 바로 위", 14 * E, 900_010_000, 1, true, 45, 3, 990_018, 0, 1_485_027, 1_116_018, 369_009, 73_801, 1_558_828, 1_682_965],
+    // 재산세만으로 상한을 넘는다: 작년 8,600만 × 0.15% − 3만 = 99,000 → 148,500 < 올해 (9,000만 + 3,600만) × 0.15% − 3만 = 159,000 → 종부세만 0
+    ["1주택 2억 → 16억 · 재산세만으로 상한 초과", 16 * E, 2 * E, 1, true, 45, 3, 99_000, 0, 148_500, 159_000, 0, 0, 159_000, 1_562_366],
+    // 올해 60세(공제 20%)라도 작년엔 59세라 공제가 없다 → 작년 종부세 1,896,000 (1 을 안 빼면 1,516,800)
+    ["1주택 20억 → 30억 · 올해 60세(작년 59세)", 30 * E, 20 * E, 1, true, 60, 3, 2_970_000, 1_896_000, 7_299_000, 3_240_000, 4_059_000, 811_800, 8_110_800, 10_036_366],
+    ["1주택 20억 → 30억 · 올해 보유 5년(작년 4년)", 30 * E, 20 * E, 1, true, 45, 5, 2_970_000, 1_896_000, 7_299_000, 3_240_000, 4_059_000, 811_800, 8_110_800, 10_036_366],
+    // 홈택스는 작년에도 올해 나이·보유기간을 써서 종부세 1,207,801(작년 384,000 × 80% = 307,200 기준). 시행령 §5②2호는 작년 과세기준일 것이라 1,323,000 이 맞다
+    ["1주택 14억 → 22억 · 올해 60세(홈택스와 갈림)", 22 * E, 14 * E, 1, true, 60, 3, 1_890_000, 384_000, 3_411_000, 2_088_000, 1_323_000, 264_600, 3_675_600, 4_893_898],
+    ["1주택 14억 → 22억 · 올해 보유 5년(홈택스와 갈림)", 22 * E, 14 * E, 1, true, 45, 5, 1_890_000, 384_000, 3_411_000, 2_088_000, 1_323_000, 264_600, 3_675_600, 4_893_898],
+    // 경계를 안 넘으면 작년에도 같은 공제율: 66세·11년 = 30% + 40% = 70% → 1,896,000 × 30% = 568,800
+    ["1주택 20억 → 30억 · 66세·11년 걸림(공제율 그대로)", 30 * E, 20 * E, 1, true, 66, 11, 2_970_000, 568_800, 5_308_200, 3_240_000, 2_068_200, 413_640, 5_721_840, 5_788_638],
+    ["1주택 18억 → 15억 · 작년이 더 높아 안 걸림", 15 * E, 18 * E, 1, true, 45, 3, 2_610_000, 1_272_000, 5_823_000, 2_070_000, 576_000, 115_200, 2_761_200, 2_761_200],
+  ] as const)("%s", (_name, price, prev, houses, single, age, hold, prevProp, prevComp, capAmount, prop, comp, rural, total, uncapped) => {
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: price, prevYearPublishedPriceWon: prev, houses, isSingleHouseEligible: single, ageYears: age, holdYears: hold,
+    }));
+    expect(r.comprehensiveCapBasis).toEqual({ prevPropertyTax: prevProp, prevComprehensiveTax: prevComp, capAmount });
+    expect(r.propertyTax).toBe(prop);
+    expect(r.comprehensiveTax).toBe(comp);
+    expect(r.ruralTax).toBe(rural);
+    expect(r.totalTax).toBe(prop + comp);
+    expect(r.grandTotal).toBe(total);
+    expect(r.uncappedGrandTotal).toBe(uncapped);
+    expect(r.comprehensiveWasCapped).toBe(total < uncapped);
+    // 걸리든 아니든 「견줬다」 안내
     expect(r.notes).toContain("tax-burden-cap-applied");
     expect(r.notes).not.toContain("tax-burden-cap-150");
-    // grandTotal = propertyTax(원본) + min(comprehensiveTax+ruralTax, 15_000)
-    expect(r.grandTotal).toBe(r.propertyTax + 15_000);
-    expect(r.uncappedGrandTotal).toBeGreaterThan(r.grandTotal); // 원본은 cap 전이라 더 큼
+    // 종부세가 0 이 되면 「농특세 20%」 안내도 없다
+    expect(r.notes.includes("rural-tax-20")).toBe(rural > 0);
   });
 
-  it("prevYearComprehensiveTax 입력 + (종부세+농특세) ≤ cap → cap 발동 안 함", () => {
-    const r = calculatePropertyTax(buildInput({
-      prevYearComprehensiveTax: 100_000_000_000, // cap = 1500억 (말도 안 되게 큼 — 절대 발동 안 함)
-    }));
+  it.each([
+    ["미입력", undefined], ["0", 0], ["음수", -1], ["숫자 아님", NaN], ["한도(1조) 초과", 1_000_000_000_001],
+  ] as const)("작년 공시가격 %s → 상한 없음 · 미반영 안내 (종부세가 0 으로 사라지지 않는다)", (_name, prev) => {
+    const r = calculatePropertyTax(buildInput({ publishedPriceWon: 18 * E, prevYearPublishedPriceWon: prev }));
+    expect(r.comprehensiveTax).toBeGreaterThan(0);
     expect(r.grandTotal).toBe(r.uncappedGrandTotal);
-    expect(r.notes).toContain("tax-burden-cap-applied"); // cap 산식은 활성, 단지 미발동
+    expect(r.comprehensiveWasCapped).toBe(false);
+    expect(r.comprehensiveCapBasis).toBeUndefined();
+    expect(r.notes).toContain("tax-burden-cap-150");
+    expect(r.notes).not.toContain("tax-burden-cap-applied");
+  });
+
+  it("작년 재산세액(고지서)을 함께 넣어도 작년 총세액은 다시 계산한 값 · 올해 재산세는 옛 상한 뒤 값", () => {
+    // 올해 재산세 = min(2,052,000, 140만 × 130% = 1,820,000) · 공제할 재산세 = floor(1,820,000 × 648,000 / 2,610,000) = 451,862
+    // 종부세 = 1,920,000 − 451,862 = 1,468,138 ≤ 3,411,000 − 1,820,000 = 1,591,000 → 안 걸림
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 18 * E, prevYearPublishedPriceWon: 14 * E, prevYearPropertyTax: 1_400_000, taxYear: 2026,
+    }));
+    expect(r.propertyTax).toBe(1_820_000);
+    expect(r.comprehensiveCapBasis).toEqual({ prevPropertyTax: 1_890_000, prevComprehensiveTax: 384_000, capAmount: 3_411_000 });
+    expect(r.comprehensiveTax).toBe(1_468_138);
+  });
+
+  it("법인 단일세율 → §10 단서로 상한 없음 (작년 공시가격을 넣든 안 넣든 같은 안내)", () => {
+    // 30억 2주택: 18억 × 2.7% = 48,600,000 · 공제할 재산세 = floor(4,530,000 × 4,320,000 / 6,570,000) = 2,978,630 → 45,621,370
+    const flat = { publishedPriceWon: 30 * E, houses: 2 as const, isSingleHouseEligible: false, isCorporation: true };
+    const r = calculatePropertyTax(buildInput({ ...flat, prevYearPublishedPriceWon: 20 * E }));
+    expect(r.propertyTax).toBe(4_530_000);
+    expect(r.comprehensiveTax).toBe(45_621_370);
+    expect(r.grandTotal).toBe(r.uncappedGrandTotal);
+    expect(r.comprehensiveWasCapped).toBe(false);
+    expect(r.comprehensiveCapBasis).toBeUndefined();
+    for (const x of [r, calculatePropertyTax(buildInput(flat))]) {
+      expect(x.notes).toContain("tax-burden-cap-corp-excluded");
+      expect(x.notes).not.toContain("tax-burden-cap-applied");
+      expect(x.notes).not.toContain("tax-burden-cap-150");
+    }
+  });
+
+  it("법인 일반 누진세율 특례 → 상한 적용 (2주택 20억 → 30억 = 개인 2주택과 같은 11,308,800)", () => {
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 30 * E, prevYearPublishedPriceWon: 20 * E, houses: 2, isSingleHouseEligible: false,
+      isCorporation: true, corporationGeneralRateCategory: "public-charity-other",
+    }));
+    expect(r.comprehensiveCapBasis?.capAmount).toBe(10_179_000);
+    expect(r.grandTotal).toBe(11_308_800);
+    expect(r.comprehensiveWasCapped).toBe(true);
+    expect(r.notes).not.toContain("tax-burden-cap-corp-excluded");
+  });
+
+  it("부부 공동명의 1주택 특례 → 집 전체끼리 견줌 (지분 칸 50% 가 남아 있어도 14억 → 18억 = 3,682,800)", () => {
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 18 * E, prevYearPublishedPriceWon: 14 * E, ageYears: 45, holdYears: 3,
+      isSpouseJointSingleHouse: true, ownershipRatio: 0.5,
+    }));
+    expect(r.comprehensiveCapBasis).toEqual({ prevPropertyTax: 1_890_000, prevComprehensiveTax: 384_000, capAmount: 3_411_000 });
+    expect(r.grandTotal).toBe(3_682_800);
+  });
+
+  it("지분 50%(같은 세대) → 내 몫끼리 견줌 · 24억 → 36억", () => {
+    // 작년 내 몫: 재산세 3,690,000 ÷ 2 = 1,845,000 · 종부세(12억 − 9억) 509,295 → 상한 floor(2,354,295 × 1.5) = 3,531,442
+    // 올해 내 몫 재산세 4,014,000 ÷ 2 = 2,007,000 → 종부세 1,524,442 (깎기 전 2,432,566)
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 36 * E, prevYearPublishedPriceWon: 24 * E, ageYears: 60, holdYears: 10,
+      ownershipRatio: 0.5, coOwnerType: "same-household",
+    }));
+    expect(r.comprehensiveCapBasis).toEqual({ prevPropertyTax: 1_845_000, prevComprehensiveTax: 509_295, capAmount: 3_531_442 });
+    expect(r.propertyTax).toBe(2_007_000);
+    expect(r.comprehensiveTax).toBe(1_524_442);
+    expect(r.ruralTax).toBe(304_888);
+    expect(r.grandTotal).toBe(3_836_330);
+  });
+
+  it("지분 50%(다른 세대 · 1세대1주택 공제 12억) → 28억 → 44억 · 홈택스 대조 2026-12-19", () => {
+    // 작년 내 몫: 재산세 4,410,000 ÷ 2 = 2,205,000 · 종부세(14억 − 12억) 600,000 − 252,000 = 348,000 → 상한 2,553,000 × 1.5 = 3,829,500
+    // 올해 내 몫 재산세 2,403,000 → 종부세 1,426,500 (홈택스 1,426,501)
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 44 * E, prevYearPublishedPriceWon: 28 * E, ageYears: 45, holdYears: 3,
+      ownershipRatio: 0.5, coOwnerType: "other-household",
+    }));
+    expect(r.comprehensiveCapBasis).toEqual({ prevPropertyTax: 2_205_000, prevComprehensiveTax: 348_000, capAmount: 3_829_500 });
+    expect(r.propertyTax).toBe(2_403_000);
+    expect(r.comprehensiveTax).toBe(1_426_500);
+    expect(r.ruralTax).toBe(285_300);
+    expect(r.grandTotal).toBe(4_114_800);
   });
 });
 
@@ -142,7 +247,7 @@ describe("재산세 과세표준상한 — 발동 케이스 (기대값 = 조문 
   });
 });
 
-describe("below-threshold 분기 (종부세 0) — 재산세 과세표준상한만 유효, 종부세 150% cap 은 대상 없음", () => {
+describe("below-threshold 분기 (종부세 0) — 재산세 과세표준상한만 유효, 150% 상한으로 깎을 종부세 없음", () => {
   it("공시 1억 (종부세 0) — prevYearPublishedPriceWon 미입력 시 재산세 그대로", () => {
     const r = calculatePropertyTax(buildInput({ publishedPriceWon: 100_000_000 }));
     expect(r.branch).toBe("below-threshold");
@@ -165,21 +270,14 @@ describe("below-threshold 분기 (종부세 0) — 재산세 과세표준상한�
     expect(r.grandTotal).toBe(r.propertyTax);
   });
 
-  it("공시 1억 (종부세 0) — prevYearComprehensiveTax 를 입력해도 영향 없음 (종부세가 0이라 cap 대상 자체가 없음)", () => {
-    const withoutComp = calculatePropertyTax(buildInput({ publishedPriceWon: 100_000_000 }));
-    const withComp = calculatePropertyTax(buildInput({
-      publishedPriceWon: 100_000_000,
-      prevYearComprehensiveTax: 1,
-    }));
-    expect(withComp.branch).toBe("below-threshold");
-    expect(withComp.grandTotal).toBe(withoutComp.grandTotal); // 재산세만 있으므로 종부세 cap 무관
-  });
-});
-
-describe("uncappedGrandTotal 보존", () => {
-  it("cap 발동 시에도 uncappedGrandTotal 은 원본 산식 결과를 보존한다", () => {
-    const r = calculatePropertyTax(buildInput({ prevYearComprehensiveTax: 100_000 }));
-    expect(r.uncappedGrandTotal).toBe(r.propertyTax + r.comprehensiveTax + r.ruralTax);
+  it("공시 1억 (종부세 0) — 작년 공시 100만 → 재산세가 작년의 1.5배를 넘어도 재산세는 안 깎음 · 150% 안내 없음", () => {
+    // 작년 재산세 = 43만 × 0.1%(표준세율) = 430 → 1.5배 645 · 올해 = (43만 + 4,300만 × 5%) × 0.05% = 1,290 > 645 이지만 깎을 종부세가 없다
+    const r = calculatePropertyTax(buildInput({ publishedPriceWon: 100_000_000, prevYearPublishedPriceWon: 1_000_000 }));
+    expect(r.propertyTax).toBe(1_290);
+    expect(r.branch).toBe("below-threshold");
+    expect(r.grandTotal).toBe(r.propertyTax);
+    expect(r.comprehensiveCapBasis).toBeUndefined();
+    expect(r.notes).not.toContain("tax-burden-cap-applied");
   });
 });
 

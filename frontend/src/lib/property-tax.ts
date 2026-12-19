@@ -10,7 +10,7 @@
 import { validateAmount } from "./brokerage";
 import { normalizeInput } from "./property-tax-rules";
 import {
-  type PropertyTaxInput, type PropertyTaxResult, type PropertyTaxNoticeKey,
+  type PropertyTaxInput, type PropertyTaxResult, type PropertyTaxNoticeKey, type ComprehensiveTaxBurdenCapBasis,
   EMPTY_PROPERTY_TAX_RESULT,
 } from "./property-tax-types";
 import {
@@ -24,22 +24,33 @@ import {
 } from "./property-tax-brackets";
 
 /**
- * 종부세 세부담 상한 150% cap 적용 (종합부동산세법 §10) — 전년도 종부세+농특세가 양수일 때만 활성화.
- * 세션 384 근본수정: cap 대상을 grandTotal(재산세 포함)에서 종부세+농특세 몫으로 좁혔다
- * (지방세법 §122 는 "주택의 경우 적용하지 아니한다" — 재산세는 대상 아님, brackets.ts 주석 참조).
- * @returns { capped: cap 적용 후 comprehensivePlusRural, wasCapped, capNote }
+ * 종부세 세부담 상한 (종합부동산세법 §10 · 시행령 §5) — (올해 재산세 + 종부세)가 작년 총세액상당액의 150% 를 넘으면
+ * 넘는 만큼 종부세를 없앤다. 재산세 자체는 깎지 않으므로, 재산세만으로 상한을 넘으면 종부세가 0 이 될 뿐이다.
+ * 농특세는 비교에 넣지 않는다(깎고 남은 종부세의 20% 로 따로 낸다).
+ *
+ * 작년 총세액상당액(시행령 §5②) = 고지서 금액이 아니라, 올해 가진 집을 작년에도 가졌다고 보고 작년 법으로 다시 계산한 값.
+ * - 재산세 과세표준상한(지방세법 §110③)과 이 상한(§10)은 빼고 센다 → 작년 칸을 모두 비워 엔진을 한 번 더 부른다(그래서 다시 부르는 일은 한 번에서 끝난다).
+ * - 옛 세부담상한(종전 지방세법 §122)은 올해 재산세에는 반영하고 작년 값에서는 뺀다 — 시행령 부칙 <제35352호, 2025. 2. 28.> 제6조 ①②(2028년까지).
+ * - 작년 재산세는 1주택 특례세율(지방세법 §111의2) 없이 표준세율로 센다(공정시장가액비율 43~45% 는 그대로) — 시행규칙 별지 제35호서식 부표 ⑦ 「직전연도 표준세율 재산세액」.
+ *   홈택스 대조 2026-12-19(1세대1주택): 작년 7억 → 630,000(상한 945,000) · 작년 8.5억 → 900,000(상한 1,350,000).
+ * - 1세대1주택자는 작년 과세기준일의 나이·보유기간 → 1 씩 뺀다(시행령 §5②2호 「직전 연도 과세기준일 현재 연령 및 주택 보유기간」).
+ *   홈택스 간이계산은 작년에도 올해 나이·보유기간을 써서, 올해 막 60세·5년 같은 경계를 넘은 집은 우리보다 종부세가 적게 나온다(2026-12-19 대조) → 법 글자대로 둔다.
+ * - 특례주택 평균 공시가는 작년 값 칸이 없어 올해 값을 그대로 쓴다.
+ * - 2025년과 2026년은 공제액·공정시장가액비율·세율이 같아 같은 상수를 쓴다. 법이 바뀌는 해엔 작년 상수를 따로 둘 것.
  */
-function applyComprehensiveTaxBurdenCap(comprehensivePlusRural: number, prevYearComprehensiveTax: number | undefined): {
-  capped: number; wasCapped: boolean; capNote: PropertyTaxNoticeKey;
-} {
-  if (prevYearComprehensiveTax === undefined || prevYearComprehensiveTax <= 0) {
-    return { capped: comprehensivePlusRural, wasCapped: false, capNote: "tax-burden-cap-150" };
-  }
-  const cap = Math.floor(prevYearComprehensiveTax * COMPREHENSIVE_TAX_BURDEN_CAP_RATE);
-  if (comprehensivePlusRural <= cap) {
-    return { capped: comprehensivePlusRural, wasCapped: false, capNote: "tax-burden-cap-applied" };
-  }
-  return { capped: cap, wasCapped: true, capNote: "tax-burden-cap-applied" };
+function comprehensiveTaxBurdenCapBasis(input: PropertyTaxInput, prevYearPublishedPriceWon: number): ComprehensiveTaxBurdenCapBasis {
+  const prev = calculate({
+    ...input,
+    publishedPriceWon: prevYearPublishedPriceWon,
+    prevYearPublishedPriceWon: undefined, prevYearPropertyTax: undefined, prevYearSingleRate: undefined,
+    ageYears: Math.max(0, input.ageYears - 1),
+    holdYears: Math.max(0, input.holdYears - 1),
+  }, true);
+  return {
+    prevPropertyTax: prev.propertyTax,
+    prevComprehensiveTax: prev.comprehensiveTax,
+    capAmount: Math.floor((prev.propertyTax + prev.comprehensiveTax) * COMPREHENSIVE_TAX_BURDEN_CAP_RATE),
+  };
 }
 
 /**
@@ -48,6 +59,11 @@ function applyComprehensiveTaxBurdenCap(comprehensivePlusRural: number, prevYear
  * - 출력: 재산세 / 종부세 / 합계 / 농특세 / 총 부담 / 안내문 키
  */
 export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxResult {
+  return calculate(rawInput, false);
+}
+
+/** 계산 본체. standardRateOnly = 세부담 상한의 「작년 재산세」를 셀 때만 참 — 1주택 특례세율을 끈다(위 comprehensiveTaxBurdenCapBasis). */
+function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): PropertyTaxResult {
   // GATE 0: 입력 검증
   if (!validateAmount(rawInput.publishedPriceWon) || rawInput.publishedPriceWon === 0) {
     return EMPTY_PROPERTY_TAX_RESULT;
@@ -149,14 +165,14 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   notes.push(isSingleProperty ? "single-house-fair-market-ratio" : "fair-market-ratio-60");
   const rawPropertyTaxBase = Math.floor(input.publishedPriceWon * propertyFairMarketRatio);
   // 재산세 과세표준상한 (지방세법 §110③ + 시행령 §109의2) — 작년 공시가격 입력 시만 활성화 (세션 549 B50: 옛 「작년 과표 × 1.05」 → 법 식).
-  // 세율을 곱하기 전 "과세표준" 단계에 적용 (종부세 150% cap 과는 별개 층위 — brackets.ts 주석 참조).
+  // 세율을 곱하기 전 "과세표준" 단계에 적용 (재산세+종부세 150% 상한과는 별개 층위 — brackets.ts 주석 참조).
   const baseCap = applyPropertyTaxBaseCap(rawPropertyTaxBase, input.prevYearPublishedPriceWon, propertyFairMarketRatio);
   const propertyTaxBase = baseCap.cappedBase;
   notes.push(baseCap.wasCapped || input.prevYearPublishedPriceWon ? "property-tax-base-cap-applied" : "property-tax-base-cap-not-input");
   // §111의2 특례세율(SINGLE)은 "시가표준액 9억원 이하 주택에 한정" (지방세법 시행령 §110의2①).
   // FMR(§109 차등 공정시장가액비율)은 9억 초과도 45% 적용(게이트 없음)이라 별도 — 두 법령의 9억
   // 게이트가 다르므로 brackets 선택에만 게이트 적용. 9억 초과 1주택은 일반세율(GENERAL) 적용.
-  const useSingleRate = isSingleProperty && input.publishedPriceWon <= 900_000_000;
+  const useSingleRate = !standardRateOnly && isSingleProperty && input.publishedPriceWon <= 900_000_000;
   const propertyBrackets = useSingleRate ? PROPERTY_TAX_BRACKETS_SINGLE : PROPERTY_TAX_BRACKETS_GENERAL;
   const propertyResult = applyBracket(propertyTaxBase, propertyBrackets);
   // 1주택 특례(공정비율·특례세율) 판정은 집 전체 가격 그대로, 세액에만 지분을 곱한다(지방세법 §113 ③).
@@ -201,7 +217,7 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
   // 종부세 과세표준 0 = 공제 미만 (납부 의무 없음)
   if (comprehensiveTaxBase === 0) {
     notes.push("below-comprehensive-threshold");
-    // 세션 384 근본수정: 이 분기는 종부세가 0이라 종부세법 §10 150% cap 대상 자체가 없다.
+    // 이 분기는 올해 종부세가 0이라 종부세법 §10 상한으로 깎을 것이 없다.
     // 재산세는 이미 위 1단계에서 과세표준상한(§110③ · 시행령 §109의2)과 옛 세부담상한(2028년까지)이 반영된 propertyTax.
     notes.push("consult-experts");
     return {
@@ -284,20 +300,34 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
       notes.push("hold-period-precision-warn");
     }
   }
-  const comprehensiveTax = Math.max(0, comprehensiveTaxAfterPropertyCredit - comprehensiveTaxCredit);
+  const uncappedComprehensiveTax = Math.max(0, comprehensiveTaxAfterPropertyCredit - comprehensiveTaxCredit);
 
-  // ===== 5단계: 농어촌특별세 (종부세액 × 20%) =====
+  // ===== 5단계: 세부담 상한 150% (종부세법 §10 · 시행령 §5) =====
+  // 올해 재산세는 과세표준상한·옛 세부담상한까지 반영된 내 몫 propertyTax(시행령 §5①1호 · 부칙 제35352호 제6조 ①).
+  // 작년 세금은 작년 공시가격으로 다시 계산하므로 그 칸이 비면 상한을 걸지 않는다. 법인 단일세율은 §10 단서로 제외.
+  const prevPublished = input.prevYearPublishedPriceWon;
+  let capBasis: ComprehensiveTaxBurdenCapBasis | undefined;
+  if (isCorp && !isCorpGeneral) {
+    notes.push("tax-burden-cap-corp-excluded");
+  } else if (prevPublished !== undefined && prevPublished > 0 && validateAmount(prevPublished)) {
+    capBasis = comprehensiveTaxBurdenCapBasis(input, prevPublished);
+    notes.push("tax-burden-cap-applied");
+  } else {
+    notes.push("tax-burden-cap-150");
+  }
+  const comprehensiveTax = capBasis
+    ? Math.max(0, Math.min(uncappedComprehensiveTax, capBasis.capAmount - propertyTax))
+    : uncappedComprehensiveTax;
+
+  // ===== 6단계: 농어촌특별세 (상한 뒤 종부세액 × 20%) =====
   const ruralTax = Math.floor(comprehensiveTax * RURAL_TAX_RATE);
   if (ruralTax > 0) notes.push("rural-tax-20");
-
-  const uncappedGrandTotal = propertyTax + comprehensiveTax + ruralTax;
-  // 세션 384 근본수정: 150% cap 은 종부세+농특세 몫에만 적용 (종합부동산세법 §10 — brackets.ts 주석 참조).
-  // 재산세(propertyTax)는 위 1단계에서 이미 과세표준상한·옛 세부담상한이 반영돼 있어 여기선 그대로 더한다.
-  const cap = applyComprehensiveTaxBurdenCap(comprehensiveTax + ruralTax, input.prevYearComprehensiveTax);
-  notes.push(cap.capNote);
   notes.push("consult-experts");
-  const grandTotal = propertyTax + cap.capped;
+
+  const uncappedGrandTotal = propertyTax + uncappedComprehensiveTax + Math.floor(uncappedComprehensiveTax * RURAL_TAX_RATE);
   const totalTax = propertyTax + comprehensiveTax;
+  const grandTotal = totalTax + ruralTax;
+  const comprehensiveWasCapped = comprehensiveTax < uncappedComprehensiveTax;
 
   return {
     branch: isCorp ? "corporation" : (isSingleComprehensive ? "single-house" : "multi-house"),
@@ -309,8 +339,9 @@ export function calculatePropertyTax(rawInput: PropertyTaxInput): PropertyTaxRes
     totalTax, ruralTax,
     grandTotal,
     uncappedGrandTotal,
-    wasCapped: baseCap.wasCapped || oldCapApplied || cap.wasCapped,
-    comprehensiveWasCapped: cap.wasCapped,
+    wasCapped: baseCap.wasCapped || oldCapApplied || comprehensiveWasCapped,
+    comprehensiveWasCapped,
+    comprehensiveCapBasis: capBasis,
     effectiveRate: effectivePublished > 0 ? grandTotal / effectivePublished : 0,
     appliedRate: { property: propertyResult.rate, comprehensive: compResult.rate, propertyFairMarketRatio },
     notes,

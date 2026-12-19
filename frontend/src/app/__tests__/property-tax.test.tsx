@@ -120,6 +120,27 @@ describe("/tools/property-tax 페이지", () => {
     expect(screen.queryByText("2,070,000원")).not.toBeInTheDocument();
   });
 
+  // 세션 568: 「작년 공시가격」 한 칸으로 재산세+종부세 1.5배 상한까지 — 옛 「전년도 종부세+농특세 합계」 칸은 없앴다
+  it("작년 공시가격 140000(만원) → 18억 1주택 합계 3,682,800원 · 1.5배 문구 · 옛 종부세 칸 없음 · 초기화하면 사라짐", () => {
+    renderPage();
+    const fill = () => {
+      fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "180000" } });
+      fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+    };
+    const capLine = () => screen.queryByText(/재산세와 종부세를 더한 세금이 작년의 1\.5배를 넘어/);
+    fill();
+    expect(screen.queryByLabelText(/전년도 종부세/)).not.toBeInTheDocument();
+    expect(capLine()).not.toBeInTheDocument();
+    expect(screen.getByText("⚠ 재산세 + 종부세 세부담 상한 150% 미반영 (작년 공시가격 미입력)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("작년 공시가격 (만원, 선택)"), { target: { value: "140000" } });
+    expect(capLine()).toBeInTheDocument();
+    expect(screen.getByText("3,682,800원")).toBeInTheDocument();
+    expect(screen.getByText("✓ 재산세 + 종부세 세부담 상한 150% 자동 반영")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }));
+    fill();
+    expect(capLine()).not.toBeInTheDocument();
+  });
+
   // 세션 549 B50-2: 작년 재산세액 20(만원) = 200,000원 → 5억 1주택 260,000원이 옛 상한 110% 인 220,000원으로 (2028년까지)
   it("작년 재산세액 20(만원) → 5억 1주택 재산세 260,000원 → 220,000원 (옛 세부담상한 · 과세연도 2026)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -135,7 +156,7 @@ describe("/tools/property-tax 페이지", () => {
       expect(screen.queryByText("260,000원")).not.toBeInTheDocument();
       expect(screen.getByText("✓ 옛 재산세 세부담상한 자동 반영")).toBeInTheDocument();
       // 재산세 상한만 걸렸으니 종부세 150% 줄은 없다 (검사관 🟠1)
-      expect(screen.queryByText(/세부담 상한 150% cap 적용/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/작년의 1\.5배를 넘어/)).not.toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
@@ -294,10 +315,10 @@ describe("/tools/property-tax 페이지", () => {
     });
   });
 
-  // 세션 549 검사관 M9: 초기화가 작년 칸 셋(종부세·공시가격·재산세액)을 비우는지
-  it("초기화 버튼 — 작년 종부세·작년 공시가격·작년 재산세액 칸도 빈값으로", () => {
+  // 세션 549 검사관 M9: 초기화가 작년 칸 둘(공시가격·재산세액)을 비우는지
+  it("초기화 버튼 — 작년 공시가격·작년 재산세액 칸도 빈값으로", () => {
     renderPage();
-    const labels = ["전년도 종부세+농특세 합계 (만원, 선택)", "작년 공시가격 (만원, 선택)", "작년 재산세액 (만원, 선택)"];
+    const labels = ["작년 공시가격 (만원, 선택)", "작년 재산세액 (만원, 선택)"];
     fireEvent.change(screen.getByLabelText("공시가격 (만원)"), { target: { value: "50000" } });
     for (const l of labels) fireEvent.change(screen.getByLabelText(l), { target: { value: "30" } });
     for (const l of labels) expect((screen.getByLabelText(l) as HTMLInputElement).value).toBe("30");

@@ -9,7 +9,6 @@ interface Props {
   isSingleHouseEligible: boolean;
   ageYears: number;
   holdYears: number;
-  prevYearComprehensiveTaxManwon: number;
   prevYearPublishedManwon: number;
   prevYearPropertyTaxManwon: number;
   prevYearSingleRate: boolean;
@@ -31,7 +30,6 @@ interface Props {
   onIsSingleHouseEligibleChange: (v: boolean) => void;
   onAgeYearsChange: (v: number) => void;
   onHoldYearsChange: (v: number) => void;
-  onPrevYearComprehensiveTaxManwonChange: (v: number) => void;
   onPrevYearPublishedManwonChange: (v: number) => void;
   onPrevYearPropertyTaxManwonChange: (v: number) => void;
   onPrevYearSingleRateChange: (v: boolean) => void;
@@ -56,14 +54,14 @@ const RADIO_LABEL_CLASS =
 export default function PropertyTaxInputs(props: Props) {
   const {
     publishedManwon, houses, isSingleHouseEligible, ageYears, holdYears,
-    prevYearComprehensiveTaxManwon, prevYearPublishedManwon, prevYearPropertyTaxManwon,
+    prevYearPublishedManwon, prevYearPropertyTaxManwon,
     prevYearSingleRate, prevYearSingleRateVisible,
     excludedHouses, ownershipPercent, coOwnerType, isCorporation, isSpouseJointSingleHouse,
     corporationGeneralRateCategory, specialHouses, specialHousesRateApply, isReligiousSpecial,
     holdPeriodSpecialMode, originalAcquisitionYear,
     onPublishedManwonChange, onHousesChange, onIsSingleHouseEligibleChange,
     onAgeYearsChange, onHoldYearsChange,
-    onPrevYearComprehensiveTaxManwonChange, onPrevYearPublishedManwonChange, onPrevYearPropertyTaxManwonChange,
+    onPrevYearPublishedManwonChange, onPrevYearPropertyTaxManwonChange,
     onPrevYearSingleRateChange, onExcludedHousesChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
     onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
@@ -213,26 +211,6 @@ export default function PropertyTaxInputs(props: Props) {
       )}
 
       <div>
-        <label htmlFor="prevYearComprehensiveTaxManwon" className="block text-sm font-medium text-gray-700 mb-1.5">
-          전년도 종부세+농특세 합계 (만원, 선택)
-        </label>
-        <input
-          id="prevYearComprehensiveTaxManwon"
-          type="number"
-          inputMode="numeric"
-          autoComplete="off"
-          min={0}
-          value={prevYearComprehensiveTaxManwon || ""}
-          onChange={(e) => onPrevYearComprehensiveTaxManwonChange(Number(e.target.value) || 0)}
-          placeholder="예: 100 (100만원 = 작년 종합부동산세+농어촌특별세 합계, 재산세 제외)"
-          className={INPUT_CLASS}
-        />
-        <p className="mt-1 text-xs text-gray-500">
-          입력하시면 종합부동산세법 §10 의 <strong>세부담 상한 150% cap</strong>이 자동 적용됩니다 (올해 종부세+농특세가 작년의 1.5배를 넘지 않도록 자동 제한). 재산세는 별도 상한(아래)이 적용되므로 여기엔 <strong>종부세+농특세만</strong> 입력해 주세요. 비워두면 cap 미적용.
-        </p>
-      </div>
-
-      <div>
         <label htmlFor="prevYearPublishedManwon" className="block text-sm font-medium text-gray-700 mb-1.5">
           작년 공시가격 (만원, 선택)
         </label>
@@ -248,7 +226,10 @@ export default function PropertyTaxInputs(props: Props) {
           className={INPUT_CLASS}
         />
         <p className="mt-1 text-xs text-gray-500">
-          부동산 공시가격 알리미에서 작년 가격 확인. 입력하시면 지방세법 §110③ 의 <strong>재산세 과세표준상한</strong>이 자동 적용됩니다 (올해 재산세 과세표준이 「작년 공시가격 × 올해 공정시장가액비율 + 올해 과세표준의 5%」를 넘지 않도록 제한). 비워두면 상한 미적용.
+          부동산 공시가격 알리미에서 작년 가격 확인. 입력하시면 두 가지 상한이 함께 적용됩니다. ① <strong>재산세 과세표준상한</strong>(지방세법 §110③) — 올해 재산세 과세표준이 「작년 공시가격 × 올해 공정시장가액비율 + 올해 과세표준의 5%」를 넘지 않도록 제한. ② <strong>재산세 + 종부세 1.5배 상한</strong>(종합부동산세법 §10) — 두 세금의 합이 작년의 1.5배를 넘으면 넘는 만큼 종부세를 깎음. 작년 세금은 이 칸으로 자동 계산하니 고지서를 찾지 않으셔도 됩니다. 비워두면 두 상한 모두 미적용.
+          <span className="block mt-1">
+            집이 둘 이상이면 위 「공시가격」 칸에 넣은 집들의 작년 공시가격을 같은 기준으로(합계를 넣으셨으면 작년 합계) 넣으세요. 작년엔 갖고 있지 않던 집도 작년 공시가격을 넣습니다. 작년에 없던 새 집(신축)이 있으면 작년 공시가격이 없으니 이 칸을 비워 두세요 (상한 없이 계산합니다).
+          </span>
         </p>
       </div>
       <div>

@@ -85,7 +85,7 @@ export function computeHoldYears(acquisitionDate: string, transferDate: string):
 // 근거: 소득세법 시행령 §167의3①12의2·§167의10①12의2 (보유 2년 이상 · 2026-05-09까지 양도, 또는 그날까지 계약·허가 신청한 유예분).
 // 경고는 중과가 실제로 걸리는 경우에만: generalBranch 가 다주택·조정지역(houses ≥ 2 && 양도시 조정)일 때 넣는
 // 「multi-heavy-suspended」 자리를 경고로 바꿔 끼운다 → 1주택·비조정·미등기·양도차손엔 그 안내가 없어 경고도 없고,
-// 「2026-05-09 이전 양도분, 중과 0」 상자가 경고 옆에 같이 떠서 반대 말을 하지도 않는다.
+// 「지난 양도분 신고용 — 2026-05-09까지 양도분, 중과 0」 상자가 경고 옆에 같이 떠서 반대 말을 하지도 않는다.
 export function calculateTransferTax(input: TransferInput): TransferResult {
   const result = calculateCore(input);
   if (input.exemptionOverride !== "force-exclude" || input.transferDate <= EXEMPTION_END_DATE) return result;

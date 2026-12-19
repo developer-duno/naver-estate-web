@@ -229,7 +229,7 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
       grandTotal: propertyTax,
       uncappedGrandTotal: propertyTax,
       wasCapped: baseCap.wasCapped || oldCapApplied,
-      comprehensiveWasCapped: false,
+      comprehensiveWasCapped: false, comprehensiveCapCut: 0,
       prevYearTaxRecalc, // 공시 9억 이하에서만 생긴다 → 개인은 공제 9억 이상이라 늘 종부세가 0인 이 갈래
       effectiveRate: effectivePublished > 0 ? propertyTax / effectivePublished : 0,
       appliedRate: { property: propertyResult.rate, comprehensive: 0, propertyFairMarketRatio },
@@ -327,7 +327,8 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
   const uncappedGrandTotal = propertyTax + uncappedComprehensiveTax + Math.floor(uncappedComprehensiveTax * RURAL_TAX_RATE);
   const totalTax = propertyTax + comprehensiveTax;
   const grandTotal = totalTax + ruralTax;
-  const comprehensiveWasCapped = comprehensiveTax < uncappedComprehensiveTax;
+  const comprehensiveCapCut = uncappedComprehensiveTax - comprehensiveTax;
+  const comprehensiveWasCapped = comprehensiveCapCut > 0;
 
   return {
     branch: isCorp ? "corporation" : (isSingleComprehensive ? "single-house" : "multi-house"),
@@ -340,7 +341,7 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
     grandTotal,
     uncappedGrandTotal,
     wasCapped: baseCap.wasCapped || oldCapApplied || comprehensiveWasCapped,
-    comprehensiveWasCapped,
+    comprehensiveWasCapped, comprehensiveCapCut,
     comprehensiveCapBasis: capBasis,
     effectiveRate: effectivePublished > 0 ? grandTotal / effectivePublished : 0,
     appliedRate: { property: propertyResult.rate, comprehensive: compResult.rate, propertyFairMarketRatio },

@@ -42,10 +42,10 @@ describe("/tools/transfer-tax 페이지", () => {
 });
 
 // 세션 549 B43·B43-2: 한시배제 모드 옆 글 = 결정 원문 그대로 · 그 뒤 날짜에 강제 적용을 고르면 결과 아래 경고(계산은 그대로).
-// 경고는 중과가 실제로 걸리는 다주택·양도시 조정지역에만 · 옆에 「2026-05-09 이전 양도분, 중과 0」 상자가 같이 뜨지 않는다.
+// 경고는 중과가 실제로 걸리는 다주택·양도시 조정지역에만 · 옆에 「지난 양도분 신고용 — 2026-05-09까지 양도분, 중과 0」 상자가 같이 뜨지 않는다.
 describe("/tools/transfer-tax 한시배제 적용 모드 (B43)", () => {
   const WARN_TITLE = "양도일이 한시배제 기간(2026-05-09까지) 뒤입니다";
-  const SUSPENDED_TITLE = "한시배제 (2026-05-09 이전 양도분, 중과 0)";
+  const SUSPENDED_TITLE = "한시배제 (지난 양도분 신고용 — 2026-05-09까지 양도분, 중과 0)";
 
   function fillForcedCase(transferDate: string, multiRegulated = true) {
     render(<TransferTaxToolPage />);

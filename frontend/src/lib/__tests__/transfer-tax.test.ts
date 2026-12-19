@@ -522,7 +522,7 @@ describe("강제 적용 + 한시배제 끝난 뒤 양도일 → 경고 안내 (B
     expect(forced.totalTax).toBe(autoOnEnd.totalTax);
   });
 
-  // B43-2: 경고가 뜨면 「2026-05-09 이전 양도분, 중과 0」 안내(multi-heavy-suspended)와 같이 뜨지 않는다(그 자리를 바꿔 낌).
+  // B43-2: 경고가 뜨면 「지난 양도분 신고용 — 2026-05-09까지 양도분, 중과 0」 안내(multi-heavy-suspended)와 같이 뜨지 않는다(그 자리를 바꿔 낌).
   it("경고가 뜬 결과엔 multi-heavy-suspended 가 없고, 안내 순서 자리는 그대로", () => {
     const forced = calculateTransferTax({ ...multi, transferDate: "2026-05-10", exemptionOverride: "force-exclude" });
     const onEnd = calculateTransferTax({ ...multi, transferDate: "2026-05-09", exemptionOverride: "force-exclude" });

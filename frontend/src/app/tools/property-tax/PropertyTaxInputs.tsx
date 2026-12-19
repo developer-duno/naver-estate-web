@@ -183,7 +183,7 @@ export default function PropertyTaxInputs(props: Props) {
               placeholder="예: 65 (60세+ 20% / 65세+ 30% / 70세+ 40%)"
               className={INPUT_CLASS}
             />
-            <p className="mt-1 text-xs text-gray-500">60세 미만은 연령 세액공제 없음 (한도 80%)</p>
+            <p className="mt-1 text-xs text-gray-500">올해 6월 1일 기준. 60세 미만은 연령 세액공제 없음 (한도 80%)</p>
           </div>
           <div>
             <label htmlFor="holdYears" className="block text-sm font-medium text-gray-700 mb-1.5">
@@ -201,7 +201,7 @@ export default function PropertyTaxInputs(props: Props) {
               placeholder="예: 10 (5년+ 20% / 10년+ 40% / 15년+ 50%)"
               className={INPUT_CLASS}
             />
-            <p className="mt-1 text-xs text-gray-500">5년 미만은 보유 세액공제 없음 (연령+보유 합산 한도 80%)</p>
+            <p className="mt-1 text-xs text-gray-500">올해 6월 1일 기준. 5년 미만은 보유 세액공제 없음 (연령+보유 합산 한도 80%)</p>
           </div>
         </>
       ) : (

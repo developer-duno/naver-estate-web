@@ -79,7 +79,7 @@ const NOTICE_MESSAGES: Record<TransferNoticeKey, { title: string; body: string; 
   },
   "multi-heavy-suspended": {
     tone: "info",
-    title: "한시배제 (2026-05-09 이전 양도분, 중과 0)",
+    title: "한시배제 (지난 양도분 신고용 — 2026-05-09까지 양도분, 중과 0)",
     body:
       "보유 2년 이상 다주택은 2026-05-09까지 판 집에 중과를 빼고 표1 장특공을 적용할 수 있습니다(그날까지 계약하고 기한(4~6개월) 안에 판 집도 같음 · 소득세법 시행령 §167의3①12의2·§167의10①12의2). 그 밖의 양도는 +20%/+30%p 중과 부과.",
   },

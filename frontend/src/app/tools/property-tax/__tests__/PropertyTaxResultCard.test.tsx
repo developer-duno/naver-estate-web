@@ -15,7 +15,7 @@ function buildTestResult(over: Partial<PropertyTaxResult>): PropertyTaxResult {
     comprehensiveDeduction: 1_200_000_000, comprehensiveTaxBase: 0,
     comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
     totalTax: 1_000_000, ruralTax: 0, grandTotal: 1_000_000,
-    uncappedGrandTotal: 1_000_000, wasCapped: false, comprehensiveWasCapped: false,
+    uncappedGrandTotal: 1_000_000, wasCapped: false, comprehensiveWasCapped: false, comprehensiveCapCut: 0,
     effectiveRate: 0.001,
     appliedRate: { property: 0.0035, comprehensive: 0, propertyFairMarketRatio: 0.6 },
     notes: ["disclaimer"], ...over,
@@ -155,11 +155,11 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
     publishedPriceWon, houses: 1, isSingleHouseEligible: true, ageYears: 45, holdYears: 3, prevYearPublishedPriceWon,
   });
 
-  it("상한 걸림(14억 → 18억) → 합계 3,682,800원 + 깎기 전 금액 + 작년 세금 근거, 종부세·농특세 줄은 깎인 값", () => {
+  it("상한 걸림(14억 → 18억) → 합계 3,682,800원 + 깎은 종부세 + 깎기 전 총 부담 + 작년 세금 근거, 종부세·농특세 줄은 깎인 값", () => {
     render(<PropertyTaxResultCard result={calc(1_800_000_000, 1_400_000_000)} />);
     expect(screen.getByText("3,682,800원")).toBeInTheDocument();
     const line = screen.getByText(CAP_LINE);
-    expect(line).toHaveTextContent("넘는 만큼 종부세를 깎았습니다 (깎기 전 3,744,645원)");
+    expect(line).toHaveTextContent("넘는 만큼 종부세 51,538원을 깎았습니다 — 농특세까지 61,845원 줄었습니다 (깎기 전 총 부담 3,744,645원)");
     expect(screen.getByText(/작년 세금은 작년 공시가격으로 다시 계산한 값/)).toHaveTextContent(
       "재산세 1,890,000원 + 종부세 384,000원 (1.5배 = 3,411,000원)");
     // 줄을 더하면 합계가 된다: 2,052,000 + 1,359,000 + 271,800
@@ -167,9 +167,22 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
     expect(screen.queryByText(/cap|원본/)).not.toBeInTheDocument();
   });
 
-  it("재산세만으로 1.5배를 넘음(2억 → 16억) → 「종부세를 모두 깎았습니다」", () => {
+  it("재산세만으로 1.5배를 넘음(2억 → 16억) → 「종부세 …원을 모두 깎았습니다」", () => {
     render(<PropertyTaxResultCard result={calc(1_600_000_000, 200_000_000)} />);
-    expect(screen.getByText(CAP_LINE)).toHaveTextContent("종부세를 모두 깎았습니다 (깎기 전 1,562,366원)");
+    expect(screen.getByText(CAP_LINE)).toHaveTextContent("1.5배를 넘어, 종부세 1,169,472원을 모두 깎았습니다 — 농특세까지 1,403,366원 줄었습니다 (깎기 전 총 부담 1,562,366원)");
+  });
+
+  // 지분 화면은 합계 이름이 「내가 내는 돈」 → 깎기 전 금액도 같은 이름으로 부른다(「총 부담」이 섞이면 집 전체로 읽힌다)
+  it("지분 50% · 상한 걸림(28억 → 44억) → 「깎기 전 내가 내는 돈」 · 「총 부담」 없음", () => {
+    const result = calculatePropertyTax({
+      publishedPriceWon: 4_400_000_000, houses: 1, isSingleHouseEligible: true, ageYears: 45, holdYears: 3,
+      prevYearPublishedPriceWon: 2_800_000_000, ownershipRatio: 0.5,
+    });
+    expect(result.comprehensiveWasCapped).toBe(true);
+    render(<PropertyTaxResultCard result={result} ownershipPercent={50} />);
+    expect(screen.getByText(CAP_LINE)).toHaveTextContent(
+      `종부세 ${result.comprehensiveCapCut.toLocaleString()}원을 깎았습니다 — 농특세까지 ${(result.uncappedGrandTotal - result.grandTotal).toLocaleString()}원 줄었습니다 (깎기 전 내가 내는 돈 ${result.uncappedGrandTotal.toLocaleString()}원)`);
+    expect(screen.queryByText(/총 부담/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -180,8 +193,10 @@ describe("PropertyTaxResultCard 분기별 라벨 (4분기 × 누진세율 표기
     const result = calc(1_800_000_000, prev);
     expect(result.wasCapped).toBe(prev !== undefined);
     expect(result.comprehensiveWasCapped).toBe(false);
+    expect(result.comprehensiveCapCut).toBe(0);
     render(<PropertyTaxResultCard result={result} />);
     expect(screen.queryByText(CAP_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(/깎았습니다|깎기 전 총 부담/)).not.toBeInTheDocument();
   });
 
   it("법인 단일세율 안내 → 「법인 단일세율은 세부담 상한 없음」", () => {

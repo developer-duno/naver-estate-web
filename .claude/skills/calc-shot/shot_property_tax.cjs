@@ -1,5 +1,5 @@
 // 보유세 계산기 화면을 예시 입력으로 채워 결과 카드를 찍고 글자를 뽑는다(전/후 비교용 · 공개 화면).
-// 쓰는 법: PW_EXE=<chrome-headless-shell.exe> node shot_property_tax.cjs <주소 뿌리 예: https://2u.pe.kr> <저장 폴더> <이름표 예: before>
+// 쓰는 법: PW_EXE=<chrome-headless-shell.exe> node shot_property_tax.cjs <주소 뿌리 예: https://xn--2i0b17tjtjo6d.com> <저장 폴더> <이름표 예: before>
 const fs = require("fs");
 const { chromium } = require((process.env.PW_MODULES || "D:/naver-estate-web/frontend/node_modules") + "/playwright-core");
 const [base, outDir, tag, casesFile] = process.argv.slice(2);

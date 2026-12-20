@@ -32,6 +32,8 @@
 같은 Application 설정에서 **"Web 서비스 URL"** 에 아래 도메인을 **모두** 추가:
 
 ```
+https://xn--2i0b17tjtjo6d.com
+https://www.xn--2i0b17tjtjo6d.com
 https://2u.pe.kr
 https://www.2u.pe.kr
 http://localhost:3000
@@ -56,7 +58,7 @@ http://localhost:3100
 
 ## 4단계 — 확인
 
-재배포 후 https://2u.pe.kr/mibunyang → 분양 탭 → 우측 상단에 **"목록 | 지도"** 토글이
+재배포 후 https://xn--2i0b17tjtjo6d.com/mibunyang → 분양 탭 → 우측 상단에 **"목록 | 지도"** 토글이
 생기면 성공. "지도" 누르면 단지들이 핀으로 표시됩니다.
 
 (키가 틀렸거나 도메인 미등록이면 지도 영역에 "지도를 불러오지 못했습니다" 가 뜹니다.)

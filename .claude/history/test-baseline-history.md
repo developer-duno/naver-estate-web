@@ -57,3 +57,8 @@
 
 - FE Vitest 3290 → **3347** (Test Files 329 → 333) — main 커밋 26d58c73(#871 기준금리 3.25% 반영) 의 CI run 46400556633 Frontend CI 잡 `Test Files 333 passed · Tests 3347 passed`(2026-11-30 19:34 KST). +57 = #857 뒤 합친 PR(#860·#861·#862·#868·#869·#871 — `git log 4b10eacf..26d58c73`) 들의 신규 시험(PR별 몫은 안 셈).
 - BE pytest 3239 → **3292** — 같은 run 의 Backend CI 잡 `3292 passed, 8 skipped, 6 xfailed`(2026-11-30 19:36 KST). +53 = #783(cc0a60cf · 2026-10-31) 뒤 backend 를 건드린 커밋 15개(`git log cc0a60cf..26d58c73 --oneline -- backend | wc -l`)의 신규 시험(PR별 몫은 안 셈).
+
+## 세션 569 갱신 (2026-12-20)
+
+- FE Vitest 3,347 → **3,681** (Test Files 333 → 342) — main 716790f9(#928) run 50572162926. 세션 532(26d58c73 · run 46400556633) 이후 보유세 상한·여러 채·비밀번호 찾기·새 주소 시험 누적.
+- BE pytest 3,292 → **3,437** passed (8 → 9 skipped · 6 xfailed) — main a06c2b4b(#911) run 50573726571. 세션 532 이후 감시기·새 주소(CORS) 등 백엔드 변경 누적.

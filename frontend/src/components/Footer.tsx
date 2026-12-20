@@ -64,7 +64,7 @@ export default function Footer() {
               <ExternalLink aria-hidden="true" className="mt-0.5 h-4 w-4 flex-shrink-0" />
             </a>
             <a
-              href="https://sangga-one.vercel.app"
+              href="https://xn--o39a90bi5t73ggug.com"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-start justify-between gap-2 rounded-lg border border-brand-navy-line p-4 transition-colors hover:border-brand-orange"

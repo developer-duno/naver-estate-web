@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import { useSessionToken } from "@/hooks/useSessionToken";
+import { resetRequestErrorText } from "@/lib/password-reset-errors";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,30 +13,40 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/**
+ * 로그인한 사람도 이 화면을 연다(proxy) — 그 사람이 /login 을 누르면 첫 화면으로 밀리므로 단추 글과 가는 곳을 맞춘다.
+ * 따로 떼어 둔 까닭: 로그인 확인이 끝날 때 화면 전체를 다시 그리면, 그 전에 적은 이메일이 지워진다.
+ */
+function BackLink(props: Omit<ComponentProps<typeof Link>, "href" | "children">) {
+  const { sessionToken } = useSessionToken();
+  return sessionToken
+    ? <Link {...props} href="/">첫 화면으로 돌아가기</Link>
+    : <Link {...props} href="/login">로그인으로 돌아가기</Link>;
+}
+
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // 화면이 준비되기 전에 적은 글자는 email 상태에 없다 — 칸에 실제로 적힌 것을 보낸다
+    const address = String(new FormData(e.currentTarget).get("email")).trim();
+    setEmail(address);
     setError("");
     setLoading(true);
 
     try {
       const supabase = createClient();
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-        email.trim(),
-        { redirectTo: `${window.location.origin}/login` },
+        address,
+        { redirectTo: `${window.location.origin}/reset-password` },
       );
 
       if (resetError) {
-        setError(
-          resetError.message === "For security purposes, you can only request this after 60 seconds."
-            ? "보안상 60초 후에 다시 요청할 수 있습니다."
-            : "비밀번호 재설정 이메일 발송에 실패했습니다.",
-        );
+        setError(resetRequestErrorText(resetError));
       } else {
         setSent(true);
       }
@@ -54,11 +66,14 @@ export default function ForgotPasswordPage() {
           description={`${email}로 메일을 보냈을 거예요. 1시간 안에 도착합니다.`}
           action={
             <Button asChild variant="link" className="text-accent-blue">
-              <Link href="/login">로그인으로 돌아가기</Link>
+              <BackLink />
             </Button>
           }
         />
-        <p className="text-xs text-gray-500 mt-3 text-center">
+        <p className="text-xs text-gray-500 mt-3 text-center break-keep">
+          링크는 지금 이 기기, 이 브라우저에서 열어 주세요. 다른 곳에서 열면 비밀번호를 바꿀 수 없습니다.
+        </p>
+        <p className="text-xs text-gray-500 mt-2 text-center">
           등록된 이메일이면 메일이 도착합니다 (보안상 미등록 이메일도 동일 메시지가 표시됩니다).
         </p>
       </AuthLayout>
@@ -70,7 +85,7 @@ export default function ForgotPasswordPage() {
       title="비밀번호 재설정"
       description="가입 이메일로 재설정 링크를 보내드립니다"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4 break-keep">
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
@@ -81,6 +96,7 @@ export default function ForgotPasswordPage() {
           <Label htmlFor="reset-email">이메일</Label>
           <Input
             id="reset-email"
+            name="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -98,9 +114,7 @@ export default function ForgotPasswordPage() {
         </Button>
 
         <p className="text-center text-sm text-gray-500">
-          <Link href="/login" className="text-accent-blue hover:underline">
-            로그인으로 돌아가기
-          </Link>
+          <BackLink className="text-accent-blue hover:underline" />
         </p>
       </form>
     </AuthLayout>

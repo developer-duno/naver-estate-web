@@ -75,7 +75,7 @@ describe("Footer — 광고법 면책 조항", () => {
     expect(screen.queryByText(/에어코리아/)).not.toBeInTheDocument();
     const year = new Date().getFullYear();
     expect(
-      screen.getByText(`© ${year} 2u부동산 — 아파트·오피스텔 실거래가·공시가격 조회`),
+      screen.getByText(`© ${year} 그집얼마 — 아파트·오피스텔 실거래가·공시가격 조회`),
     ).toBeInTheDocument();
     expect(screen.queryByText(/공인중개사 업무 도구/)).not.toBeInTheDocument();
   });

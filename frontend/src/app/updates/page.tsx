@@ -8,15 +8,15 @@ const DESCRIPTION = "보내 주신 의견 중 답한 것·고친 것을 모아 �
 
 export const metadata: Metadata = {
   title: "고쳤습니다 — 보내 주신 의견과 답",
-  description: `2u부동산에 ${DESCRIPTION}`,
+  description: `그집얼마에 ${DESCRIPTION}`,
   alternates: { canonical: "/updates" },
   openGraph: {
     url: "/updates",
-    title: "고쳤습니다 — 보내 주신 의견과 답 | 2u부동산",
-    description: `2u부동산에 ${DESCRIPTION}`,
+    title: "고쳤습니다 — 보내 주신 의견과 답 | 그집얼마",
+    description: `그집얼마에 ${DESCRIPTION}`,
     type: "website",
     // openGraph 를 직접 쓰면 root opengraph-image 상속이 끊긴다 → images 를 꼭 적는다(seo-metadata.md 룰 2)
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
 };
 

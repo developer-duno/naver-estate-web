@@ -15,6 +15,8 @@ interface Props {
   publishedManwon: number;
   /** 공시가격(만원) 채움 콜백 */
   onFill: (publishedManwon: number) => void;
+  /** 집 여러 채 화면의 줄 이름(「집 2」) — 있으면 그 줄 안에 작게 그린다 (세션 569) */
+  homeName?: string;
 }
 
 /** 후보 단지 (즐겨찾기·비교·검색 결과 공통 최소 형태) */
@@ -39,7 +41,7 @@ function toPyeongLabel(m2: number): string {
  * 종부세 진입값과 재산세 내 몫을 계산하므로, 여기서는 price_median(호 전체)을 그대로 넘긴다. 지분율을 또 곱하면 제곱 축소 결함.
  * ownershipPercent > 0 이면 "호 전체 공시가" 경고 캡션만 띄운다.
  */
-export default function PropertyTaxComplexPicker({ ownershipPercent, publishedManwon, onFill }: Props) {
+export default function PropertyTaxComplexPicker({ ownershipPercent, publishedManwon, onFill, homeName }: Props) {
   const { favorites } = useFavorites();
   const { list: compareList } = useCompare();
 
@@ -125,8 +127,8 @@ export default function PropertyTaxComplexPicker({ ownershipPercent, publishedMa
   };
 
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-3">
-      <h3 className="text-sm font-medium text-gray-700">단지에서 공시가격 불러오기 (선택)</h3>
+    <section className={homeName ? "rounded-md border border-gray-200 bg-gray-50 p-3 space-y-3" : "rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-3"}>
+      <h3 className="text-sm font-medium text-gray-700">{homeName ? `${homeName} — 단지에서 공시가격 불러오기` : "단지에서 공시가격 불러오기 (선택)"}</h3>
       <p className="text-xs text-gray-500">
         단지와 평형을 고르면 국토교통부 공동주택 공시가격을 위 입력란에 자동으로 채웁니다.
       </p>
@@ -260,7 +262,7 @@ export default function PropertyTaxComplexPicker({ ownershipPercent, publishedMa
           </p>
           {ownershipPercent > 0 && (
             <p className="text-xs text-amber-700">
-              호 전체 공시가입니다 — 공동명의면 이 값은 그대로 두세요. 아래 칸에 넣은 지분만큼 재산세와 종부세를 계산합니다.
+              호 전체 공시가입니다 — 공동명의면 이 값은 그대로 두세요. {homeName ? "위 「내 지분」 칸에 넣은 만큼" : "아래 칸에 넣은 지분만큼"} 재산세와 종부세를 계산합니다.
             </p>
           )}
         </div>

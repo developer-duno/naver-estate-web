@@ -31,21 +31,21 @@ vi.mock("@supabase/ssr", () => ({
 
 describe("proxy — 잠긴 페이지(/pricing) 차단", () => {
   it("/pricing 요청은 홈으로 리다이렉트한다", async () => {
-    const res = await proxy(new NextRequest("https://2u.pe.kr/pricing"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/pricing"));
 
     expect([307, 308]).toContain(res.status);
-    expect(res.headers.get("location")).toBe("https://2u.pe.kr/");
+    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/");
   });
 
   it("하위 경로(/pricing/foo)도 홈으로 리다이렉트한다", async () => {
-    const res = await proxy(new NextRequest("https://2u.pe.kr/pricing/foo"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/pricing/foo"));
 
     expect([307, 308]).toContain(res.status);
-    expect(res.headers.get("location")).toBe("https://2u.pe.kr/");
+    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/");
   });
 
   it("로그인 후 잠긴 화면에 도달하지 않게 redirect 파라미터를 남기지 않는다", async () => {
-    const res = await proxy(new NextRequest("https://2u.pe.kr/pricing"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/pricing"));
 
     const location = res.headers.get("location") ?? "";
     expect(location).not.toContain("redirect");
@@ -53,17 +53,32 @@ describe("proxy — 잠긴 페이지(/pricing) 차단", () => {
   });
 
   it("이름이 겹치는 다른 경로(/pricing-x)는 리다이렉트하지 않는다", async () => {
-    const res = await proxy(new NextRequest("https://2u.pe.kr/pricing-x"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/pricing-x"));
 
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
   });
 
   it("무관한 공개 경로(/blog)는 리다이렉트하지 않는다", async () => {
-    const res = await proxy(new NextRequest("https://2u.pe.kr/blog"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/blog"));
 
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
+  });
+});
+
+describe("proxy — 새 주소·옛 주소 어느 쪽으로 들어와도 그 주소 안에서 보낸다 (세션 569)", () => {
+  // 옛 주소를 넘기기 전후로 두 주소가 함께 살아 있는 동안 주소가 섞이면 로그인 쿠키가 끊긴다.
+  it.each(["https://xn--2i0b17tjtjo6d.com", "https://2u.pe.kr"])("%s", async (origin) => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
+    supa.user = null;
+    const locked = await proxy(new NextRequest(`${origin}/pricing`));
+    const verify = await proxy(new NextRequest(`${origin}/verify`));
+    vi.unstubAllEnvs();
+
+    expect(locked.headers.get("location")).toBe(`${origin}/`);
+    expect(verify.headers.get("location")).toBe(`${origin}/login?redirect=%2Fverify`);
   });
 });
 
@@ -86,7 +101,7 @@ describe("proxy — 관리자 경로(/admin)는 user_id 로만 판정 (세션 41
     vi.stubEnv("ADMIN_USER_IDS", `other-id, ${OWNER_ID}`);
     supa.user = { id: OWNER_ID, email: "owner@test.com" };
 
-    const res = await proxy(new NextRequest("https://2u.pe.kr/admin"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/admin"));
 
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
@@ -98,10 +113,10 @@ describe("proxy — 관리자 경로(/admin)는 user_id 로만 판정 (세션 41
     vi.stubEnv("ADMIN_EMAIL", "boss@test.com");
     supa.user = { id: "impostor-id", email: "boss@test.com" };
 
-    const res = await proxy(new NextRequest("https://2u.pe.kr/admin/users"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/admin/users"));
 
     expect([307, 308]).toContain(res.status);
-    expect(res.headers.get("location")).toBe("https://2u.pe.kr/");
+    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/");
   });
 
   it("ADMIN_USER_IDS 미설정이면 전원 차단하고 서버 로그에 경고를 남긴다", async () => {
@@ -110,10 +125,10 @@ describe("proxy — 관리자 경로(/admin)는 user_id 로만 판정 (세션 41
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     supa.user = { id: OWNER_ID, email: "owner@test.com" };
 
-    const res = await proxy(new NextRequest("https://2u.pe.kr/admin"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/admin"));
 
     expect([307, 308]).toContain(res.status);
-    expect(res.headers.get("location")).toBe("https://2u.pe.kr/");
+    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/");
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("ADMIN_USER_IDS 미설정"));
   });
 
@@ -122,10 +137,10 @@ describe("proxy — 관리자 경로(/admin)는 user_id 로만 판정 (세션 41
     vi.stubEnv("ADMIN_USER_IDS", OWNER_ID);
     supa.user = null;
 
-    const res = await proxy(new NextRequest("https://2u.pe.kr/admin"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/admin"));
 
     expect([307, 308]).toContain(res.status);
-    expect(res.headers.get("location")).toBe("https://2u.pe.kr/login?redirect=%2Fadmin");
+    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/login?redirect=%2Fadmin");
   });
 });
 
@@ -140,7 +155,7 @@ describe("proxy — 단지 화면은 비로그인도 연다 (세션 481 공개 �
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
     supa.user = null;
 
-    const res = await proxy(new NextRequest("https://2u.pe.kr/complex/6139"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/complex/6139"));
 
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
@@ -151,10 +166,10 @@ describe("proxy — 단지 화면은 비로그인도 연다 (세션 481 공개 �
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
     supa.user = null;
 
-    const res = await proxy(new NextRequest("https://2u.pe.kr/verify"));
+    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/verify"));
 
     expect([307, 308]).toContain(res.status);
-    expect(res.headers.get("location")).toBe("https://2u.pe.kr/login?redirect=%2Fverify");
+    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/login?redirect=%2Fverify");
   });
 });
 
@@ -171,15 +186,15 @@ describe("proxy — 단지 번호 모양이 아니면 그리기 전에 404 (세�
   it.each(["abc", "12a", "123456789", "%20"])("/complex/%s → 찾을 수 없음 경로로 바꿔 보냄 · 세션 조회 0", async (no) => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test");
-    const res = await proxy(new NextRequest(`https://2u.pe.kr/complex/${no}`));
-    expect(rewriteOf(res)).toBe("https://2u.pe.kr/__complex-not-found");
+    const res = await proxy(new NextRequest(`https://xn--2i0b17tjtjo6d.com/complex/${no}`));
+    expect(rewriteOf(res)).toBe("https://xn--2i0b17tjtjo6d.com/__complex-not-found");
     expect(supa.calls).toBe(0);
   });
 
   it.each(["6139", "12345678"])("/complex/%s(숫자 1~8자리)는 그대로 통과", async (no) => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test");
-    const res = await proxy(new NextRequest(`https://2u.pe.kr/complex/${no}`));
+    const res = await proxy(new NextRequest(`https://xn--2i0b17tjtjo6d.com/complex/${no}`));
     expect(rewriteOf(res)).toBe("");
     expect(res.status).toBe(200);
     expect(supa.calls).toBe(1);
@@ -191,8 +206,8 @@ describe("proxy — 단지 번호 모양이 아니면 그리기 전에 404 (세�
     async (p) => {
       vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
       vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test");
-      const res = await proxy(new NextRequest(`https://2u.pe.kr${p}`));
-      expect(rewriteOf(res)).toBe("https://2u.pe.kr/__complex-not-found");
+      const res = await proxy(new NextRequest(`https://xn--2i0b17tjtjo6d.com${p}`));
+      expect(rewriteOf(res)).toBe("https://xn--2i0b17tjtjo6d.com/__complex-not-found");
       expect(supa.calls).toBe(0);
     },
   );
@@ -200,8 +215,33 @@ describe("proxy — 단지 번호 모양이 아니면 그리기 전에 404 (세�
   it.each(["/region", "/region/30200", "/region/30200/", "/region/30200/3020011800"])("%s(모양 맞음)는 그대로 통과", async (p) => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test");
-    const res = await proxy(new NextRequest(`https://2u.pe.kr${p}`));
+    const res = await proxy(new NextRequest(`https://xn--2i0b17tjtjo6d.com${p}`));
     expect(rewriteOf(res)).toBe("");
     expect(res.status).toBe(200);
+  });
+});
+
+describe("proxy — 로그인한 사람도 비밀번호 화면 둘은 연다 (세션 569)", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
+    supa.user = { id: "user-1" };
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    supa.user = null;
+  });
+
+  // 메일 링크는 로그인된 채로 도착한다 — 첫 화면으로 밀면 새 비밀번호를 정할 수 없다
+  it.each(["/reset-password?code=abc", "/forgot-password"])("%s 는 첫 화면으로 밀지 않는다", async (path) => {
+    const res = await proxy(new NextRequest(`https://2u.pe.kr${path}`));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it.each(["/login", "/signup"])("%s 는 지금처럼 첫 화면으로 보낸다", async (path) => {
+    const res = await proxy(new NextRequest(`https://2u.pe.kr${path}`));
+    expect([307, 308]).toContain(res.status);
+    expect(res.headers.get("location")).toBe("https://2u.pe.kr/");
   });
 });

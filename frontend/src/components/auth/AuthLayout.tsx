@@ -11,7 +11,7 @@ import { DataSourceBadges } from "@/components/pricing/DataSourceBadges";
 
 interface Props {
   title: string;
-  description?: string;
+  description?: ReactNode;
   children: ReactNode;
   hideBadges?: boolean;
 }

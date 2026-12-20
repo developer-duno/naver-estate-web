@@ -77,7 +77,7 @@ describe("메타", () => {
     expect((m.openGraph as { images: { url: string }[] }).images[0].url).toBe("/opengraph-image");
     expect(m.twitter).toMatchObject({ title: "햇살마을 실거래가·공시가격" });
     // 루트 layout 과 같은 사이트 칸(openGraph 를 직접 쓰면 상속이 끊긴다 — 적대🟡4)
-    expect(m.openGraph).toMatchObject({ siteName: "2u부동산", locale: "ko_KR" });
+    expect(m.openGraph).toMatchObject({ siteName: "그집얼마", locale: "ko_KR" });
   });
 
   it("robots — indexable 이면 index,follow / 아니면 noindex,follow (등급이 A 여도 indexable 이 기준)", () => {
@@ -128,10 +128,10 @@ describe("빵부스러기", () => {
   it("BreadcrumbList — 주소 있는 단계만(구글: 마지막 외 item 필수) · 절대 주소 · position 1부터", () => {
     const ld = breadcrumbJsonLd(complexCrumbs(makeSummary(), true)) as { itemListElement: Record<string, unknown>[] };
     expect(ld.itemListElement).toEqual([
-      { "@type": "ListItem", position: 1, name: "홈", item: "https://2u.pe.kr/" },
-      { "@type": "ListItem", position: 2, name: "유성구", item: "https://2u.pe.kr/region/30200" },
-      { "@type": "ListItem", position: 3, name: "봉명동", item: "https://2u.pe.kr/region/30200/3020011800" },
-      { "@type": "ListItem", position: 4, name: "햇살마을", item: "https://2u.pe.kr/complex/6139" },
+      { "@type": "ListItem", position: 1, name: "홈", item: "https://xn--2i0b17tjtjo6d.com/" },
+      { "@type": "ListItem", position: 2, name: "유성구", item: "https://xn--2i0b17tjtjo6d.com/region/30200" },
+      { "@type": "ListItem", position: 3, name: "봉명동", item: "https://xn--2i0b17tjtjo6d.com/region/30200/3020011800" },
+      { "@type": "ListItem", position: 4, name: "햇살마을", item: "https://xn--2i0b17tjtjo6d.com/complex/6139" },
     ]);
     for (const el of ld.itemListElement) expect(el.item).toBeTruthy();
   });

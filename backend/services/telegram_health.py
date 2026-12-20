@@ -25,8 +25,8 @@ import requests
 logger = logging.getLogger(__name__)
 
 API_BASE = "https://api.telegram.org"
-MAIL_SUBJECT = "[2u부동산] 텔레그램 알림 통로가 막혔어요"
-MAIL_SENDER_NAME = "2u부동산"
+MAIL_SUBJECT = "[그집얼마] 텔레그램 알림 통로가 막혔어요"
+MAIL_SENDER_NAME = "그집얼마"
 _TIMEOUT_SEC = 10
 
 # (부를 기능, 사람이 읽는 이름, 실패했을 때 짐작되는 까닭)

@@ -33,7 +33,7 @@ test("서버가 그린 첫 HTML — h1 단지명 1개 · title · canonical 자�
   expect(res.status()).toBe(200);
   const html = await res.text();
   expect(html.match(/<h1[\s>]/g) ?? []).toHaveLength(1);
-  expect(html).toContain("<title>거래적은단지 공시가격·관리비 | 2u부동산</title>");
+  expect(html).toContain("<title>거래적은단지 공시가격·관리비 | 그집얼마</title>");
   expect(html).toMatch(/<link rel="canonical" href="[^"]*\/complex\/200000"/);
   expect(html).toMatch(/<meta name="robots" content="noindex, follow"/);
   expect(html).toContain("한눈에 보기");

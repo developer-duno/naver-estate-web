@@ -71,7 +71,7 @@ export default function BrokerageResultCard({ result, taxType }: Props) {
         <CopyButton
           className="self-center"
           label="중개수수료 결과 복사"
-          text={`[2u부동산] 중개수수료 총 청구액: ${fmtWon(result.total)}\n※ 참고용 추정치입니다. 정확한 금액은 별도 확인을 권장합니다.`}
+          text={`[그집얼마] 중개수수료 총 청구액: ${fmtWon(result.total)}\n※ 참고용 추정치입니다. 정확한 금액은 별도 확인을 권장합니다.`}
         />
       </div>
 

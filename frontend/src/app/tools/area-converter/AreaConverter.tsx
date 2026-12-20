@@ -115,7 +115,7 @@ export default function AreaConverter() {
           <div className="mt-3 flex items-center justify-center gap-2">
             <CopyButton
               label="환산 결과 복사"
-              text={`[2u부동산] ${m2 || "-"}㎡ = ${pyeong || "-"}평\n※ 참고용 환산값입니다.`}
+              text={`[그집얼마] ${m2 || "-"}㎡ = ${pyeong || "-"}평\n※ 참고용 환산값입니다.`}
             />
             <button
               type="button"

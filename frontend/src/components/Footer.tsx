@@ -133,7 +133,7 @@ export default function Footer() {
             </Link>
           </nav>
           <p className="text-xs">
-            © {year} 2u부동산 — 아파트·오피스텔 실거래가·공시가격 조회
+            © {year} 그집얼마 — 아파트·오피스텔 실거래가·공시가격 조회
           </p>
         </div>
       </div>

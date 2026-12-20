@@ -58,7 +58,7 @@ def http(monkeypatch):
 def mails(monkeypatch):
     calls: list[dict] = []
 
-    def _fake(to, subject, html_body, sender_name="네이버부동산"):
+    def _fake(to, subject, html_body, sender_name="그집얼마"):
         calls.append({"to": to, "subject": subject, "html": html_body, "sender_name": sender_name})
         return True
 
@@ -94,8 +94,8 @@ def test_failure_sends_one_mail_to_sender_self(env, http, mails, method, answer,
     assert len(http["calls"]) == 2  # 하나가 실패해도 둘 다 본다
     assert len(mails) == 1
     mail = mails[0]
-    assert mail["to"] == "boss@test.com" and mail["sender_name"] == "2u부동산"
-    assert mail["subject"] == "[2u부동산] 텔레그램 알림 통로가 막혔어요"
+    assert mail["to"] == "boss@test.com" and mail["sender_name"] == "그집얼마"
+    assert mail["subject"] == "[그집얼마] 텔레그램 알림 통로가 막혔어요"
     label = "알림 봇 열쇠 확인" if method == "getMe" else "알림 받는 대화방 확인"
     assert label in mail["html"]
     joined_logs = " ".join(r.getMessage() for r in caplog.records)

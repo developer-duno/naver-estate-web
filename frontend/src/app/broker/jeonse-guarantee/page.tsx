@@ -15,11 +15,11 @@ export const metadata: Metadata = {
   alternates: { canonical: "/broker/jeonse-guarantee" },
   openGraph: {
     url: "/broker/jeonse-guarantee",
-    title: "전세보증 한도 계산 — HUG 전세보증금반환보증 | 2u부동산",
+    title: "전세보증 한도 계산 — HUG 전세보증금반환보증 | 그집얼마",
     description: DESCRIPTION,
     type: "website",
     // openGraph 직접 지정 시 root opengraph-image 자동 상속이 끊겨 브랜드 PNG og 를 명시(seo-metadata 룰 2)
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
 };
 

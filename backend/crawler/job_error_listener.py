@@ -24,6 +24,7 @@ import time
 
 from apscheduler.events import EVENT_JOB_ERROR, EVENT_JOB_MISSED
 
+from config.site_urls import OLD_SITE_URLS, SITE_URL
 from crawler.alert_format import _kst_stamp
 from crawler.plain_words import action_words_for_job, eul_reul, explain_error
 
@@ -143,6 +144,8 @@ def _admin_link(path: str) -> str:
         return path
     non_local = [u for u in candidates if "localhost" not in u and "127.0.0.1" not in u]
     base = (non_local or candidates)[0]
+    if base in OLD_SITE_URLS:  # 환경값이 아직 옛 주소여도 링크는 대표 주소로(세션 569)
+        base = SITE_URL
     return f"{base}{path}"
 
 

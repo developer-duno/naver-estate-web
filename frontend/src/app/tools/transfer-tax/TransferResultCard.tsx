@@ -77,7 +77,7 @@ export default function TransferResultCard({ result }: Props) {
               <div className="text-xs text-blue-700">산출세액 (지방소득세 별도 약 10%)</div>
               <CopyButton
                 label="양도세 결과 복사"
-                text={`[2u부동산] 양도세 산출세액: ${result.totalTax.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
+                text={`[그집얼마] 양도세 산출세액: ${result.totalTax.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
               />
             </div>
             <div className="text-2xl font-bold text-blue-900 mt-1">{result.totalTax.toLocaleString()}원</div>

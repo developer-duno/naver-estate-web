@@ -115,12 +115,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // 로그인 사용자가 /login, /signup, /forgot-password 접근 시 홈으로 리다이렉트
+  // 로그인 사용자가 /login, /signup 접근 시 홈으로 리다이렉트
   // /verify 는 인증 후만 접근 의도라 제외 (AUTH_REQUIRED_PATHS 에 포함)
-  const isAuthPage =
-    pathname === "/login" ||
-    pathname === "/signup" ||
-    pathname === "/forgot-password";
+  // 비밀번호 화면 둘(/forgot-password · /reset-password)도 제외 — 메일 링크는 로그인된 채로 도착하고,
+  // 로그인한 사람도 메일을 다시 요청할 수 있어야 한다.
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
   if (isAuthPage && user) {
     return NextResponse.redirect(new URL("/", request.url));
   }

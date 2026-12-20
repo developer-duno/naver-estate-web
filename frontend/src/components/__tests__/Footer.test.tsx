@@ -109,7 +109,7 @@ describe("Footer — 광고법 면책 조항", () => {
     });
     expect(sanggaLink).toHaveAttribute(
       "href",
-      "https://sangga-one.vercel.app",
+      "https://xn--o39a90bi5t73ggug.com",
     );
     expect(sanggaLink).toHaveAttribute("target", "_blank");
     expect(sanggaLink.getAttribute("rel")).toContain("noopener");

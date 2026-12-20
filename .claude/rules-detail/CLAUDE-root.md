@@ -17,7 +17,7 @@
 ## 아키텍처 그림
 
 ```
-[브라우저] → [Next.js (Vercel, 2u.pe.kr)]
+[브라우저] → [Next.js (Vercel, 그집얼마.com)]
                 ↓ API 호출 (NEXT_PUBLIC_API_URL)
            [Cloudflare Named Tunnel (api.2u.pe.kr)]
                 ↓

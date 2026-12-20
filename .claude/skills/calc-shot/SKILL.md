@@ -30,7 +30,7 @@ description: 계산기(/tools 의 보유세·양도세 등) 화면에 예시 값
 1. **사례를 정한다** — 바뀌는 사례 + **안 바뀌어야 하는 대조 사례**를 같이(원래 멀쩡하던 입력은 전/후가 같아야 한다). 예시는 지어낸 값만(손님 자료 금지). 기대값은 구현 지시서의 기대값 표에서 가져온다 — 화면이 낸 값을 정답으로 삼지 않는다.
 2. **「전」 = 운영 화면** (공개 계산기 — 로그인·쿼터와 무관)
    ```bash
-   PW_EXE=<chrome-headless-shell.exe> node .claude/skills/calc-shot/shot_property_tax.cjs https://2u.pe.kr <저장 폴더> before <사례.json> > <저장 폴더>/before.log 2>&1
+   PW_EXE=<chrome-headless-shell.exe> node .claude/skills/calc-shot/shot_property_tax.cjs https://xn--2i0b17tjtjo6d.com <저장 폴더> before <사례.json> > <저장 폴더>/before.log 2>&1
    ```
    `PW_EXE` = `ls C:/Users/user/AppData/Local/ms-playwright/` 의 `chromium_headless_shell-*/chrome-headless-shell-win64/chrome-headless-shell.exe`.
    브라우저 모듈은 기본 `D:/naver-estate-web/frontend/node_modules`(다른 곳이면 `PW_MODULES=<…/node_modules>`).

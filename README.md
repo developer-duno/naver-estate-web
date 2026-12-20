@@ -1,6 +1,6 @@
 # 그집얼마 (내 프로젝트) — 온보딩 지도 & 아키텍처 가이드
 
-> **공인중개사 B2B 구독** 부동산 SaaS `2u.pe.kr` (이 서비스)의 웹 모노레포 프로젝트입니다.  
+> **공인중개사 B2B 구독** 부동산 SaaS `그집얼마.com` (이 서비스)의 웹 모노레포 프로젝트입니다.  
 > 네이버 부동산 실시간 크롤링 및 단지·매물 데이터 분석, 정밀 세무·비교 도구를 제공합니다.
 
 ---
@@ -11,7 +11,7 @@
 flowchart TD
     User["사용자 (브라우저)"]
 
-    subgraph Frontend ["Next.js 16 (Vercel — 2u.pe.kr)"]
+    subgraph Frontend ["Next.js 16 (Vercel — 그집얼마.com)"]
         UI["App Router (31 라우트)"]
         CoreAPI["lib/api/core.ts\n(서킷 브레이커 & fetch 래퍼)"]
         DirectClient["lib/api-direct.ts\n(Supabase 직조회 폴백)"]

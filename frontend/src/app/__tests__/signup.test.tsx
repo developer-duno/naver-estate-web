@@ -91,4 +91,27 @@ describe("SignupPage", () => {
       );
     });
   });
+
+  // 규칙을 공용 함수로 뺐다(세션 569) — 화면 글자와 막는 차례가 그대로인지
+  it.each([
+    ["Strong1!@#", "Strong1!@", "비밀번호가 일치하지 않습니다."],
+    ["St1!", "St1!", "비밀번호는 8자 이상이어야 합니다."],
+    ["strongpw!@#", "strongpw!@#", "비밀번호는 영문, 숫자, 특수문자를 각 1개 이상 포함해야 합니다."],
+  ])("규칙에 어긋난 비밀번호(%s)는 가입을 보내지 않고 알린다", (password, confirm, text) => {
+    render(<SignupPage />);
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "test@example.com" } });
+    fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: password } });
+    fireEvent.change(screen.getByLabelText("비밀번호 확인"), { target: { value: confirm } });
+    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    fireEvent.click(screen.getByRole("button", { name: "가입 신청" }));
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(mockSignUp).not.toHaveBeenCalled();
+  });
+
+  it("비밀번호를 적으면 강도 글자가 보인다", () => {
+    render(<SignupPage />);
+    expect(screen.queryByText(/비밀번호 강도/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "Strong1!@#" } });
+    expect(screen.getByText("비밀번호 강도: 매우 강함")).toBeInTheDocument();
+  });
 });

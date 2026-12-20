@@ -13,7 +13,7 @@ export function organizationJsonLd() {
   return {
     "@type": "Organization",
     "@id": `${SITE_URL}/#organization`,
-    name: "2u부동산",
+    name: "그집얼마",
     url: SITE_URL,
     logo: `${SITE_URL}${ORGANIZATION_LOGO_PATH}`,
   };

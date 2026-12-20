@@ -1,6 +1,6 @@
 "use client";
 
-import type { PropertyTaxNoticeKey, PropertyTaxResult } from "@/lib/property-tax-types";
+import type { HomePropertyTax, PropertyTaxNoticeKey, PropertyTaxResult } from "@/lib/property-tax-types";
 
 type Tone = "info" | "warn" | "danger";
 
@@ -39,7 +39,7 @@ const NOTICE_MESSAGES: Record<PropertyTaxNoticeKey, { title: string; body: strin
     tone: "info",
     title: "공정시장가액비율 60% (일반)",
     body:
-      "본 계산기는 종부세 + 재산세(다주택 또는 1주택 미충족) 모두 공시가격 × 60%로 과세표준 산출. 1세대1주택자는 별도 차등 비율 자동 적용 (`single-house-fair-market-ratio` 안내 참조).",
+      "본 계산기는 종부세 + 재산세(다주택 또는 1주택 미충족) 모두 공시가격 × 60%로 과세표준 산출. 1세대1주택자는 별도 차등 비율 자동 적용 (「1세대1주택 공정시장가액비율 차등」 안내 참조).",
   },
   "single-house-fair-market-ratio": {
     tone: "info",
@@ -153,7 +153,7 @@ const NOTICE_MESSAGES: Record<PropertyTaxNoticeKey, { title: string; body: strin
     tone: "info",
     title: "합산배제 신청 주택 반영",
     body:
-      "종부세법 §8② / 시행령 §3(임대)·§4(사원용 등) — 임대등록·종교/사원용 등 합산배제 신청 주택은 종부세 산정에서 제외. 입력하신 합산배제 주택 수 만큼 빼고 종부세 산정 (재산세는 영향 없음).",
+      "종부세법 §8② / 시행령 §3(임대)·§4(사원용 등) — 임대등록·종교/사원용 등 합산배제 신청 주택은 종부세 산정에서 제외. 종부세 계산에서 체크하신 집의 공시가격·재산세·주택 수를 모두 뺍니다 (그 집의 재산세는 그대로 냅니다).",
   },
   "ownership-applied": {
     tone: "info",
@@ -227,7 +227,7 @@ const NOTICE_MESSAGES: Record<PropertyTaxNoticeKey, { title: string; body: strin
     tone: "warn",
     title: "⚠ 5종 특례주택 — 다주택자 자동 차단",
     body:
-      "PDF #12 — '1주택과 함께 5종 중 어느 하나의 주택을 소유한 경우' 1세대1주택자로 봄. 본인 보유 주택 수가 2주택 이상 (본 도구의 'houses' 입력 ≥2) 시 5종 특례주택 자격 없음 → 입력값 자동 무효. 본인 보유 주택을 1주택으로 줄이거나 합산배제(B-2) 신청 후 effectiveHouses=1 도달 시 활성화 가능.",
+      "PDF #12 — '1주택과 함께 5종 중 어느 하나의 주택을 소유한 경우' 1세대1주택자로 봅니다. 보유 주택수를 2주택 이상으로 고르면 이 계산기는 5종 특례주택 칸을 계산에 넣지 않습니다. 합산배제한 집을 빼고 한 채만 남아도 마찬가지로 9억 원을 공제해 계산합니다. 법으로는 남은 한 채가 1세대 1주택으로 인정되면 공제가 12억 원이라(종합부동산세법 시행령 §2의3②), 그때는 세금이 실제보다 많이 나올 수 있습니다.",
   },
   "special-houses-spouse-joint-priority": {
     tone: "warn",
@@ -305,9 +305,45 @@ const TONE_STYLES: Record<Tone, { container: string; title: string; body: string
 
 const TONE_ORDER: Record<Tone, number> = { danger: 0, warn: 1, info: 2 };
 
-export default function PropertyTaxNotices({ notes, prevYearTaxRecalc }: {
+/** 집 여러 채(세션 569) — 안내가 어느 집 이야기인지 앞에 적는다. 모든 집에 똑같이 해당하면 적지 않는다 */
+function homesLead(key: PropertyTaxNoticeKey, homes: HomePropertyTax[]): string {
+  const names = (pick: (h: HomePropertyTax) => boolean) =>
+    homes.flatMap((h, i) => (pick(h) ? [`집 ${i + 1}`] : [])).join("·");
+  const filled = (h: HomePropertyTax) => h.publishedPriceWon > 0;
+  const noPrevPublished = names((h) => filled(h) && !h.hasPrevPublished);
+  const noPrevTax = names((h) => filled(h) && !h.hasPrevTax);
+  const anyPrevPublished = homes.some((h) => filled(h) && h.hasPrevPublished);
+  const anyPrevTax = homes.some((h) => filled(h) && h.hasPrevTax);
+  switch (key) {
+    case "property-tax-base-cap-not-input":
+      return anyPrevPublished ? `${noPrevPublished}에 작년 공시가격이 없습니다. ` : "";
+    case "property-tax-base-cap-applied":
+      return noPrevPublished ? `${names((h) => filled(h) && h.hasPrevPublished)}에만 적용했습니다. ` : "";
+    case "property-tax-old-cap-not-input":
+      return anyPrevTax ? `${noPrevTax}에 작년 재산세액이 없습니다. ` : "";
+    case "property-tax-old-cap-applied":
+      return noPrevTax ? `${names((h) => filled(h) && h.hasPrevTax)}에만 적용했습니다. ` : "";
+    case "property-tax-old-cap-prev-recalculated":
+      return homes.flatMap((h, i) => (h.prevYearTaxRecalc
+        ? [`집 ${i + 1}: 작년 세금 ${h.prevYearTaxRecalc.from.toLocaleString()}원을 일반세율로 다시 계산하면 ${h.prevYearTaxRecalc.to.toLocaleString()}원입니다. `]
+        : [])).join("");
+    case "tax-burden-cap-150": {
+      const noPrice = names((h) => !h.excluded && !filled(h));
+      const noPrev = names((h) => !h.excluded && filled(h) && !h.hasPrevPublished);
+      return (noPrice ? `${noPrice}에 공시가격이 없습니다. ` : "") + (noPrev && anyPrevPublished ? `${noPrev}에 작년 공시가격이 없습니다. ` : "")
+        + "합산배제하지 않은 집 모두에 넣어야 이 상한을 계산합니다. ";
+    }
+    case "tax-burden-cap-applied":
+      return homes.some((h) => h.excluded) ? "합산배제한 집은 올해와 작년 모두 빼고 견주었습니다. " : "";
+    default:
+      return "";
+  }
+}
+
+export default function PropertyTaxNotices({ notes, prevYearTaxRecalc, homes }: {
   notes: PropertyTaxNoticeKey[];
   prevYearTaxRecalc?: PropertyTaxResult["prevYearTaxRecalc"]; // 「다시 계산」 안내에 원 단위 금액을 적는다 (세션 568)
+  homes?: HomePropertyTax[]; // 집 여러 채일 때만
 }) {
   if (notes.length === 0) return null;
   const sorted = [...notes].sort(
@@ -320,11 +356,12 @@ export default function PropertyTaxNotices({ notes, prevYearTaxRecalc }: {
         const styles = TONE_STYLES[msg.tone];
         const lead = key === "property-tax-old-cap-prev-recalculated" && prevYearTaxRecalc
           ? `작년 세금 ${prevYearTaxRecalc.from.toLocaleString()}원을 일반세율로 다시 계산하면 ${prevYearTaxRecalc.to.toLocaleString()}원입니다. `
-          : "";
+          : homes ? homesLead(key, homes) : "";
         return (
           <div key={key} className={styles.container} role="note">
             <p className={styles.title}>{msg.title}</p>
-            <p className={styles.body}>{lead + msg.body}</p>
+            {/* 본문의 **글자** 는 굵은 글씨로 */}
+            <p className={styles.body}>{(lead + msg.body).split("**").map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part))}</p>
           </div>
         );
       })}

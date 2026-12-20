@@ -249,8 +249,12 @@ export const MONTHLY_RENT_PRESETS: RangePreset[] = [
 ];
 
 /** 사이트 절대 URL — SEO 메타·canonical·sitemap·RSS 의 단일 진실 원천.
- *  NEXT_PUBLIC_SITE_URL 미설정 시 운영 도메인으로 fallback. */
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://2u.pe.kr";
+ *  NEXT_PUBLIC_SITE_URL 미설정 시 운영 도메인으로 fallback.
+ *  기계가 읽는 자리라 그집얼마.com 의 영문 꼴(xn--…)을 쓴다(세션 569). */
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://xn--2i0b17tjtjo6d.com";
+
+/** 사람이 읽는 홈페이지 주소 — 공유 그림처럼 글자로 보이는 자리에만 쓴다(링크에는 SITE_URL). */
+export const SITE_HOST_LABEL = "그집얼마.com";
 
 /** 네이버 지도 SDK 활성 여부 — Client ID 가 설정된 경우만 지도 토글 노출.
  *  미설정 시 SDK 미로드(mibunyang/layout.tsx) → 지도 토글 자체를 숨김(graceful degradation). */

@@ -1,18 +1,18 @@
 "use client";
 
-import type { PropertyTaxResult, CorporationGeneralRateCategory, SpecialHousesInput } from "@/lib/property-tax-types";
+import type { HomePropertyTax, PropertyTaxResult, CorporationGeneralRateCategory, SpecialHousesInput } from "@/lib/property-tax-types";
 import PropertyTaxNotices from "./PropertyTaxNotices";
 import CopyButton from "@/components/CopyButton";
 import { CO_OWNER_LABEL, type CoOwnerType } from "./PropertyTaxAdvancedFields";
 
 interface Props {
   result: PropertyTaxResult;
-  excludedHouses?: number;
   ownershipPercent?: number;
   coOwnerType?: CoOwnerType; // 「함께 가진 사람」 칸이 보일 때만 넘어온다 (세션 535)
   isSpouseJointSingleHouse?: boolean;
   corporationGeneralRateCategory?: CorporationGeneralRateCategory | "";
   specialHouses?: SpecialHousesInput;
+  invalidHomes?: string[]; // 공시가격이 음수이거나 너무 커서 계산하지 못한 집 이름 (집 여러 채일 때만)
 }
 
 // 5종 특례주택 카테고리 → 한글 짧은 라벨 (ResultCard 입력값 표시 행, 세션 112)
@@ -67,21 +67,36 @@ const COLOR_CLASS: Record<string, string> = {
   amber: "bg-amber-50 border-amber-200 text-amber-900",
 };
 
-export default function PropertyTaxResultCard({ result, excludedHouses, ownershipPercent, coOwnerType, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses }: Props) {
+/** 집 여러 채 — 재산세 줄 아래 집마다 짧은 줄의 이름 */
+function homeLabel(home: HomePropertyTax, index: number): string {
+  const name = `집 ${index + 1}`;
+  if (home.publishedPriceWon === 0) return `${name} · 공시가격이 비어 있음`;
+  const parts = [`${name} (${(home.rate * 100).toFixed(2).replace(/\.?0+$/, "")}% 구간)`];
+  if (home.ownershipRatio < 1) parts.push(`내 지분 ${parseFloat((home.ownershipRatio * 100).toFixed(2))}%`);
+  if (home.excluded) parts.push("합산배제");
+  return parts.join(" · ");
+}
+
+export default function PropertyTaxResultCard({ result, ownershipPercent, coOwnerType, isSpouseJointSingleHouse, corporationGeneralRateCategory, specialHouses, invalidHomes }: Props) {
   const branchInfo = BRANCH_TEXT[result.branch];
   const empty = result.branch === "empty";
   const showRural = result.ruralTax > 0;
   const showCompPropertyCredit = result.comprehensivePropertyTaxCredit > 0;
   const showCredit = result.comprehensiveTaxCredit > 0;
-  const showExcluded = !empty && (excludedHouses ?? 0) > 0;
+  // 집 여러 채(세션 569) — 엔진이 집마다 계산한 값으로만 판정한다. 합산배제는 집 여러 채 화면에만 있다
+  const homes = result.homes;
+  const excludedCount = homes?.filter((h) => h.excluded).length ?? 0;
+  // 공시가격이 빈 줄도 주택 수(세율)에는 들어간다 — 합산배제 체크한 빈 줄은 주택 수에서 빠지므로 뺀다
+  const blankHomes = homes?.flatMap((h, i) => (h.publishedPriceWon === 0 && !h.excluded ? [`집 ${i + 1}`] : [])).join("·");
+  const sharedHomes = homes?.some((h) => h.ownershipRatio < 1) ?? false;
   // 엔진이 지분을 실제로 쓴 때만(ownership-applied) — 법인·부부 특례면 지분 칸 값이 남아 있어도 엔진은 지분 1 로 계산한다
-  const showOwnership = !empty && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100
+  const showOwnership = !empty && !homes && ownershipPercent !== undefined && ownershipPercent > 0 && ownershipPercent < 100
     && result.notes.includes("ownership-applied");
   // 체크가 남아 있어도 2주택·법인이면 엔진은 부부 특례를 안 쓴다(normalizeInput) → 엔진 안내 열쇠로 같이 판정 (세션 536)
   const showSpouseJoint = !empty && isSpouseJointSingleHouse === true
     && result.notes.includes("spouse-joint-single-house-applied");
   // 합계 이름: 지분 화면 = 내가 내는 돈 · 부부 특례 = 부부 합계(세션 535 사장님 결정) · 그 밖 = 총 부담
-  const totalLabel = showOwnership ? "내가 내는 돈" : showSpouseJoint ? "부부 합계" : "총 부담";
+  const totalLabel = showOwnership || sharedHomes ? "내가 내는 돈" : showSpouseJoint ? "부부 합계" : "총 부담";
   const showCorpGeneral = !empty && result.branch === "corporation" && corporationGeneralRateCategory != null && corporationGeneralRateCategory !== "";
   // 5종 특례주택 표시 (count > 0 카테고리만, 행 폭증 방지)
   const specialEntries = !empty && specialHouses
@@ -90,17 +105,24 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
     : [];
   const showSpecialHouses = specialEntries.length > 0 && result.notes.includes("special-houses-applied");
 
+  const copyTotalLabel = showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : sharedHomes ? "내가 내는 돈(집마다 내 지분만큼)" : totalLabel;
+  const copyHomes = homes
+    ? `\n재산세 ${result.propertyTax.toLocaleString()}원 = ${homes.map((h, i) => `집 ${i + 1} ${h.propertyTax.toLocaleString()}원${h.excluded ? "(합산배제)" : ""}`).join(" + ")}`
+    : "";
+
   return (
     <section
       className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-3"
       aria-live="polite"
     >
       <div className={`rounded-md border px-3 py-2 text-sm ${COLOR_CLASS[branchInfo.color]}`}>
-        <strong>분기:</strong> {branchInfo.label}
+        {empty && invalidHomes?.length
+          ? `${invalidHomes.join("·")}의 공시가격을 확인해 주세요. 만원 단위이고, 음수이거나 너무 큰 값은 계산하지 않습니다.`
+          : <><strong>분기:</strong> {branchInfo.label}</>}
       </div>
-      {(showExcluded || showOwnership || showSpouseJoint || showCorpGeneral || showSpecialHouses) && (
+      {(excludedCount > 0 || showOwnership || showSpouseJoint || showCorpGeneral || showSpecialHouses) && (
         <div className="text-xs text-gray-600 space-y-0.5">
-          {showExcluded && <div>합산배제 신청: 제외 {excludedHouses}주택</div>}
+          {excludedCount > 0 && <div>합산배제 신고: {excludedCount}채를 종부세에서 뺌 (종부세 주택 수 {homes!.length - excludedCount}채)</div>}
           {showOwnership && (
             <div>
               공동명의 본인 지분: {ownershipPercent}%{coOwnerType && ` · 함께 가진 사람: ${CO_OWNER_LABEL[coOwnerType]}`}
@@ -136,11 +158,24 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
             <tbody>
               <tr>
                 <td className="py-1.5 text-gray-600">
-                  {formatPropertyRateLabel(result.appliedRate.property, "property", result.appliedRate.propertyFairMarketRatio)}
+                  {homes
+                    ? `재산세 (${homes.length}채를 따로 계산해 더함)`
+                    : formatPropertyRateLabel(result.appliedRate.property, "property", result.appliedRate.propertyFairMarketRatio)}
                   {showOwnership && ` · 내 지분 ${ownershipPercent}%`}
                 </td>
                 <td className="py-1.5 text-right whitespace-nowrap">{result.propertyTax.toLocaleString()}원</td>
               </tr>
+              {homes?.map((h, i) => (
+                <tr key={i} className="text-xs text-gray-500">
+                  <td className="py-1 pl-2">└ {homeLabel(h, i)}</td>
+                  <td className="py-1 text-right whitespace-nowrap">{h.propertyTax.toLocaleString()}원</td>
+                </tr>
+              ))}
+              {blankHomes && (
+                <tr className="text-xs text-amber-800">
+                  <td colSpan={2} className="py-1 pl-2">공시가격이 빈 {blankHomes}도 주택 수에 넣어 계산했습니다. 없는 집이면 그 줄을 지우세요.</td>
+                </tr>
+              )}
               <tr className={result.comprehensiveTax === 0 ? "text-gray-400" : ""}>
                 <td className="py-1.5">
                   {formatPropertyRateLabel(result.appliedRate.comprehensive, "comprehensive")}
@@ -182,7 +217,7 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
               </div>
               <CopyButton
                 label="보유세 결과 복사"
-                text={`[2u부동산] 보유세 ${showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : totalLabel}: ${result.grandTotal.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
+                text={`[그집얼마] 보유세 ${copyTotalLabel}: ${result.grandTotal.toLocaleString()}원${copyHomes}\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
               />
             </div>
             <div className="text-2xl font-bold text-blue-900 mt-1">
@@ -197,12 +232,12 @@ export default function PropertyTaxResultCard({ result, excludedHouses, ownershi
                   (깎기 전 {totalLabel} <span className="font-semibold">{result.uncappedGrandTotal.toLocaleString()}원</span>).
                 </p>
                 <p>
-                  작년 세금은 작년 공시가격으로 다시 계산한 값: 재산세 {result.comprehensiveCapBasis.prevPropertyTax.toLocaleString()}원 + 종부세 {result.comprehensiveCapBasis.prevComprehensiveTax.toLocaleString()}원 (1.5배 = {result.comprehensiveCapBasis.capAmount.toLocaleString()}원)
+                  작년 세금은 작년 공시가격으로 다시 계산한 값: 재산세 {result.comprehensiveCapBasis.prevPropertyTax.toLocaleString()}원 + 종부세 {result.comprehensiveCapBasis.prevComprehensiveTax.toLocaleString()}원 (1.5배 = {result.comprehensiveCapBasis.capAmount.toLocaleString()}원){excludedCount > 0 && " · 합산배제한 집은 빼고 견줌"}
                 </p>
               </div>
             )}
           </div>
-          <PropertyTaxNotices notes={result.notes} prevYearTaxRecalc={result.prevYearTaxRecalc} />
+          <PropertyTaxNotices notes={result.notes} prevYearTaxRecalc={result.prevYearTaxRecalc} homes={homes} />
         </>
       )}
     </section>

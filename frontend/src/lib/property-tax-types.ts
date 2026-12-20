@@ -143,7 +143,18 @@ export type PropertyTaxNoticeKey =
 
 export type HoldPeriodSpecialMode = "none" | "planned" | "applied";
 
+/** 집 여러 채 입력의 한 줄 (세션 569) — 공시가격·작년 공시가격은 집 전체, 작년 재산세액은 내 몫 */
+export interface PropertyTaxHome {
+  publishedPriceWon: number;          // 공시가격 (원, 집 전체). 0 = 아직 안 넣은 줄(세금 0 · 주택 수에는 들어감)
+  ownershipRatio?: number;            // 내 지분 (0 < x ≤ 1, 없으면 1)
+  excluded?: boolean;                 // 합산배제 신고한 집 — 재산세는 내고, 종부세(과세표준·주택 수·공제할 재산세·150% 상한)에서는 뺀다
+  prevYearPublishedPriceWon?: number; // 작년 공시가격 (원, 집 전체)
+  prevYearPropertyTax?: number;       // 작년 재산세액 (원, 내 몫)
+  prevYearSingleRate?: boolean;       // 작년엔 이 집을 1주택 특례세율로 냈는지 (시행령 §118 3호)
+}
+
 export interface PropertyTaxInput {
+  homes?: PropertyTaxHome[];      // 집 여러 채 (세션 569). 2개 이상일 때만 씀 — 그때는 아래 공시가격·주택 수·지분·합산배제·작년 값 대신 이 줄들로 계산한다
   publishedPriceWon: number;      // 공시가격 (원, 집 한 채 전체 — 공동명의면 지분은 ownershipRatio 로)
   houses: Houses;                 // 보유 주택 수 (3 = "3주택 이상" 의미)
   isSingleHouseEligible: boolean; // 1세대1주택자 여부 (공제 12억 + 특례세율)
@@ -174,7 +185,20 @@ export interface ComprehensiveTaxBurdenCapBasis {
   capAmount: number;                // 상한액 = floor((작년 재산세 + 작년 종부세) × 1.5)
 }
 
+/** 집 여러 채 결과의 한 줄 — 화면에 집마다 재산세를 적을 때 씀 (순서 = 넣은 줄 순서) */
+export interface HomePropertyTax {
+  publishedPriceWon: number;        // 넣은 공시가격 (0 = 빈 줄)
+  propertyTax: number;              // 내 몫 재산세
+  rate: number;                     // 적용된 재산세 누진세율
+  ownershipRatio: number;
+  excluded: boolean;
+  hasPrevPublished: boolean;        // 작년 공시가격을 넣었는지 (안내 글에 「집 N」을 적는 데 씀)
+  hasPrevTax: boolean;              // 작년 재산세액을 넣었는지
+  prevYearTaxRecalc?: { from: number; to: number };
+}
+
 export interface PropertyTaxResult {
+  homes?: HomePropertyTax[];      // 집 여러 채로 계산했을 때만 (세션 569) — 재산세 값들은 이 집들의 합
   branch: PropertyTaxBranch;
   // 재산세
   propertyTaxBase: number;        // 재산세 과세표준 = 공시 × 60%

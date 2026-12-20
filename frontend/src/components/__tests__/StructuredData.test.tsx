@@ -22,9 +22,9 @@ function renderJsonLd(props: Parameters<typeof BlogPostingJsonLd>[0]) {
 const BASE_PROPS = {
   headline: "전세가율 계산법과 활용",
   description: "전세가율 한 번에 이해.",
-  image: "https://2u.pe.kr/blog-hero/jeonse-ratio.webp",
+  image: "https://xn--2i0b17tjtjo6d.com/blog-hero/jeonse-ratio.webp",
   datePublished: "2026-05-02",
-  url: "https://2u.pe.kr/blog/jeonse-ratio",
+  url: "https://xn--2i0b17tjtjo6d.com/blog/jeonse-ratio",
   articleSection: "시세 분석",
 };
 
@@ -40,9 +40,9 @@ describe("BlogPostingJsonLd — 정상 케이스", () => {
     expect(data.inLanguage).toBe("ko-KR");
     expect(data.author["@type"]).toBe("Organization");
     expect(data.publisher["@type"]).toBe("Organization");
-    expect(data.author.name).toBe("2u부동산");
+    expect(data.author.name).toBe("그집얼마");
     // organization.url 은 SITE_URL 상수(constants.ts) — 운영 도메인으로 채워짐
-    expect(data.publisher.url).toBe("https://2u.pe.kr");
+    expect(data.publisher.url).toBe("https://xn--2i0b17tjtjo6d.com");
     expect(data.mainEntityOfPage["@id"]).toBe(BASE_PROPS.url);
     expect(data.mainEntityOfPage["@type"]).toBe("WebPage");
   });
@@ -98,7 +98,7 @@ describe("BlogPostingJsonLd — 엣지 케이스", () => {
 describe("organizationJsonLd — 로고(세션 549)", () => {
   it("logo = 사이트에 실제로 있는 앱 아이콘 절대 주소 · 그 파일이 public/ 에 있고 112×112 이상 PNG", () => {
     const org = organizationJsonLd();
-    expect(org.logo).toBe(`https://2u.pe.kr${ORGANIZATION_LOGO_PATH}`);
+    expect(org.logo).toBe(`https://xn--2i0b17tjtjo6d.com${ORGANIZATION_LOGO_PATH}`);
     // 없는 그림을 가리키지 않게 — manifest 앱 아이콘과 같은 주소 · public 파일이 실제로 있는지
     expect((manifest().icons ?? []).map((i) => i.src)).toContain(ORGANIZATION_LOGO_PATH);
     const file = readFileSync(join(process.cwd(), "public", ORGANIZATION_LOGO_PATH));

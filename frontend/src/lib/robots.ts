@@ -11,6 +11,7 @@ export const COMMON_DISALLOW = [
   "/login",
   "/signup",
   "/forgot-password",
+  "/reset-password",
   "/verify",
   "/compare",
   "/mibunyang/compare",
@@ -54,4 +55,27 @@ export default function robots(): MetadataRoute.Robots {
     sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/sitemaps/complexes.xml`, `${SITE_URL}/sitemaps/regions.xml`],
     host: SITE_URL,
   };
+}
+
+/**
+ * 다음(Daum) 웹마스터도구 소유 확인 줄 — 그집얼마.com 등록분(화면에 나가는 공개값 · 세션 569).
+ * Next 의 `app/robots.ts` 는 `#` 줄을 못 내서 `app/robots.txt/route.ts` 가 아래 글을 그대로 보낸다.
+ */
+export const DAUM_VERIFICATION =
+  "#DaumWebMasterTool:4bddf921e2719e48ac60c9093a991350d44a9b2007198b1520a823024f9222ee:ubzIveTGtsxhBV8rQHuYmA==";
+
+const toList = (v: string | string[] | undefined): string[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+/** robots() 를 robots.txt 글로 — 줄 꼴·순서는 Next 가 만들던 것과 같고, 맨 끝에 다음 확인 줄을 붙인다. */
+export function robotsText(): string {
+  const conf = robots();
+  const groups = [conf.rules].flat().map((r) =>
+    [
+      ...toList(r.userAgent).map((v) => `User-Agent: ${v}`),
+      ...toList(r.allow).map((v) => `Allow: ${v}`),
+      ...toList(r.disallow).map((v) => `Disallow: ${v}`),
+    ].join("\n"),
+  );
+  const tail = [`Host: ${conf.host}`, ...toList(conf.sitemap).map((v) => `Sitemap: ${v}`)].join("\n");
+  return `${[...groups, tail].join("\n\n")}\n\n${DAUM_VERIFICATION}\n`;
 }

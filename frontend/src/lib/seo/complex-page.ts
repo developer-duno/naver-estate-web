@@ -56,7 +56,7 @@ export function titleTail(s: PublicSummary): string {
 
 /**
  * 제목 단어 = 실제 있는 자료만(맹점🟡) — A: 실거래가 + (공시가격 있으면) 공시가격 / B·C: 공시가격·관리비 중 있는 것.
- * 아무것도 없으면 "단지 정보". + 꼬리. 템플릿 "%s | 2u부동산" 은 루트 layout.
+ * 아무것도 없으면 "단지 정보". + 꼬리. 템플릿 "%s | 그집얼마" 는 루트 layout.
  */
 export function complexTitle(s: PublicSummary): string {
   const hasOfficial = (s.official_price?.items ?? []).length > 0;
@@ -136,12 +136,12 @@ export function complexMetadata(s: PublicSummary): Metadata {
     openGraph: {
       type: "website",
       // 루트 layout 과 같은 값 — openGraph 를 직접 쓰면 루트의 site_name·locale 도 상속이 끊긴다(적대🟡4)
-      siteName: "2u부동산",
+      siteName: "그집얼마",
       locale: "ko_KR",
       title,
       description,
       url,
-      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+      images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
     },
     twitter: { card: "summary_large_image", title, description },
     robots: s.indexable ? { index: true, follow: true } : { index: false, follow: true },

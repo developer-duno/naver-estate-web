@@ -303,7 +303,7 @@ def test_admin_link_helper_still_resolves_operational_domain():
         "os.environ",
         {"FRONTEND_URL": "http://localhost:3000,https://2u.pe.kr"},
     ):
-        assert _admin_link("/admin#scheduler") == "https://2u.pe.kr/admin#scheduler"
+        assert _admin_link("/admin#scheduler") == "https://xn--2i0b17tjtjo6d.com/admin#scheduler"
 
 
 def test_job_error_alert_omits_admin_link():

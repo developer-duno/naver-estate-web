@@ -3,15 +3,15 @@ import PaidServicePausedNotice from "@/components/PaidServicePausedNotice";
 
 export const metadata: Metadata = {
   title: "이용약관",
-  description: "2u부동산 서비스 이용약관 — 서비스 내용·이용자 의무·면책·유료 서비스와 환불·약관 변경을 안내합니다.",
+  description: "그집얼마 서비스 이용약관 — 서비스 내용·이용자 의무·면책·유료 서비스와 환불·약관 변경을 안내합니다.",
   alternates: { canonical: "/terms" },
   openGraph: {
     url: "/terms",
-    title: "이용약관 | 2u부동산",
-    description: "2u부동산 서비스 이용약관 — 서비스 내용·이용자 의무·면책·유료 서비스와 환불·약관 변경을 안내합니다.",
+    title: "이용약관 | 그집얼마",
+    description: "그집얼마 서비스 이용약관 — 서비스 내용·이용자 의무·면책·유료 서비스와 환불·약관 변경을 안내합니다.",
     type: "website",
     // openGraph 를 직접 쓰면 root opengraph-image 상속이 끊긴다 → images 를 꼭 적는다(seo-metadata.md 룰 2)
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "2u부동산" }],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },
 };
 
@@ -27,7 +27,7 @@ export default function TermsPage() {
       <section className="space-y-4 text-sm text-gray-700 leading-relaxed">
         <h2 className="text-lg font-semibold text-gray-900">제1조 (목적)</h2>
         <p>
-          이 약관은 2u부동산(이하 &quot;서비스&quot;)이 제공하는 부동산 정보 조회, 계산 도구,
+          이 약관은 그집얼마(옛 이름 2u부동산, 이하 &quot;서비스&quot;)가 제공하는 부동산 정보 조회, 계산 도구,
           공인중개사 실무 자료의 이용 조건과 절차를 정합니다.
         </p>
 
@@ -109,7 +109,7 @@ export default function TermsPage() {
           공지를 통해 안내합니다.
         </p>
 
-        <p>부칙: 이 약관은 2026년 11월 16일 제1조·제2조·제4조를 고쳤습니다.</p>
+        <p>부칙: 이 약관은 2026년 11월 16일 제1조·제2조·제4조를, 2026년 12월 20일 제1조(서비스 이름)를 고쳤습니다.</p>
       </section>
     </div>
   );

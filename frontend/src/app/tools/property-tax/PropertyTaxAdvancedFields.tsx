@@ -22,7 +22,6 @@ export const CO_OWNER_LABEL: Record<CoOwnerType, string> = {
 
 interface Props {
   houses: 1 | 2 | 3;
-  excludedHouses: number;
   ownershipPercent: number;
   coOwnerType: CoOwnerType;
   isCorporation: boolean;
@@ -34,7 +33,6 @@ interface Props {
   isReligiousSpecial: boolean;
   holdPeriodSpecialMode: HoldPeriodSpecialMode;
   originalAcquisitionYear: number;
-  onExcludedHousesChange: (v: number) => void;
   onOwnershipPercentChange: (v: number) => void;
   onCoOwnerTypeChange: (v: CoOwnerType) => void;
   onIsCorporationChange: (v: boolean) => void;
@@ -78,11 +76,11 @@ const INPUT_CLASS =
 
 export default function PropertyTaxAdvancedFields(props: Props) {
   const {
-    houses, excludedHouses, ownershipPercent, coOwnerType, isCorporation,
+    houses, ownershipPercent, coOwnerType, isCorporation,
     isSingleHouseEligible, isSpouseJointSingleHouse, corporationGeneralRateCategory,
     specialHouses, specialHousesRateApply, isReligiousSpecial,
     holdPeriodSpecialMode, originalAcquisitionYear,
-    onExcludedHousesChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
+    onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
     onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
     onHoldPeriodSpecialModeChange, onOriginalAcquisitionYearChange,
@@ -102,7 +100,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
   return (
     <details className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2">
       <summary className="cursor-pointer text-sm font-medium text-gray-700">
-        해당하면 펼쳐서 입력 (합산배제·공동명의·법인)
+        {houses === 1 ? "해당하면 펼쳐서 입력 (합산배제·공동명의·법인)" : "해당하면 펼쳐서 입력 (법인·세율 특례)"}
       </summary>
       <div className="mt-3 space-y-4">
         <label className="flex items-center gap-2 min-h-11">
@@ -139,58 +137,35 @@ export default function PropertyTaxAdvancedFields(props: Props) {
           </p>
         </div>
 
-        {houses > 1 && (
+        {/* 2주택 이상이면 합산배제·지분은 집 줄(PropertyTaxHomeRows)에서 받는다 (세션 569) */}
+        {houses === 1 && (
           <div>
-            <label htmlFor="excludedHousesAdv" className="block text-sm font-medium text-gray-700 mb-1.5">
-              합산배제 신청 주택 수 (선택)
+            <label htmlFor="ownershipPercentAdv" className="block text-sm font-medium text-gray-700 mb-1.5">
+              공동명의 본인 지분 (%, 선택)
             </label>
-            <select
-              id="excludedHousesAdv"
-              value={excludedHouses}
-              onChange={(e) => onExcludedHousesChange(Number(e.target.value) || 0)}
-              disabled={advancedDisabled}
+            <input
+              id="ownershipPercentAdv"
+              type="number"
+              inputMode="decimal"
+              autoComplete="off"
+              min={1}
+              max={100}
+              step={1}
+              value={ownershipPercent || ""}
+              onChange={(e) => onOwnershipPercentChange(Number(e.target.value) || 0)}
+              disabled={ownershipDisabled}
+              placeholder="예: 50 (부부 공동명의 50%) — 비워두면 100%"
               className={INPUT_CLASS}
-            >
-              {Array.from({ length: houses + 1 }, (_, i) => (
-                <option key={i} value={i}>
-                  {i === 0 ? "0채 (미적용)" : `${i}채 임대등록·종교/사원용 등`}
-                </option>
-              ))}
-            </select>
+            />
             <p className="mt-1 text-xs text-gray-500">
               {advancedDisabled
-                ? "법인은 합산배제 신청 불가 (자동 비활성화)"
-                : "종부세법 §8② — 합산배제 신청한 주택은 종부세 산정에서 제외 (재산세 영향 없음)."}
+                ? "법인은 지분 개념 없음 (자동 비활성화)"
+                : isSpouseJointSingleHouse
+                  ? "부부 공동명의 1주택자 특례 적용 중 — 1인 합산 납세이므로 지분 % 무효 (자동 비활성화)"
+                  : "종부세법 §9 (인별 과세) — 입력한 공시가격(호 전체)에 본인 지분 %를 곱해 종부세를 계산하고, 재산세도 내 지분만큼만 보여 드립니다."}
             </p>
           </div>
         )}
-
-        <div>
-          <label htmlFor="ownershipPercentAdv" className="block text-sm font-medium text-gray-700 mb-1.5">
-            공동명의 본인 지분 (%, 선택)
-          </label>
-          <input
-            id="ownershipPercentAdv"
-            type="number"
-            inputMode="decimal"
-            autoComplete="off"
-            min={1}
-            max={100}
-            step={1}
-            value={ownershipPercent || ""}
-            onChange={(e) => onOwnershipPercentChange(Number(e.target.value) || 0)}
-            disabled={ownershipDisabled}
-            placeholder="예: 50 (부부 공동명의 50%) — 비워두면 100%"
-            className={INPUT_CLASS}
-          />
-          <p className="mt-1 text-xs text-gray-500">
-            {advancedDisabled
-              ? "법인은 지분 개념 없음 (자동 비활성화)"
-              : isSpouseJointSingleHouse
-                ? "부부 공동명의 1주택자 특례 적용 중 — 1인 합산 납세이므로 지분 % 무효 (자동 비활성화)"
-                : "종부세법 §9 (인별 과세) — 입력한 공시가격(호 전체)에 본인 지분 %를 곱해 종부세를 계산하고, 재산세도 내 지분만큼만 보여 드립니다."}
-          </p>
-        </div>
 
         {/* 세션 535: 함께 가진 사람 — 같은 세대면 각자 9억·세액공제 없음 / 다른 세대면 12억 (지분 + 1세대1주택 체크일 때만) */}
         {coOwnerVisible && (

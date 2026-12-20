@@ -1,33 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase";
+import { findPasswordProblem } from "@/lib/password-rules";
 import { AuthLayout } from "@/components/auth/AuthLayout";
+import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-const SPECIAL_CHAR_REGEX = /[!@#$%^&*(),.?":{}|<>]/;
-
-function getPasswordStrength(password: string): { level: number; label: string; color: string } {
-  if (!password) return { level: 0, label: "", color: "" };
-  let score = 0;
-  if (password.length >= 8) score++;
-  if (password.length >= 12) score++;
-  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score++;
-  if (/\d/.test(password)) score++;
-  if (SPECIAL_CHAR_REGEX.test(password)) score++;
-
-  if (score <= 1) return { level: 1, label: "약함", color: "bg-red-500" };
-  if (score <= 2) return { level: 2, label: "보통", color: "bg-orange-500" };
-  if (score <= 3) return { level: 3, label: "강함", color: "bg-yellow-500" };
-  return { level: 4, label: "매우 강함", color: "bg-green-500" };
-}
 
 export default function SignupPage() {
   const [email, setEmail] = useState("");
@@ -39,22 +24,13 @@ export default function SignupPage() {
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const strength = useMemo(() => getPasswordStrength(password), [password]);
-
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
-    if (password !== confirmPassword) {
-      setError("비밀번호가 일치하지 않습니다.");
-      return;
-    }
-    if (password.length < 8) {
-      setError("비밀번호는 8자 이상이어야 합니다.");
-      return;
-    }
-    if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !SPECIAL_CHAR_REGEX.test(password)) {
-      setError("비밀번호는 대문자, 소문자, 숫자, 특수문자를 각 1개 이상 포함해야 합니다.");
+    const problem = findPasswordProblem(password, confirmPassword);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (!agreeTerms) {
@@ -139,23 +115,9 @@ export default function SignupPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            placeholder="8자 이상 (대문자+소문자+숫자+특수문자)"
+            placeholder="8자 이상 (영문+숫자+특수문자)"
           />
-          {password && (
-            <div>
-              <div className="flex gap-1 mb-1">
-                {[1, 2, 3, 4].map((i) => (
-                  <div
-                    key={i}
-                    className={`h-1 flex-1 rounded-full ${i <= strength.level ? strength.color : "bg-gray-200"}`}
-                  />
-                ))}
-              </div>
-              <span className={`text-xs ${strength.level <= 1 ? "text-red-500" : strength.level <= 2 ? "text-orange-500" : "text-green-600"}`}>
-                비밀번호 강도: {strength.label}
-              </span>
-            </div>
-          )}
+          <PasswordStrengthMeter password={password} />
         </div>
 
         <div className="space-y-1.5">

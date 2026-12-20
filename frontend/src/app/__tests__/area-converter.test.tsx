@@ -21,8 +21,8 @@ describe("/tools/area-converter 페이지", () => {
     render(<AreaConverterToolPage />);
     expect(screen.getByLabelText("제곱미터 입력")).toBeInTheDocument();
     expect(screen.getByLabelText("평 입력")).toBeInTheDocument();
-    expect(screen.getByText("84㎡")).toBeInTheDocument();
-    expect(screen.getByText("25평")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "84㎡" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "25평" })).toBeInTheDocument();
   });
 
   it("㎡ 입력 → 평이 자동 계산 (84 → 25.4)", () => {
@@ -44,7 +44,7 @@ describe("/tools/area-converter 페이지", () => {
 
   it("빠른선택 84㎡ 클릭 → ㎡=84, 평=25.4 동시 채움", () => {
     render(<AreaConverterToolPage />);
-    fireEvent.click(screen.getByText("84㎡"));
+    fireEvent.click(screen.getByRole("button", { name: "84㎡" }));
     const m2 = screen.getByLabelText("제곱미터 입력") as HTMLInputElement;
     const pyeong = screen.getByLabelText("평 입력") as HTMLInputElement;
     expect(m2.value).toBe("84");
@@ -53,7 +53,7 @@ describe("/tools/area-converter 페이지", () => {
 
   it("빠른선택 25평 클릭 → 평=25, ㎡=83 동시 채움", () => {
     render(<AreaConverterToolPage />);
-    fireEvent.click(screen.getByText("25평"));
+    fireEvent.click(screen.getByRole("button", { name: "25평" }));
     const m2 = screen.getByLabelText("제곱미터 입력") as HTMLInputElement;
     const pyeong = screen.getByLabelText("평 입력") as HTMLInputElement;
     expect(pyeong.value).toBe("25");

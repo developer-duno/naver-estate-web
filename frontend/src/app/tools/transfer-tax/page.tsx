@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import TransferCalculator from "./TransferCalculator";
+import HowItWorks from "@/components/tools/HowItWorks";
+import { howItWorks } from "./how-it-works";
 
 export const revalidate = 3600;
 
@@ -39,6 +41,7 @@ export default function TransferTaxToolPage() {
       </section>
 
       <TransferCalculator />
+      <HowItWorks content={howItWorks} />
 
       <section className="mt-10 text-center">
         <p className="text-sm text-gray-600">

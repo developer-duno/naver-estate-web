@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AcquisitionCalculator from "./AcquisitionCalculator";
+import HowItWorks from "@/components/tools/HowItWorks";
+import { howItWorks } from "./how-it-works";
 
 export const metadata: Metadata = {
   title: "취득세 계산기",
@@ -34,6 +36,7 @@ export default function AcquisitionTaxToolPage() {
       </section>
 
       <AcquisitionCalculator />
+      <HowItWorks content={howItWorks} />
 
       <section className="mt-10 text-center">
         <p className="text-sm text-gray-600">

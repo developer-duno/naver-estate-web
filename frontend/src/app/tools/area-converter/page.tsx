@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import AreaConverter from "./AreaConverter";
+import HowItWorks from "@/components/tools/HowItWorks";
+import { howItWorks } from "./how-it-works";
 
 export const metadata: Metadata = {
   title: "평·㎡ 면적 변환 계산기",
@@ -35,6 +37,7 @@ export default function AreaConverterToolPage() {
       </section>
 
       <AreaConverter />
+      <HowItWorks content={howItWorks} />
 
       <section className="mt-10 text-center">
         <p className="text-sm text-gray-600">

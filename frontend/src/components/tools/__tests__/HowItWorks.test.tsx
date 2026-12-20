@@ -1,0 +1,60 @@
+/**
+ * 「이렇게 계산해요」 부품 시험(세션 570) — 펼친 글 · h2 아래 h3 · 목록·예시·표·문답.
+ * 실행: npx vitest run src/components/tools/__tests__/HowItWorks.test.tsx
+ */
+import { describe, it, expect } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import HowItWorks, { type HowItWorksContent } from "../HowItWorks";
+
+const base: HowItWorksContent = {
+  basis: ["기준 하나입니다.", "기준 둘입니다."],
+  example: ["예시 첫 줄입니다.", "예시 둘째 줄입니다."],
+  faq: [
+    { q: "질문 하나?", a: "답 하나입니다." },
+    { q: "질문 둘?", a: "답 둘입니다." },
+  ],
+};
+
+describe("HowItWorks", () => {
+  it("h2 「이렇게 계산해요」 아래 h3 세 개(계산 기준·예시·자주 묻는 것)를 그린다", () => {
+    render(<HowItWorks content={base} />);
+    expect(screen.getByRole("heading", { level: 2, name: "이렇게 계산해요" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["계산 기준", "예시", "자주 묻는 것"]);
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
+  it("기준은 목록 항목, 예시는 문단, 문답은 질문·답 짝으로 그린다", () => {
+    render(<HowItWorks content={base} />);
+    const section = screen.getByTestId("how-it-works");
+    expect(within(section).getAllByRole("listitem").map((li) => li.textContent)).toEqual(base.basis);
+    expect(screen.getByText("예시 첫 줄입니다.").tagName).toBe("P");
+    expect(screen.getByText("예시 둘째 줄입니다.").tagName).toBe("P");
+    expect(screen.getByText("질문 하나?").tagName).toBe("DT");
+    expect(screen.getByText("답 하나입니다.").tagName).toBe("DD");
+    expect(section.querySelectorAll("dt")).toHaveLength(2);
+  });
+
+  it("접지 않는다 — 서버 HTML 에 글이 다 있고 details 가 없다", () => {
+    const html = renderToString(<HowItWorks content={base} />);
+    expect(html).not.toContain("<details");
+    for (const s of [...base.basis, ...base.example, "질문 둘?", "답 둘입니다."]) expect(html).toContain(s);
+  });
+
+  it("쉼표 든 숫자는 줄이 안 바뀌게 한 덩어리로 묶는다(webkit 이 쉼표 뒤에서 끊음)", () => {
+    render(<HowItWorks content={{ ...base, example: ["한도는 1억 5,000만원, 이자는 1,234,567원입니다."] }} />);
+    const spans = [...screen.getByTestId("how-it-works").querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent);
+    expect(spans).toEqual(["5,000", "1,234,567"]);
+    expect(screen.getByText(/한도는 1억/).textContent).toBe("한도는 1억 5,000만원, 이자는 1,234,567원입니다.");
+  });
+
+  it("표는 줄 때만 그리고, 그때 표 제목은 h3 이다", () => {
+    const { unmount } = render(<HowItWorks content={base} />);
+    expect(screen.queryByRole("table")).toBeNull();
+    unmount();
+    render(<HowItWorks content={{ ...base, table: { title: "표 제목", head: ["가", "나"], rows: [["1", "2"], ["3", "4"]] } }} />);
+    expect(screen.getByRole("heading", { level: 3, name: "표 제목" })).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["가", "나"]);
+    expect(screen.getAllByRole("cell").map((c) => c.textContent)).toEqual(["1", "2", "3", "4"]);
+  });
+});

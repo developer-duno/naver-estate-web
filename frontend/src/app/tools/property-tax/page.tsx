@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PropertyTaxCalculator from "./PropertyTaxCalculator";
+import HowItWorks from "@/components/tools/HowItWorks";
+import { howItWorks } from "./how-it-works";
 
 export const revalidate = 3600;
 
@@ -44,6 +46,7 @@ export default function PropertyTaxToolPage() {
       </section>
 
       <PropertyTaxCalculator />
+      <HowItWorks content={howItWorks} />
 
       <section className="mt-10 text-center">
         <p className="text-sm text-gray-600">

@@ -23,7 +23,7 @@ describe("/tools/acquisition-tax 페이지", () => {
     expect(screen.getByLabelText("매매가 (만원)")).toBeInTheDocument();
     expect(screen.getByLabelText("전용면적 (m²)")).toBeInTheDocument();
     expect(screen.getAllByText(/일시적 2주택/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/조정대상지역/)).toBeInTheDocument();
+    expect(screen.getByText(/조정대상지역 \(다주택 중과 적용\)/)).toBeInTheDocument();
     expect(screen.getByText(/무주택 생애최초/)).toBeInTheDocument();
   });
 

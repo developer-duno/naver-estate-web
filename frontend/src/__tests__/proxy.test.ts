@@ -220,3 +220,28 @@ describe("proxy — 단지 번호 모양이 아니면 그리기 전에 404 (세�
     expect(res.status).toBe(200);
   });
 });
+
+describe("proxy — 로그인한 사람도 비밀번호 화면 둘은 연다 (세션 569)", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
+    supa.user = { id: "user-1" };
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    supa.user = null;
+  });
+
+  // 메일 링크는 로그인된 채로 도착한다 — 첫 화면으로 밀면 새 비밀번호를 정할 수 없다
+  it.each(["/reset-password?code=abc", "/forgot-password"])("%s 는 첫 화면으로 밀지 않는다", async (path) => {
+    const res = await proxy(new NextRequest(`https://2u.pe.kr${path}`));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it.each(["/login", "/signup"])("%s 는 지금처럼 첫 화면으로 보낸다", async (path) => {
+    const res = await proxy(new NextRequest(`https://2u.pe.kr${path}`));
+    expect([307, 308]).toContain(res.status);
+    expect(res.headers.get("location")).toBe("https://2u.pe.kr/");
+  });
+});

@@ -13,13 +13,14 @@ const star = rules.find((r) => r.userAgent === "*")!;
 const training = rules.find((r) => Array.isArray(r.userAgent))!;
 
 describe("robots — 공통 차단", () => {
-  it("공통 목록 = 옛 목록에서 /complex/ 만 뺀 것(순서 그대로)", () => {
+  it("공통 목록 = 옛 목록에서 /complex/ 를 빼고 새 비밀번호 화면을 더한 것(순서 그대로)", () => {
     expect(COMMON_DISALLOW).toEqual([
       "/admin",
       "/admin/",
       "/login",
       "/signup",
       "/forgot-password",
+      "/reset-password",
       "/verify",
       "/compare",
       "/mibunyang/compare",

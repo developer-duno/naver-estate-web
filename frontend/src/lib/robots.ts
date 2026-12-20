@@ -11,6 +11,7 @@ export const COMMON_DISALLOW = [
   "/login",
   "/signup",
   "/forgot-password",
+  "/reset-password",
   "/verify",
   "/compare",
   "/mibunyang/compare",

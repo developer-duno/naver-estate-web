@@ -27,7 +27,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 - **Frontend**: Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 + React Query (TanStack Query v5) + Recharts 3 + MDX
 - **Backend**: FastAPI + SQLAlchemy 2.0 + curl_cffi + requests + APScheduler
 - **DB**: Supabase (PostgreSQL) + Supabase Auth
-- **배포**: Vercel (frontend, 2u.pe.kr) + 집 서버 (backend, Cloudflare Named Tunnel api.2u.pe.kr)
+- **배포**: Vercel (frontend, 그집얼마.com) + 집 서버 (backend, Cloudflare Named Tunnel api.2u.pe.kr)
 
 ## 아키텍처
 
@@ -52,7 +52,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 - `NEXT_PUBLIC_API_URL` — 백엔드 API URL (Named Tunnel: https://api.2u.pe.kr)
 
 ### SEO (Vercel 등록 완료, 세션 388 `vercel env ls` 실측 확인)
-- `NEXT_PUBLIC_SITE_URL=https://2u.pe.kr`
+- 대표 주소 = `그집얼마.com`(`https://xn--2i0b17tjtjo6d.com` · 2026-12-20 세션 569) — 정본은 코드(`frontend/src/lib/constants.ts` `SITE_URL` · `backend/config/site_urls.py`). Vercel 의 `NEXT_PUBLIC_SITE_URL` 은 지웠다(**다시 넣지 않는다** — 옛 값이 코드를 덮는다). 옛 `2u.pe.kr`·`www` 는 새 주소로 넘긴다 · 서버 주소 `api.2u.pe.kr` 은 그대로
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `NEXT_PUBLIC_NAVER_SITE_VERIFICATION` (서치 콘솔 인증)
 
 ### 백엔드 전용 (backend/.env)
@@ -61,7 +61,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 - `CHILDCARE_DETAIL_API_KEY` — cpmsapi030 운영키
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` — Gmail SMTP SSL 465
 - `PAYMENT_ENABLED` — 결제 기능 전역 스위치 (**코드 기본값 false = 꺼짐**, 세션 400 무료 전환). 꺼져 있으면 결제 API 7종(`/api/payment/{prepare,complete,webhook}`·`/api/payment/billing/{prepare,register,list,cancel}`)이 전부 **403**(`결제 기능이 비활성화되어 있습니다`)이고 04:50 빌링키 자동결제 잡도 미등록. 라이브 `.env` 에 항목이 없으므로 배포·재시작만으로 잠긴다(`.env` 편집 불필요). 매출 시작 시 `PAYMENT_ENABLED=true` 한 줄 추가 + 재시작으로 결제 코드 그대로 재개. 게이트 구현 = `config/payment_flags.py`, 회귀 = `tests/test_payment_disabled.py`
-  - ⚠ **재개는 BE·FE 를 반드시 한 묶음으로** (세션 405 적대검증 HIGH). BE 는 집서버 `.env`+재시작, FE 는 Vercel 커밋+배포라 **배포 경로가 완전히 다르다.** BE 만 켜면 결제 API 는 열렸는데 `/terms`·`/refund`·`/privacy` 는 "지금은 무료로 운영 중입니다" 를 계속 띄운다 — **실제로는 과금되는데 화면은 안 된다고 고지**하는 상태라, 환불 분쟁 시 사업자에게 불리한 증거가 된다. 재개 체크리스트 = ①BE `.env` 에 `PAYMENT_ENABLED=true` + 재시작 ②FE `lib/locked-paths.ts` 의 `LOCKED_PATHS` 에서 `/pricing` 제거 + 헤더 메뉴·sitemap·robots 원복 ③`pricing/page.tsx:83` 등 "7일 무료 체험" 문구가 **그때 가격 정책과 맞는지** 재확인(잠긴 동안 방치돼 낡아 있다) + 홈 머리의 「로그인 없이 · 무료」 줄(`components/home/HomeHero.tsx`, 세션 508 — 옛 "무료로 시작하기" 버튼은 이때 없어졌다)도 유료 전환에 맞게 정정 ④라이브에서 세 문서의 배너 소멸 확인(`curl -s https://2u.pe.kr/terms | grep -c "무료로 운영 중"` = 0) ⑤ 사이트 제목·설명·OG 그림·manifest 의 "누구나 무료" 문구 정정(layout.tsx·opengraph-image.tsx·manifest.ts — 세션 484 PR 3c-1a 에서 넣음) ⑥ `payment_webhook`(async)의 동기 DB·결제사 조회가 서버 전체를 멈추지 않게 원문 읽기만 async 의존성으로 떼고 본체를 `def` 로(#906 검사). 배너 판정 = `isPaidServicePaused()`(= `/pricing` 잠금 파생)
+  - ⚠ **재개는 BE·FE 를 반드시 한 묶음으로** (세션 405 적대검증 HIGH). BE 는 집서버 `.env`+재시작, FE 는 Vercel 커밋+배포라 **배포 경로가 완전히 다르다.** BE 만 켜면 결제 API 는 열렸는데 `/terms`·`/refund`·`/privacy` 는 "지금은 무료로 운영 중입니다" 를 계속 띄운다 — **실제로는 과금되는데 화면은 안 된다고 고지**하는 상태라, 환불 분쟁 시 사업자에게 불리한 증거가 된다. 재개 체크리스트 = ①BE `.env` 에 `PAYMENT_ENABLED=true` + 재시작 ②FE `lib/locked-paths.ts` 의 `LOCKED_PATHS` 에서 `/pricing` 제거 + 헤더 메뉴·sitemap·robots 원복 ③`pricing/page.tsx:83` 등 "7일 무료 체험" 문구가 **그때 가격 정책과 맞는지** 재확인(잠긴 동안 방치돼 낡아 있다) + 홈 머리의 「로그인 없이 · 무료」 줄(`components/home/HomeHero.tsx`, 세션 508 — 옛 "무료로 시작하기" 버튼은 이때 없어졌다)도 유료 전환에 맞게 정정 ④라이브에서 세 문서의 배너 소멸 확인(`curl -s https://xn--2i0b17tjtjo6d.com/terms | grep -c "무료로 운영 중"` = 0) ⑤ 사이트 제목·설명·OG 그림·manifest 의 "누구나 무료" 문구 정정(layout.tsx·opengraph-image.tsx·manifest.ts — 세션 484 PR 3c-1a 에서 넣음) ⑥ `payment_webhook`(async)의 동기 DB·결제사 조회가 서버 전체를 멈추지 않게 원문 읽기만 async 의존성으로 떼고 본체를 `def` 로(#906 검사). 배너 판정 = `isPaidServicePaused()`(= `/pricing` 잠금 파생)
 
 ## 테스트 현황 (FE·BE = main 26d58c73(#871) CI 전체 1회 2026-11-30 · run 46400556633)
 
@@ -98,10 +98,10 @@ cd frontend && npx tsc --noEmit && npm run lint && npm test \
 
 | 칸 | FE (`frontend/**`) | BE (`backend/**`) |
 |---|---|---|
-| 배포 곳 | **Vercel** 자동(main push → 2u.pe.kr) | **집 서버 nssm `naver-orchestrator`** — 자동 배포 없음, 사람이 재시작해야 반영(`.claude/rules/release.md` §1·§3 · 여러 PR 은 묶어 한 번) |
+| 배포 곳 | **Vercel** 자동(main push → 그집얼마.com) | **집 서버 nssm `naver-orchestrator`** — 자동 배포 없음, 사람이 재시작해야 반영(`.claude/rules/release.md` §1·§3 · 여러 PR 은 묶어 한 번) |
 | 그 커밋 배포 확인 | `gh api repos/developer-duno/naver-estate-web/commits/<전체 해시>/status --jq '.state, (.statuses[]\|"\(.context) \(.state)")'` → `success` + `Vercel success`(맨 위 기록 아님 — 해시로). BE 전용 커밋에도 Vercel 기록이 붙어 `Vercel success` 가 나온다(2026-12-08 실측 84079c4e·fe3bb0dc·83b059fd — 옛 「빈다」는 틀림) | release.md §2 4중 지표(`scripts/orchestrator.pid` mtime · `scripts/backend.log` 첫 줄 시각 · 해당 잡 crawl_jobs · 관리자 라이브 GET) |
-| 라이브 확인 주소(기대) | `https://2u.pe.kr/` 200 · `/complex/13543` 200(비로그인 열림) · `/admin` 307 · `/search/favorites` 200 | `https://api.2u.pe.kr/health` 200 · `/health/db` `{"status":"ok","db":"ok"}` · `/api/live/article/1/detail` 401(비로그인 잠금 — 200 이면 결함) |
-| 바뀐 글자 | 서버 렌더 글자 = `curl.exe -s https://2u.pe.kr/<경로> \| grep -c "<글자>"` · 클라 번들·버튼은 playwright(글로벌 스킬 `live-verify`, chromium 데스크톱 + webkit 390px) | 바뀐 API 의 라이브 GET 응답 칸 |
+| 라이브 확인 주소(기대) | `https://xn--2i0b17tjtjo6d.com/` 200 · `https://2u.pe.kr/` 307 · `/complex/13543` 200(비로그인 열림) · `/admin` 307 · `/search/favorites` 200 | `https://api.2u.pe.kr/health` 200 · `/health/db` `{"status":"ok","db":"ok"}` · `/api/live/article/1/detail` 401(비로그인 잠금 — 200 이면 결함) |
+| 바뀐 글자 | 서버 렌더 글자 = `curl.exe -s https://xn--2i0b17tjtjo6d.com/<경로> \| grep -c "<글자>"` · 클라 번들·버튼은 playwright(글로벌 스킬 `live-verify`, chromium 데스크톱 + webkit 390px) | 바뀐 API 의 라이브 GET 응답 칸 |
 | 로그인 뒤 화면 | ① 시험 관리자 계정 qa-admin(메모리 `project_qa_admin_account` — 켜고 끄기 SQL · 끝나면 반드시 끔) ② 비로그인 응답·번들 grep ③ 사장님이 연 별도 크롬에 로그인 뒤 Claude 조종 ④ 사장님 새로고침 확인 | 관리자 API 는 왼쪽 ① qa-admin 로그인으로(release.md §2 표 4번째 행 · `.env` 비밀값으로 토큰 직접 서명 금지) |
 
 > 보고는 숫자로(응답 코드·grep 개수·배포 상태 글자). 쿼터를 깎는 경로(크롤·시세 수집)의 라이브 확인은 `browser-automation-isolation.md` §실계정 부수효과(admin 계정).

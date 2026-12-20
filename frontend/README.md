@@ -1,6 +1,6 @@
 # 그집얼마 — 프론트엔드
 
-> **공인중개사 B2B 구독** 부동산 SaaS `2u.pe.kr` 의 Next.js 16 + TypeScript + Tailwind CSS 4 프론트엔드.
+> **공인중개사 B2B 구독** 부동산 SaaS `그집얼마.com` 의 Next.js 16 + TypeScript + Tailwind CSS 4 프론트엔드.
 
 본 README 는 빠른 진입용 카드입니다. 깊이 자료는 다음 위치 참조:
 
@@ -72,7 +72,7 @@ npx playwright test --project=admin  # 관리자 (TEST_ADMIN_* 5종 .env.test �
 ## 배포
 
 Vercel `naver-estate-web` 프로젝트. **Root Directory = `frontend`** (2026-09-13 `vercel project inspect`
-라이브 실측 — 옛 표기 "루트에서 배포, frontend/ 아님"은 **거짓이었다**). 도메인 `2u.pe.kr` · `www.2u.pe.kr`.
+라이브 실측 — 옛 표기 "루트에서 배포, frontend/ 아님"은 **거짓이었다**). 도메인 `그집얼마.com`(옛 `2u.pe.kr` 은 넘김).
 
 ⚠ `vercel.json` 의 `ignoreCommand`(`git diff --quiet HEAD^ HEAD -- .`)가 Root Directory(= `frontend`)
 안에서 실행되므로 경로가 `-- .` 이다. 루트 기준 경로로 바꾸면 **모든 빌드가 영구 스킵**된다.

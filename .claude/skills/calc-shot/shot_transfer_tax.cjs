@@ -1,5 +1,5 @@
 // 양도세 계산기 화면을 예시 입력으로 채워 결과 카드를 찍고 글자를 뽑는다(전/후 비교용 · 공개 화면 · s531 shot.cjs 를 고쳐 씀).
-// 쓰는 법: PW_EXE=<chrome-headless-shell.exe> node shot_transfer_tax.cjs <주소 뿌리 예: https://2u.pe.kr> <저장 폴더> <이름표 예: before> [사례 JSON 파일]
+// 쓰는 법: PW_EXE=<chrome-headless-shell.exe> node shot_transfer_tax.cjs <주소 뿌리 예: https://xn--2i0b17tjtjo6d.com> <저장 폴더> <이름표 예: before> [사례 JSON 파일]
 // 사례 JSON = [{ "key": "...", "label": "...", "transfer": 90000, "acquisition": 60000, "expenses": 0,
 //               "acq": "2024-03-01", "trf": "2026-03-01", "lived": 2, "houses": 1, "regAcq": false }]  (금액 = 만원)
 const fs = require("fs");

@@ -23,8 +23,8 @@ describe("/tools/acquisition-tax 페이지", () => {
     expect(screen.getByLabelText("매매가 (만원)")).toBeInTheDocument();
     expect(screen.getByLabelText("전용면적 (m²)")).toBeInTheDocument();
     expect(screen.getAllByText(/일시적 2주택/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/조정대상지역/)).toBeInTheDocument();
-    expect(screen.getByText(/무주택 생애최초/)).toBeInTheDocument();
+    expect(screen.getByText(/조정대상지역 \(다주택 중과 적용\)/)).toBeInTheDocument();
+    expect(screen.getByText(/생애최초 주택 구입 감면/)).toBeInTheDocument();
   });
 
   it("초기 상태 — 결과 카드가 회색 placeholder 표시", () => {
@@ -60,7 +60,7 @@ describe("/tools/acquisition-tax 페이지", () => {
   it("12억 초과 매매가 + 생애최초 시도 → first-time-rejected 안내", () => {
     render(<AcquisitionTaxToolPage />);
     fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "130000" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /무주택 생애최초/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ }));
     const result = screen.getByRole("status");
     // 12억 초과는 firstTimeDisabledReason으로 isFirstTime=false 강제, 표준세율 계산
     // 안내 사유 텍스트 노출
@@ -73,22 +73,25 @@ describe("/tools/acquisition-tax 페이지", () => {
     const select = screen.getByLabelText("매물 유형") as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "officetel-commercial" } });
     expect(screen.getByText(/오피스텔·상가는 생애최초 감면 대상이 아닙니다/)).toBeInTheDocument();
-    const firstTime = screen.getByRole("checkbox", { name: /무주택 생애최초/ }) as HTMLInputElement;
+    const firstTime = screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ }) as HTMLInputElement;
     expect(firstTime.disabled).toBe(true);
   });
 
   /** 생애최초 비활성 시 사유 p 를 aria-describedby 로 연결 (스크린리더가 비활성 이유 공지) — 세션 287 */
   it("생애최초 비활성 시 aria-describedby 가 사유 p 와 연결, 활성 시 미연결", () => {
     render(<AcquisitionTaxToolPage />);
-    const firstTime = screen.getByRole("checkbox", { name: /무주택 생애최초/ });
+    const firstTime = screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ });
     // 초기(1주택 house) 상태: 활성 → describedby 없음
     expect(firstTime).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByText("본인과 배우자가 집을 가진 적이 없을 때 고르세요")).toBeInTheDocument();
     // 오피스텔 선택 → 비활성 + describedby 가 사유 p 의 id 를 가리킴
     fireEvent.change(screen.getByLabelText("매물 유형"), { target: { value: "officetel-commercial" } });
     expect(firstTime).toHaveAttribute("aria-describedby", "first-time-disabled-reason");
     const reason = document.getElementById("first-time-disabled-reason");
     expect(reason).not.toBeNull();
     expect(reason?.textContent).toMatch(/오피스텔·상가는 생애최초 감면 대상이 아닙니다/);
+    // 꺼진 까닭이 뜨면 조건 한 줄은 감춘다
+    expect(screen.queryByText("본인과 배우자가 집을 가진 적이 없을 때 고르세요")).toBeNull();
   });
 
   /** 초기화 버튼 — 입력값을 마운트 초기값으로 복원 (areaM2=84, houses=1, propertyType='house', '전부 0' 금지) */
@@ -125,5 +128,93 @@ describe("/tools/acquisition-tax 페이지", () => {
     expect(copied).toContain("취득세 합계");
     // 면책 문구 누락 방지 가드 (사용자 명시 요구)
     expect(copied).toContain("참고용");
+  });
+});
+
+/** 집 수 네 칸 · 사는 사람(개인·법인) 칸 (세션 570) */
+describe("/tools/acquisition-tax — 4주택 이상 · 법인", () => {
+  const result = () => screen.getByRole("status").textContent ?? "";
+  const draw = (manwon = "100000") => {
+    render(<AcquisitionTaxToolPage />);
+    fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: manwon } });
+  };
+  const regulated = () => screen.getByRole("checkbox", { name: /조정대상지역/ });
+  const firstTime = () => screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ });
+
+  it("집 수 칸은 이름에 「이번에 사는 집 포함」, 고르는 것은 네 개", () => {
+    draw();
+    const group = screen.getByRole("group", { name: "집 수 (이번에 사는 집 포함)" });
+    expect(within(group).getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["1주택", "2주택", "3주택", "4주택 이상"]);
+    // 「사는 사람」은 집 수 바로 위 · 기본 개인
+    const buyer = screen.getByRole("group", { name: "사는 사람" });
+    expect(buyer.nextElementSibling).toBe(group);
+    expect(screen.getByLabelText("개인")).toBeChecked();
+  });
+
+  it("10억 3주택 8,400만원 → 4주택 이상 12,400만원, 조정대상지역 칸은 켜져 있되 결과가 같다", () => {
+    draw();
+    fireEvent.click(screen.getByLabelText("3주택"));
+    expect(result()).toContain("합계8,400만원");
+    fireEvent.click(screen.getByLabelText("4주택 이상"));
+    expect(result()).toContain("합계12,400만원");
+    expect(result()).toContain("중과에서 빠지는 집은 계산에 넣지 않았습니다");
+    expect(regulated()).toBeEnabled();
+    const before = result();
+    fireEvent.click(regulated());
+    expect(regulated()).toBeChecked();
+    expect(result()).toBe(before);
+  });
+
+  it("법인 → 12% 계산 + 집 수·조정·생애최초 칸 꺼짐 + 까닭, 개인으로 되돌리면 앞의 값 그대로", () => {
+    draw("50000");
+    fireEvent.click(screen.getByLabelText("2주택"));
+    fireEvent.click(regulated());
+    const before = result();
+    fireEvent.click(screen.getByLabelText("법인"));
+    expect(result()).toContain("합계6,200만원");
+    expect(result()).toContain("법인 취득세 12%");
+    expect(result()).toContain("사원용 작은 집처럼 중과에서 빠지는 집은 계산에 넣지 않았습니다");
+    for (const name of ["1주택", "2주택", "3주택", "4주택 이상"]) expect(screen.getByLabelText(name)).toBeDisabled();
+    expect(regulated()).toBeDisabled();
+    expect(firstTime()).toBeDisabled();
+    expect(firstTime()).toHaveAccessibleDescription("법인은 생애최초 감면 대상이 아닙니다");
+    fireEvent.click(screen.getByLabelText("개인"));
+    expect(screen.getByLabelText("2주택")).toBeChecked();
+    expect(screen.getByLabelText("2주택")).toBeEnabled();
+    expect(regulated()).toBeChecked();
+    expect(result()).toBe(before);
+  });
+
+  it("생애최초를 켠 채 법인을 고르면 체크가 풀리고, 초기화하면 개인으로 돌아간다", () => {
+    draw("50000");
+    fireEvent.click(firstTime());
+    expect(result()).toContain("합계350만원");
+    fireEvent.click(screen.getByLabelText("법인"));
+    expect(firstTime()).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }));
+    expect(screen.getByLabelText("개인")).toBeChecked();
+    fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "50000" } });
+    expect(result()).toContain("합계550만원");
+  });
+
+  it("오피스텔·상가 + 법인 → 4.6% 그대로 + 대도시 법인 중과는 계산에 없다는 안내", () => {
+    draw("50000");
+    fireEvent.change(screen.getByLabelText("매물 유형"), { target: { value: "officetel-commercial" } });
+    expect(result()).not.toContain("과밀억제권역");
+    fireEvent.click(screen.getByLabelText("법인"));
+    expect(result()).toContain("합계2,300만원");
+    expect(result()).toMatch(/과밀억제권역.*5년이 안 된 법인.*계산에 넣지 않았습니다/);
+  });
+});
+
+/** 안내 상자 글의 숫자가 휴대폰에서 두 줄로 안 갈리게(세션 570 화면 검사) */
+describe("/tools/acquisition-tax — 안내 상자 숫자 묶음", () => {
+  it("법인 안내의 비율은 묶이고, 상자는 낱말 가운데서 안 끊는다", () => {
+    render(<AcquisitionTaxToolPage />);
+    fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "50000" } });
+    fireEvent.click(screen.getByLabelText("법인"));
+    const box = screen.getAllByRole("note").filter((n) => n.textContent?.startsWith("법인 취득세 12%"))[0];
+    expect([...box.querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual(["12%", "2)", "85㎡", "1.0%", "0.4%"]);
+    expect(box.closest(".break-keep")).not.toBeNull();
   });
 });

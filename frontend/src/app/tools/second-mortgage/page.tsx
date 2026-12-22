@@ -3,6 +3,8 @@ import BrandCard from "@/components/brand/BrandCard";
 import SecondMortgageCalculator from "@/components/SecondMortgageCalculator";
 import ToolLinks from "@/components/tools/ToolLinks";
 import ToolPage from "@/components/tools/ToolPage";
+import HowItWorks from "@/components/tools/HowItWorks";
+import { howItWorks } from "./how-it-works";
 
 export const metadata: Metadata = {
   title: "후순위 대출 한도 계산기",
@@ -35,6 +37,7 @@ export default function SecondMortgageToolPage() {
       <BrandCard className="p-5 sm:p-8">
         <SecondMortgageCalculator />
       </BrandCard>
+      <HowItWorks content={howItWorks} />
     </ToolPage>
   );
 }

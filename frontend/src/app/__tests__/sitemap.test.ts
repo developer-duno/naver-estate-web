@@ -101,15 +101,13 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       expect(byPath.get("/checklist")!).toBe(new Date("2026-11-17").getTime());
       expect(byPath.get("/broker")!).toBe(new Date("2026-11-17").getTime());
       expect(byPath.get("/broker/jeonse-guarantee")!).toBe(new Date("2026-11-17").getTime());
-      // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)·후순위 장(새 틀 띠)은 2026-11-20
+      // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)은 2026-11-20 그대로
       expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
-      expect(byPath.get("/tools/second-mortgage")!).toBe(new Date("2026-11-20").getTime());
-      // 세션 531 — 취득세 장 안내 글 정정은 2026-11-20 · 세션 549 B43 — 양도세 장 한시배제 선택지 글·D-N 상자 지움은 2026-12-08 · 세션 569 — 양도세 장 한시배제 안내 제목은 2026-12-19
-      for (const [p, day] of [["/tools/acquisition-tax", "2026-11-20"], ["/tools/transfer-tax", "2026-12-19"]]) {
-        expect(byPath.get(p)!).toBe(new Date(day).getTime());
+      // 세션 570 — 계산기 6장 아래 「이렇게 계산해요」 글을 더한 날 2026-12-22(옛 날짜: 후순위·취득 11-20 · 양도 12-19 · 중개·평 06-09)
+      for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee", "/tools/acquisition-tax", "/tools/transfer-tax",
+        "/tools/property-tax", "/tools/area-converter"]) {
+        expect(byPath.get(p)).toBe(new Date("2026-12-22").getTime());
       }
-      // 세션 534 — 보유세 장 안내 글 고친 날 2026-12-01 · 세션 549 B50·B53 — 과세표준상한·옛 세부담상한 칸과 부부 특례 끄기는 2026-12-08 · 세션 568 — 작년 특례 칸은 2026-12-19 · 세션 569 — 집마다 한 줄은 2026-12-20
-      expect(byPath.get("/tools/property-tax")!).toBe(new Date("2026-12-20").getTime());
       expect(byPath.get("/checklist/jeonse-tenant")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/checklist/jeonse-landlord")!).toBe(new Date("2026-11-16").getTime());
       for (const p of [

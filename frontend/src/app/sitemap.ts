@@ -24,6 +24,7 @@ import { CHECKLISTS, BROKER_TYPES, PARTY_TYPES } from "@/lib/broker/checklists";
  * 세션 520: /broker/jeonse-guarantee(전세보증 한도 · 새 장) = 2026-11-17 · /broker(넓은 단추·설명) 는 이미 2026-11-17.
  * 세션 569: /terms(제1조 서비스 이름·부칙) · /privacy(이름 변경 개정 예고) = 2026-12-20 · 다른 장은 이름만 바뀌어 그대로 둔다.
  *   /tools/property-tax(집 여러 채를 집마다 한 줄씩) = 2026-12-20.
+ * 세션 570: 계산기 6장(/tools/<장>) 아래 「이렇게 계산해요」 글 = 2026-12-22(/tools 모음 장은 그대로).
  * /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
@@ -32,12 +33,12 @@ const STATIC_PAGE_LASTMOD = {
   "/broker/jeonse-guarantee": "2026-11-17",
   "/checklist": "2026-11-17",
   "/tools": "2026-11-20",
-  "/tools/second-mortgage": "2026-11-20",
-  "/tools/brokerage-fee": "2026-06-09",
-  "/tools/acquisition-tax": "2026-11-20",
-  "/tools/transfer-tax": "2026-12-19",
-  "/tools/property-tax": "2026-12-20",
-  "/tools/area-converter": "2026-06-09",
+  "/tools/second-mortgage": "2026-12-22",
+  "/tools/brokerage-fee": "2026-12-22",
+  "/tools/acquisition-tax": "2026-12-22",
+  "/tools/transfer-tax": "2026-12-22",
+  "/tools/property-tax": "2026-12-22",
+  "/tools/area-converter": "2026-12-22",
   "/help": "2026-10-06",
   "/terms": "2026-12-20",
   "/privacy": "2026-12-20",

@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import {
   calculateAcquisitionTax,
   DEFAULT_AREA_M2,
+  type AcquisitionHouses,
   type AcquisitionInput,
   type AcquisitionPropertyType,
 } from "@/lib/acquisition-tax";
@@ -12,11 +13,12 @@ import AcquisitionResultCard from "./AcquisitionResultCard";
 
 /**
  * 취득세 계산기 컨테이너.
- * 생애최초 비활성 사유: 오피스텔(우선순위 1) > 12억 초과(2) > 다주택(3).
+ * 생애최초 비활성 사유: 법인(우선순위 1) > 오피스텔(2) > 12억 초과(3) > 다주택(4).
  */
 export default function AcquisitionCalculator() {
   const [propertyType, setPropertyType] = useState<AcquisitionPropertyType>("house");
-  const [houses, setHouses] = useState<1 | 2 | 3>(1);
+  const [isCorporation, setIsCorporation] = useState(false);
+  const [houses, setHouses] = useState<AcquisitionHouses>(1);
   const [isRegulatedArea, setIsRegulatedArea] = useState(false);
   const [isFirstTime, setIsFirstTime] = useState(false);
   const [areaM2, setAreaM2] = useState<number>(DEFAULT_AREA_M2);
@@ -25,15 +27,23 @@ export default function AcquisitionCalculator() {
   const amountWon = amountManwon * 10_000;
 
   const firstTimeDisabledReason: string | null =
-    propertyType === "officetel-commercial"
-      ? "오피스텔·상가는 생애최초 감면 대상이 아닙니다"
-      : amountWon > 1_200_000_000
-        ? "12억 초과 매물은 생애최초 감면 대상이 아닙니다"
-        : houses >= 2
-          ? "다주택자는 생애최초 감면 대상이 아닙니다"
-          : null;
+    isCorporation
+      ? "법인은 생애최초 감면 대상이 아닙니다"
+      : propertyType === "officetel-commercial"
+        ? "오피스텔·상가는 생애최초 감면 대상이 아닙니다"
+        : amountWon > 1_200_000_000
+          ? "12억 초과 매물은 생애최초 감면 대상이 아닙니다"
+          : houses >= 2
+            ? "다주택자는 생애최초 감면 대상이 아닙니다"
+            : null;
 
-  const handleHousesChange = (next: 1 | 2 | 3) => {
+  // 집 수·조정대상지역은 손대지 않는다 — 개인으로 되돌리면 앞의 값 그대로
+  const handleIsCorporationChange = (next: boolean) => {
+    setIsCorporation(next);
+    if (next) setIsFirstTime(false);
+  };
+
+  const handleHousesChange = (next: AcquisitionHouses) => {
     setHouses(next);
     if (next >= 2) setIsFirstTime(false);
   };
@@ -46,6 +56,7 @@ export default function AcquisitionCalculator() {
   // 전체 초기화 — 모든 입력을 마운트 초기값으로 복원 (areaM2 는 DEFAULT_AREA_M2=84, 0 금지)
   const handleReset = useCallback(() => {
     setPropertyType("house");
+    setIsCorporation(false);
     setHouses(1);
     setIsRegulatedArea(false);
     setIsFirstTime(false);
@@ -60,15 +71,17 @@ export default function AcquisitionCalculator() {
       houses,
       isRegulatedArea,
       isFirstTime: firstTimeDisabledReason ? false : isFirstTime,
+      isCorporation,
       area_m2: areaM2,
     };
     return calculateAcquisitionTax(input);
-  }, [amountWon, propertyType, houses, isRegulatedArea, isFirstTime, areaM2, firstTimeDisabledReason]);
+  }, [amountWon, propertyType, houses, isRegulatedArea, isFirstTime, isCorporation, areaM2, firstTimeDisabledReason]);
 
   return (
     <div className="space-y-4">
       <AcquisitionInputs
         propertyType={propertyType}
+        isCorporation={isCorporation}
         houses={houses}
         isRegulatedArea={isRegulatedArea}
         isFirstTime={isFirstTime}
@@ -76,6 +89,7 @@ export default function AcquisitionCalculator() {
         amountManwon={amountManwon}
         firstTimeDisabledReason={firstTimeDisabledReason}
         onPropertyTypeChange={handlePropertyTypeChange}
+        onIsCorporationChange={handleIsCorporationChange}
         onHousesChange={handleHousesChange}
         onIsRegulatedAreaChange={setIsRegulatedArea}
         onIsFirstTimeChange={setIsFirstTime}

@@ -1,6 +1,6 @@
 /**
  * 취득세 계산 단위 테스트
- * - 위택스 검증 6 케이스 (도메인 정확성 박제)
+ * - 위택스 검증 5 케이스 (도메인 정확성 박제) + 생애최초는 계산기 기준
  * - 진입점 분기 (5종) + 빈 값 / 0원 / Infinity 가드
  * - 농특세 면적 가드 (85m² 임계 + area=0 비과세 오발 차단)
  * - 생애최초 12억 거부 + 다주택 거부
@@ -22,7 +22,7 @@ const baseInput: AcquisitionInput = {
   area_m2: 84,
 };
 
-describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성 박제)", () => {
+describe("calculateAcquisitionTax — 위택스 5 케이스 (도메인 정확성 박제)", () => {
   it("케이스 1: 5억 1주택 84m² → 본세 500만, 농특 0, 교육 50만, 합계 550만", () => {
     const r = calculateAcquisitionTax({ ...baseInput, amountWon: 500_000_000, area_m2: 84 });
     expect(r.baseTax).toBe(5_000_000);
@@ -33,15 +33,14 @@ describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성
     expect(r.notes).toContain("area-85-exempt");
   });
 
-  it("케이스 2: 7억 1주택 110m² → 본세 1166만(보간 Math.floor), 농특 140만, 교육 116만", () => {
-    // 보간식: rate = (7 × 2/3 - 3) % = 1.6667%
-    // baseTax = Math.floor(7억 × 1.6667%) = 11,666,666
-    // 위택스 공시값과 만원 단위 절사 정책 차이는 별도 도메인 검증 (현재 식 정확성만 보장)
+  it("케이스 2: 7억 1주택 110m² → 본세 1169만, 농특 140만, 교육 116만 9천", () => {
+    // (7 × 2/3 - 3)% = 1.6667% → 법이 소수점 다섯째 자리 반올림 = 0.0167 (지방세법 제11조 제1항 제8호 나목)
+    // 세션 570 정정: 옛 기대값 11,666,666·14,233,332 는 반올림을 빠뜨린 값이었다
     const r = calculateAcquisitionTax({ ...baseInput, amountWon: 700_000_000, area_m2: 110 });
-    expect(r.baseTax).toBe(11_666_666); // 7억 × 1.6667% (보간 + Math.floor)
+    expect(r.baseTax).toBe(11_690_000); // 7억 × 1.67%
     expect(r.ruralTax).toBe(1_400_000); // 7억 × 0.2% (85m² 초과)
-    expect(r.educationTax).toBe(1_166_666); // baseTax × 10% via amount × rate × 0.1
-    expect(r.total).toBe(14_233_332); // 11666666 + 1400000 + 1166666
+    expect(r.educationTax).toBe(1_169_000); // 본세 × 10%
+    expect(r.total).toBe(14_259_000); // 11690000 + 1400000 + 1169000
     expect(r.notes).not.toContain("area-85-exempt");
   });
 
@@ -78,7 +77,7 @@ describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성
   });
 
   // 결함 수정 (세션 292): 다주택 중과여도 국민주택규모(85m² 이하)는 농특세 비과세
-  // 행안부 질의회신(olta.re.kr num=60084141) — 중과세율 무관 면적 기준 비과세
+  // 근거 = 위택스 실측 2026-12-22 (10억 85m² 이하 3주택 84,000,000 · 4주택 124,000,000)
   it("다주택 농특세 면적 비과세: 7억 2주택 조정 84m² → 농특 0 (8% 중과여도 비과세)", () => {
     const r = calculateAcquisitionTax({
       ...baseInput,
@@ -119,8 +118,11 @@ describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성
     expect(r.branch).toBe("multi-house");
     expect(r.notes).not.toContain("area-85-exempt");
   });
+});
 
-  it("케이스 6: 5억 생애최초 84m² → 본세 500만, 감면 200만, 농특 0, 교육 50만", () => {
+/** 계산기 기준 — 위택스 미리계산에 생애최초 칸이 없어 맞대지 못했고, 지방교육세도 함께 줄어드는지는 미확정이다 */
+describe("calculateAcquisitionTax — 생애최초 (계산기 기준 · 위택스 대조 아님)", () => {
+  it("5억 생애최초 84m² → 본세 500만, 감면 200만, 농특 0, 교육 50만", () => {
     const r = calculateAcquisitionTax({
       ...baseInput,
       amountWon: 500_000_000,
@@ -130,7 +132,7 @@ describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성
     expect(r.baseTax).toBe(5_000_000); // 5억 × 1% (감면 전)
     expect(r.exemption).toBe(2_000_000); // 200만원 한도
     expect(r.ruralTax).toBe(0); // 84m² 비과세
-    expect(r.educationTax).toBe(500_000); // baseTax × 10% (감면 무관)
+    expect(r.educationTax).toBe(500_000); // 감면 전 본세 × 10% (계산기 기준 — 교육세 감면 여부 미확정)
     expect(r.total).toBe(3_500_000); // 500 - 200 + 0 + 50
     expect(r.branch).toBe("first-time");
     expect(r.notes).toContain("first-time-base-only");
@@ -260,7 +262,7 @@ describe("calculateAcquisitionTax — 농특세 면적 가드 (85m² 임계 + ar
   });
 
   // 결함 수정 (세션 292): 다주택 중과여도 국민주택규모(85m² 이하)는 농특세 비과세.
-  // 행안부 질의회신(olta.re.kr num=60084141) — 중과세율 적용 여부 무관, 면적 기준 비과세.
+  // 근거 = 위택스 실측 2026-12-22 (10억 85m² 이하 3주택 84,000,000 · 4주택 124,000,000).
   // (이전 테스트는 "다주택은 면적 무관 부과"로 결함을 의도된 것처럼 단언했으나 법령 위반이었음)
   it("다주택 + 작은 면적 → 면적 비과세 (multi-house 분기, 중과세율 무관)", () => {
     const r = calculateAcquisitionTax({
@@ -292,5 +294,93 @@ describe("calculateAcquisitionTax — 결과 일관성", () => {
     expect(calculateAcquisitionTax({ ...baseInput, amountWon: 500_000_000 }).appliedRate).toBe(0.01);
     expect(calculateAcquisitionTax({ ...baseInput, amountWon: 1_000_000_000, houses: 2, isRegulatedArea: true }).appliedRate).toBe(0.08);
     expect(calculateAcquisitionTax({ ...baseInput, amountWon: 500_000_000, propertyType: "officetel-commercial" }).appliedRate).toBe(0.04);
+  });
+});
+
+describe("calculateAcquisitionTax — 4주택 이상 · 법인 (지방세법 제13조의2 제1항, 세션 570)", () => {
+  // 손 계산 합계 = 매매가 × (취득세율 + 농특세율 + 교육세 0.4%)
+  it.each([
+    ["10억 비조정 4주택 84㎡", { amountWon: 1_000_000_000, houses: 4, area_m2: 84 }, 0.12, 124_000_000],
+    ["10억 비조정 4주택 110㎡", { amountWon: 1_000_000_000, houses: 4, area_m2: 110 }, 0.12, 134_000_000],
+    ["10억 비조정 3주택 84㎡(그대로)", { amountWon: 1_000_000_000, houses: 3, area_m2: 84 }, 0.08, 84_000_000],
+    ["10억 법인 84㎡", { amountWon: 1_000_000_000, isCorporation: true, area_m2: 84 }, 0.12, 124_000_000],
+    ["10억 법인 110㎡", { amountWon: 1_000_000_000, isCorporation: true, area_m2: 110 }, 0.12, 134_000_000],
+    ["5억 법인 84㎡", { amountWon: 500_000_000, isCorporation: true, area_m2: 84 }, 0.12, 62_000_000],
+  ] as [string, Partial<AcquisitionInput>, number, number][])("%s", (_name, over, rate, total) => {
+    const r = calculateAcquisitionTax({ ...baseInput, ...over });
+    expect(r.appliedRate).toBe(rate);
+    expect(r.total).toBe(total);
+  });
+
+  it("4주택 이상은 조정대상지역이어도 결과가 같다", () => {
+    const four = { ...baseInput, amountWon: 1_000_000_000, houses: 4 as const, area_m2: 110 };
+    expect(calculateAcquisitionTax({ ...four, isRegulatedArea: true })).toEqual(calculateAcquisitionTax(four));
+  });
+
+  it("법인 주택은 집 수·조정대상지역·생애최초를 바꿔도 결과가 같다", () => {
+    const corp = { ...baseInput, amountWon: 500_000_000, isCorporation: true };
+    const base = calculateAcquisitionTax(corp);
+    expect(base.branch).toBe("corporation");
+    expect(base.exemption).toBe(0);
+    for (const houses of [1, 2, 3, 4] as const) {
+      for (const isRegulatedArea of [false, true]) {
+        for (const isFirstTime of [false, true]) {
+          expect(calculateAcquisitionTax({ ...corp, houses, isRegulatedArea, isFirstTime })).toEqual(base);
+        }
+      }
+    }
+  });
+
+  it("안내 — 법인 주택은 12% 까닭, 법인 오피스텔은 대도시 중과 안내, 개인에겐 둘 다 없다", () => {
+    const at = (over: Partial<AcquisitionInput>) => calculateAcquisitionTax({ ...baseInput, amountWon: 500_000_000, ...over });
+    expect(at({ isCorporation: true }).notes).toEqual(["disclaimer", "corporation-heavy", "area-85-exempt"]);
+    const officetel = at({ isCorporation: true, propertyType: "officetel-commercial" });
+    expect(officetel.notes).toEqual(["disclaimer", "corporation-metro"]);
+    expect(officetel.total).toBe(23_000_000); // 4.6% 그대로
+    expect(at({}).notes).toEqual(["disclaimer", "area-85-exempt"]);
+    expect(at({ propertyType: "officetel-commercial" }).notes).toEqual(["disclaimer"]);
+  });
+});
+
+/** 출처: 위택스 미리계산 2026-12-22 (원 단위 합계 · 85㎡ 이하 = 84, 초과 = 110 으로 넣음) */
+describe("calculateAcquisitionTax — 위택스 미리계산 2026-12-22 실측 합계", () => {
+  const 억 = 100_000_000;
+  it.each([
+    ["7억 1주택 85㎡ 이하", { amountWon: 7 * 억, area_m2: 84 }, 12_859_000],
+    ["7억 1주택 85㎡ 초과", { amountWon: 7 * 억, area_m2: 110 }, 14_259_000],
+    ["8.5억 1주택 85㎡ 이하", { amountWon: 8.5 * 억, area_m2: 84 }, 24_964_500],
+    ["10억 비조정 4주택 85㎡ 이하", { amountWon: 10 * 억, houses: 4, area_m2: 84 }, 124_000_000],
+    ["10억 비조정 4주택 85㎡ 초과", { amountWon: 10 * 억, houses: 4, area_m2: 110 }, 134_000_000],
+    ["10억 비조정 3주택 85㎡ 이하", { amountWon: 10 * 억, houses: 3, area_m2: 84 }, 84_000_000],
+    ["10억 비조정 3주택 85㎡ 초과", { amountWon: 10 * 억, houses: 3, area_m2: 110 }, 90_000_000],
+    ["10억 조정 4주택 85㎡ 초과", { amountWon: 10 * 억, houses: 4, isRegulatedArea: true, area_m2: 110 }, 134_000_000],
+    ["10억 조정 2주택 85㎡ 초과", { amountWon: 10 * 억, houses: 2, isRegulatedArea: true, area_m2: 110 }, 90_000_000],
+  ] as [string, Partial<AcquisitionInput>, number][])("%s", (_name, over, total) => {
+    expect(calculateAcquisitionTax({ ...baseInput, ...over }).total).toBe(total);
+  });
+});
+
+/** 지방세법 제11조 제1항 제8호 나목 — 세율을 소수점 넷째 자리까지 반올림 */
+describe("calculateAcquisitionTax — 6억 초과~9억 이하 세율 반올림", () => {
+  it.each([
+    ["7억(내림 아님 1.6667→1.67)", 700_000_000, 0.0167, 11_690_000, 1_169_000],
+    ["8억(버려지는 쪽 2.3333→2.33)", 800_000_000, 0.0233, 18_640_000, 1_864_000],
+    ["8.5억(위택스 실측 본세·교육세)", 850_000_000, 0.0267, 22_695_000, 2_269_500],
+    ["6억 75만원(딱 절반 1.005→1.01)", 600_750_000, 0.0101, 6_067_575, 606_757],
+    ["6억 2,325만원(소수로 곱하면 1원이 샌다)", 623_250_000, 0.0116, 7_229_700, 722_970],
+    ["6억(경계)", 600_000_000, 0.01, 6_000_000, 600_000],
+    ["9억(경계)", 900_000_000, 0.03, 27_000_000, 2_700_000],
+  ])("%s", (_name, amountWon, rate, baseTax, educationTax) => {
+    const r = calculateAcquisitionTax({ ...baseInput, amountWon });
+    expect(r.appliedRate).toBe(rate);
+    expect(r.baseTax).toBe(baseTax);
+    expect(r.educationTax).toBe(educationTax);
+  });
+
+  // 합계는 계산기 기준 — 위택스에 생애최초 칸이 없고, 교육세 감면 여부는 미확정
+  it("생애최초도 같은 세율 — 7억이면 본세 1,169만에서 200만 감면(계산기 기준)", () => {
+    const r = calculateAcquisitionTax({ ...baseInput, amountWon: 700_000_000, isFirstTime: true });
+    expect(r.baseTax - r.exemption).toBe(9_690_000);
+    expect(r.total).toBe(10_859_000);
   });
 });

@@ -6,7 +6,7 @@
  * 위택스 도메인 검증값 (acquisition-tax.test.ts witax-cases) 으로 박제 정확성 보장.
  */
 
-import type { AcquisitionInput } from "./acquisition-types";
+import type { AcquisitionHouses, AcquisitionInput } from "./acquisition-types";
 import { NATIONAL_HOUSING_AREA_M2 } from "./acquisition-types";
 
 // 200만원 = 2,000,000원 (생애최초 본세 감면 한도, 지방세특례제한법 제36조의3)
@@ -17,37 +17,49 @@ const HEAVY_EDU_BASE_RATE = 0.04;
 
 /**
  * 표준세율 (1주택 매매, 지방세법 제11조 제1항 제8호).
- * 6억 이하: 1%. 6~9억: 보간 (amountWon × 2/3억 - 3) / 100. 9억 초과: 3%.
+ * 6억 이하: 1%. 6~9억: (amountWon × 2/3억 - 3) / 100 을 소수점 다섯째 자리에서 반올림해
+ * 넷째 자리까지(같은 호 나목 — 7억 = 0.0167). 9억 초과: 3%.
  */
 export function 표준세율(amountWon: number): number {
   if (amountWon <= 600_000_000) return 0.01;
   if (amountWon <= 900_000_000) {
-    // 보간: (amountWon × 2 / 3억 - 3) ÷ 100
-    return (amountWon * 2 / 300_000_000 - 3) / 100;
+    // 만분율로 바꿔 정수로 반올림: (amountWon × 2 / 3억 - 3) × 100
+    return Math.round(amountWon * 2 / 3_000_000 - 300) / 10_000;
   }
   return 0.03;
 }
 
 /**
- * 중과세율 (다주택 조정대상지역, 지방세법 제13조의2).
- * 1주택: 0 (표준). 2주택 조정: 8%, 비조정: 0 (표준 fallback).
- * 3주택+: 조정 12%, 비조정 8%.
+ * 매매가 × 세율(원 미만 버림). 세율을 십만분율 정수로 바꿔 곱한다 — 소수로 곱하면 1원이 샌다
+ * (6억 2,325만원 × 0.0116 = 7,229,699.99… → 7,229,699). 십만분율 = 교육세율 0.00167 까지 정수.
  */
-export function 중과세율(houses: 1 | 2 | 3, isRegulatedArea: boolean): number {
+export function 세액(amountWon: number, rate: number): number {
+  return Math.floor(amountWon * Math.round(rate * 100_000) / 100_000);
+}
+
+// 법인이 주택을 살 때 세율 — 집 수·지역과 무관 (지방세법 제13조의2 제1항 제1호: 4% + 2% × 4)
+export const 법인주택세율 = 0.12;
+
+/**
+ * 중과세율 (다주택, 지방세법 제13조의2 제1항 제2호·제3호). houses = 이번에 사는 집까지 넣은 수.
+ * 1주택: 0 (표준). 2주택 조정: 8%, 비조정: 0 (표준 fallback).
+ * 3주택: 조정 12%, 비조정 8%. 4주택 이상: 지역과 무관 12%.
+ */
+export function 중과세율(houses: AcquisitionHouses, isRegulatedArea: boolean): number {
   if (houses === 1) return 0;
   if (houses === 2) return isRegulatedArea ? 0.08 : 0;
-  return isRegulatedArea ? 0.12 : 0.08;
+  if (houses === 3) return isRegulatedArea ? 0.12 : 0.08;
+  return 0.12;
 }
 
 /**
  * 농특세율 (농특세법 제5조 + 농특세법 시행령 제4조).
  * standard 1주택 + 면적 ≤85m²: 0 (비과세). standard 1주택 + 면적 >85m²: 0.2%.
- * multi-house 8%: 0.6%, 12%: 1.0% (단, 면적 ≤85m² 는 중과세율 무관 비과세).
+ * multi-house 8%: 0.6%, 12%(법인 주택 포함): 1.0% (단, 면적 ≤85m² 는 중과세율 무관 비과세).
  * officetel: 0.2% 고정.
  *
  * 면적 비과세: 국민주택규모(85m²) 이하는 다주택 중과(8%/12%)여도 농특세 0.
- * 행안부 질의회신(olta.re.kr num=60084141) — "다주택 중과세율 적용 여부와 상관없이
- * 국민주택규모 기준만으로 농특세 비과세". 입법취지 = 일정규모 이하 주택 조세혜택.
+ * 근거 = 위택스 미리계산 실측 2026-12-22: 10억 85m² 이하 3주택 84,000,000 · 4주택 124,000,000(농특세 0).
  */
 export function 농특세율(rate: number, area_m2: number, branch: "standard" | "multi-house" | "officetel"): number {
   if (branch === "officetel") return 0.002;

@@ -1,6 +1,6 @@
 /**
  * robots.txt(세션 485 PR 3c-2, 설계 pr3c §2-4 · 결정 14·17·18 · v2 Y4) —
- * 모든 묶음에 공통 차단 전부 · `*` 묶음은 /complex/·/region/ 열림 · 학습 봇 묶음은 둘 다 막힘 · 학습 봇 목록 그대로 · 사이트맵 3개.
+ * `*`·학습 봇 묶음에 공통 차단 전부 · 조사 봇은 사이트 전체 차단 · `*` 묶음은 /complex/·/region/ 열림 · 학습 봇 묶음은 둘 다 막힘 · 학습 봇 목록 그대로 · 사이트맵 3개.
  * 실행: npx vitest run src/app/__tests__/robots.test.ts
  */
 import { describe, expect, it } from "vitest";

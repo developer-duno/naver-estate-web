@@ -43,7 +43,7 @@ export const AI_TRAINING_BOTS = [
 
 /**
  * 광고 조사용 봇(👤 2026-12-22 · 세션 570) — 검색 노출과 무관한데 7일에 6만 번 넘게 와서 사이트 전체를 막는다.
- * https://ahrefs.com/robot — AhrefsBot 은 robots.txt 를 따른다(사이트 주인이 직접 돌리는 AhrefsSiteAudit 은 이름이 달라 안 막힌다)
+ * https://ahrefs.com/robot — AhrefsBot 은 robots.txt 를 따른다(Site Audit 도구가 쓰는 AhrefsSiteAudit 은 이름이 달라 안 막힌다)
  */
 export const SEO_TOOL_BOTS = ["AhrefsBot"];
 

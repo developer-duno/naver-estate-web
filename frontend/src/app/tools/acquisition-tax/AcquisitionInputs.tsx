@@ -1,17 +1,22 @@
 "use client";
 
-import type { AcquisitionPropertyType } from "@/lib/acquisition-tax";
+import type { AcquisitionHouses, AcquisitionPropertyType } from "@/lib/acquisition-tax";
+
+const RADIO_LABEL_CLASS = "flex items-center gap-2 min-h-11 px-3 rounded-md border border-gray-300";
+const HOUSES_OPTIONS: AcquisitionHouses[] = [1, 2, 3, 4];
 
 interface Props {
   propertyType: AcquisitionPropertyType;
-  houses: 1 | 2 | 3;
+  isCorporation: boolean;
+  houses: AcquisitionHouses;
   isRegulatedArea: boolean;
   isFirstTime: boolean;
   areaM2: number;
   amountManwon: number;
   firstTimeDisabledReason: string | null;
   onPropertyTypeChange: (v: AcquisitionPropertyType) => void;
-  onHousesChange: (v: 1 | 2 | 3) => void;
+  onIsCorporationChange: (v: boolean) => void;
+  onHousesChange: (v: AcquisitionHouses) => void;
   onIsRegulatedAreaChange: (v: boolean) => void;
   onIsFirstTimeChange: (v: boolean) => void;
   onAreaM2Change: (v: number) => void;
@@ -20,11 +25,12 @@ interface Props {
 
 export default function AcquisitionInputs(props: Props) {
   const {
-    propertyType, houses, isRegulatedArea, isFirstTime, areaM2, amountManwon,
+    propertyType, isCorporation, houses, isRegulatedArea, isFirstTime, areaM2, amountManwon,
     firstTimeDisabledReason,
-    onPropertyTypeChange, onHousesChange, onIsRegulatedAreaChange,
+    onPropertyTypeChange, onIsCorporationChange, onHousesChange, onIsRegulatedAreaChange,
     onIsFirstTimeChange, onAreaM2Change, onAmountChange,
   } = props;
+  const regulatedDisabled = isCorporation || houses === 1;
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-5">
@@ -79,18 +85,39 @@ export default function AcquisitionInputs(props: Props) {
       </div>
 
       <fieldset>
-        <legend className="block text-sm font-medium text-gray-700 mb-1.5">보유 주택수</legend>
+        <legend className="block text-sm font-medium text-gray-700 mb-1.5">사는 사람</legend>
         <div className="flex flex-wrap gap-2">
-          {[1, 2, 3].map((n) => (
-            <label key={n} className="flex items-center gap-2 min-h-11 px-3 rounded-md border border-gray-300 cursor-pointer hover:bg-gray-50">
+          {[false, true].map((corp) => (
+            <label key={String(corp)} className={`${RADIO_LABEL_CLASS} cursor-pointer hover:bg-gray-50`}>
+              <input
+                type="radio"
+                name="buyer"
+                value={corp ? "corporation" : "individual"}
+                checked={isCorporation === corp}
+                onChange={() => onIsCorporationChange(corp)}
+              />
+              <span className="text-sm">{corp ? "법인" : "개인"}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className={`block text-sm font-medium mb-1.5 ${isCorporation ? "text-gray-400" : "text-gray-700"}`}>
+          집 수 (이번에 사는 집 포함)
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {HOUSES_OPTIONS.map((n) => (
+            <label key={n} className={`${RADIO_LABEL_CLASS} ${isCorporation ? "text-gray-400" : "cursor-pointer hover:bg-gray-50"}`}>
               <input
                 type="radio"
                 name="houses"
                 value={n}
                 checked={houses === n}
-                onChange={() => onHousesChange(n as 1 | 2 | 3)}
+                onChange={() => onHousesChange(n)}
+                disabled={isCorporation}
               />
-              <span className="text-sm">{n === 3 ? "3주택 이상" : `${n}주택`}</span>
+              <span className="text-sm">{n === 4 ? "4주택 이상" : `${n}주택`}</span>
             </label>
           ))}
         </div>
@@ -101,9 +128,9 @@ export default function AcquisitionInputs(props: Props) {
           type="checkbox"
           checked={isRegulatedArea}
           onChange={(e) => onIsRegulatedAreaChange(e.target.checked)}
-          disabled={houses === 1}
+          disabled={regulatedDisabled}
         />
-        <span className={`text-sm ${houses === 1 ? "text-gray-400" : "text-gray-700"}`}>
+        <span className={`text-sm ${regulatedDisabled ? "text-gray-400" : "text-gray-700"}`}>
           조정대상지역 (다주택 중과 적용)
         </span>
       </label>

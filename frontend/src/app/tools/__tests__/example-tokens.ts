@@ -23,7 +23,7 @@ export function wonExact(won: number): string {
   return parts.length ? `${parts.join(" ")}원` : "0원";
 }
 
-/** 원 → 만원 단위 반올림 글(「1,167만원」) — 취득세 결과 카드와 같은 반올림 */
+/** 원 → 만원 단위 반올림 글(「1,169만원」) — 취득세 결과 카드와 같은 반올림 */
 export const wonToManwon = (won: number): string => `${Math.round(won / 10_000).toLocaleString("ko-KR")}만원`;
 
 /** 비율(0.0167) → 「1.67%」 · 소수 자릿수를 주면 그만큼(끝 0 은 지움) */

@@ -21,11 +21,11 @@ describe("취득세 예시 — 7억원 · 1주택 · 전용 84㎡", () => {
     amountWon, propertyType: "house", houses: 1, isRegulatedArea: false, isFirstTime: false, area_m2: 84,
   });
 
-  it("금액이 결과 카드 값(만원 반올림)과 같다 — 합계 1,283만원", () => {
+  it("금액이 결과 카드 값(만원 반올림)과 같다 — 합계 1,286만원", () => {
     expect(moneyTokens(acquisition.example)).toEqual([
       wonExact(amountWon), `${fmt(r.baseTax)}원`, wonExact(r.ruralTax), `${fmt(r.educationTax)}원`, `${fmt(r.total)}원`,
     ]);
-    expect(`${fmt(r.total)}원`).toBe("1,283만원");
+    expect(`${fmt(r.total)}원`).toBe("1,286만원");
   });
 
   it("비율이 적용 세율·교육세 비율·실효세율과 같다", () => {

@@ -48,6 +48,16 @@ describe("HowItWorks", () => {
     expect(screen.getByText(/한도는 1억/).textContent).toBe("한도는 1억 5,000만원, 이자는 1,234,567원입니다.");
   });
 
+  it("소수점·「~」·「%」·닫는 괄호까지 한 덩어리로 묶고, 글자는 그대로다", () => {
+    const line = "특례 0.05~0.35%, 공제(5년 20%·15년 50%)으로 더하고 (7억 × 2 − 3)% ≈ 1.67%입니다. 1평은 3.3058㎡, 7월 16~31일, 집 2채입니다.";
+    render(<HowItWorks content={{ ...base, basis: [line] }} />);
+    const li = screen.getByRole("listitem");
+    expect([...li.querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual([
+      "0.05~0.35%", "20%", "50%)", "3)%", "1.67%", "3.3058", "16~31",
+    ]);
+    expect(li.textContent).toBe(line);
+  });
+
   it("표는 줄 때만 그리고, 그때 표 제목은 h3 이다", () => {
     const { unmount } = render(<HowItWorks content={base} />);
     expect(screen.queryByRole("table")).toBeNull();

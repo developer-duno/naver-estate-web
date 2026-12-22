@@ -7,16 +7,19 @@
 import type { AcquisitionInput, AcquisitionResult } from "./acquisition-types";
 import { EMPTY_RESULT, NATIONAL_HOUSING_AREA_M2 } from "./acquisition-types";
 import { validateAmount } from "./brokerage";
-import { 표준세율, 중과세율, 농특세율, 교육세율, 생애최초가능, 감면액_원 } from "./acquisition-brackets";
+import { 세액, 표준세율, 중과세율, 농특세율, 교육세율, 생애최초가능, 감면액_원, 법인주택세율 } from "./acquisition-brackets";
 
 // types re-export (brokerage 패턴) — 외부 import 경로 통일
-export type { AcquisitionInput, AcquisitionResult, AcquisitionPropertyType, AcquisitionNoticeKey } from "./acquisition-types";
+export type { AcquisitionInput, AcquisitionHouses, AcquisitionResult, AcquisitionPropertyType, AcquisitionNoticeKey } from "./acquisition-types";
 export { EMPTY_RESULT, NATIONAL_HOUSING_AREA_M2, DEFAULT_AREA_M2 } from "./acquisition-types";
 
 export function calculateAcquisitionTax(input: AcquisitionInput): AcquisitionResult {
   if (!validateAmount(input.amountWon) || input.amountWon === 0) return EMPTY_RESULT;
 
   if (input.propertyType === "officetel-commercial") return officetelBranch(input);
+
+  // 법인의 주택 취득은 집 수·조정대상지역·생애최초를 보지 않는다
+  if (input.isCorporation) return heavyBranch(input, 법인주택세율, "corporation");
 
   if (input.isFirstTime && input.amountWon > 1_200_000_000) {
     const std = standardBranch(input);
@@ -26,40 +29,40 @@ export function calculateAcquisitionTax(input: AcquisitionInput): AcquisitionRes
   if (생애최초가능(input)) return firstTimeBranch(input);
 
   const heavyRate = 중과세율(input.houses, input.isRegulatedArea);
-  if (heavyRate > 0) return multiHouseBranch(input, heavyRate);
+  if (heavyRate > 0) return heavyBranch(input, heavyRate, "multi-house");
 
   return standardBranch(input);
 }
 
 function standardBranch(input: AcquisitionInput): AcquisitionResult {
   const rate = 표준세율(input.amountWon);
-  const baseTax = Math.floor(input.amountWon * rate);
-  const ruralTax = Math.floor(input.amountWon * 농특세율(rate, input.area_m2, "standard"));
-  const educationTax = Math.floor(input.amountWon * 교육세율(rate));
+  const baseTax = 세액(input.amountWon, rate);
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "standard"));
+  const educationTax = 세액(input.amountWon, 교육세율(rate));
   return buildResult({ input, baseTax, exemption: 0, ruralTax, educationTax, rate, branch: "standard" });
 }
 
-function multiHouseBranch(input: AcquisitionInput, rate: number): AcquisitionResult {
-  const baseTax = Math.floor(input.amountWon * rate);
-  const ruralTax = Math.floor(input.amountWon * 농특세율(rate, input.area_m2, "multi-house"));
-  const educationTax = Math.floor(input.amountWon * 교육세율(rate));
-  return buildResult({ input, baseTax, exemption: 0, ruralTax, educationTax, rate, branch: "multi-house" });
+function heavyBranch(input: AcquisitionInput, rate: number, branch: "multi-house" | "corporation"): AcquisitionResult {
+  const baseTax = 세액(input.amountWon, rate);
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "multi-house"));
+  const educationTax = 세액(input.amountWon, 교육세율(rate));
+  return buildResult({ input, baseTax, exemption: 0, ruralTax, educationTax, rate, branch });
 }
 
 function firstTimeBranch(input: AcquisitionInput): AcquisitionResult {
   const rate = 표준세율(input.amountWon);
-  const baseTaxBeforeExemption = Math.floor(input.amountWon * rate);
+  const baseTaxBeforeExemption = 세액(input.amountWon, rate);
   const exemption = Math.min(baseTaxBeforeExemption, 감면액_원);
-  const ruralTax = Math.floor(input.amountWon * 농특세율(rate, input.area_m2, "standard"));
-  const educationTax = Math.floor(input.amountWon * 교육세율(rate));
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "standard"));
+  const educationTax = 세액(input.amountWon, 교육세율(rate));
   return buildResult({ input, baseTax: baseTaxBeforeExemption, exemption, ruralTax, educationTax, rate, branch: "first-time" });
 }
 
 function officetelBranch(input: AcquisitionInput): AcquisitionResult {
   const rate = 0.04;
-  const baseTax = Math.floor(input.amountWon * rate);
-  const ruralTax = Math.floor(input.amountWon * 농특세율(rate, input.area_m2, "officetel"));
-  const educationTax = Math.floor(input.amountWon * 교육세율(rate));
+  const baseTax = 세액(input.amountWon, rate);
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "officetel"));
+  const educationTax = 세액(input.amountWon, 교육세율(rate));
   return buildResult({ input, baseTax, exemption: 0, ruralTax, educationTax, rate, branch: "officetel" });
 }
 
@@ -77,9 +80,11 @@ function buildResult(opts: {
 
   const notes: AcquisitionResult["notes"] = ["disclaimer"];
   if (opts.branch === "multi-house") notes.push("multi-house-rural");
+  if (opts.branch === "corporation") notes.push("corporation-heavy");
+  if (opts.branch === "officetel" && opts.input.isCorporation) notes.push("corporation-metro");
   if (opts.branch === "first-time") notes.push("first-time-base-only");
-  // 농특세 면적 비과세 안내 — standard·first-time·multi-house 공통 (85m² 이하, 중과세율 무관)
-  if ((opts.branch === "standard" || opts.branch === "first-time" || opts.branch === "multi-house")
+  // 농특세 면적 비과세 안내 — 주택 분기 공통 (85m² 이하, 중과세율 무관)
+  if (opts.branch !== "officetel"
       && opts.input.area_m2 > 0 && opts.input.area_m2 <= NATIONAL_HOUSING_AREA_M2) {
     notes.push("area-85-exempt");
   }

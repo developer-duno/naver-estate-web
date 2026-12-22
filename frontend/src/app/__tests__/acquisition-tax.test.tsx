@@ -127,3 +127,79 @@ describe("/tools/acquisition-tax 페이지", () => {
     expect(copied).toContain("참고용");
   });
 });
+
+/** 집 수 네 칸 · 사는 사람(개인·법인) 칸 (세션 570) */
+describe("/tools/acquisition-tax — 4주택 이상 · 법인", () => {
+  const result = () => screen.getByRole("status").textContent ?? "";
+  const draw = (manwon = "100000") => {
+    render(<AcquisitionTaxToolPage />);
+    fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: manwon } });
+  };
+  const regulated = () => screen.getByRole("checkbox", { name: /조정대상지역/ });
+  const firstTime = () => screen.getByRole("checkbox", { name: /무주택 생애최초/ });
+
+  it("집 수 칸은 이름에 「이번에 사는 집 포함」, 고르는 것은 네 개", () => {
+    draw();
+    const group = screen.getByRole("group", { name: "집 수 (이번에 사는 집 포함)" });
+    expect(within(group).getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["1주택", "2주택", "3주택", "4주택 이상"]);
+    // 「사는 사람」은 집 수 바로 위 · 기본 개인
+    const buyer = screen.getByRole("group", { name: "사는 사람" });
+    expect(buyer.nextElementSibling).toBe(group);
+    expect(screen.getByLabelText("개인")).toBeChecked();
+  });
+
+  it("10억 3주택 8,400만원 → 4주택 이상 12,400만원, 조정대상지역 칸은 켜져 있되 결과가 같다", () => {
+    draw();
+    fireEvent.click(screen.getByLabelText("3주택"));
+    expect(result()).toContain("합계8,400만원");
+    fireEvent.click(screen.getByLabelText("4주택 이상"));
+    expect(result()).toContain("합계12,400만원");
+    expect(result()).toContain("중과에서 빠지는 집은 계산에 넣지 않았습니다");
+    expect(regulated()).toBeEnabled();
+    const before = result();
+    fireEvent.click(regulated());
+    expect(regulated()).toBeChecked();
+    expect(result()).toBe(before);
+  });
+
+  it("법인 → 12% 계산 + 집 수·조정·생애최초 칸 꺼짐 + 까닭, 개인으로 되돌리면 앞의 값 그대로", () => {
+    draw("50000");
+    fireEvent.click(screen.getByLabelText("2주택"));
+    fireEvent.click(regulated());
+    const before = result();
+    fireEvent.click(screen.getByLabelText("법인"));
+    expect(result()).toContain("합계6,200만원");
+    expect(result()).toContain("법인 취득세 12%");
+    expect(result()).toContain("사원용 작은 집처럼 중과에서 빠지는 집은 계산에 넣지 않았습니다");
+    for (const name of ["1주택", "2주택", "3주택", "4주택 이상"]) expect(screen.getByLabelText(name)).toBeDisabled();
+    expect(regulated()).toBeDisabled();
+    expect(firstTime()).toBeDisabled();
+    expect(firstTime()).toHaveAccessibleDescription("법인은 생애최초 감면 대상이 아닙니다");
+    fireEvent.click(screen.getByLabelText("개인"));
+    expect(screen.getByLabelText("2주택")).toBeChecked();
+    expect(screen.getByLabelText("2주택")).toBeEnabled();
+    expect(regulated()).toBeChecked();
+    expect(result()).toBe(before);
+  });
+
+  it("생애최초를 켠 채 법인을 고르면 체크가 풀리고, 초기화하면 개인으로 돌아간다", () => {
+    draw("50000");
+    fireEvent.click(firstTime());
+    expect(result()).toContain("합계350만원");
+    fireEvent.click(screen.getByLabelText("법인"));
+    expect(firstTime()).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }));
+    expect(screen.getByLabelText("개인")).toBeChecked();
+    fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "50000" } });
+    expect(result()).toContain("합계550만원");
+  });
+
+  it("오피스텔·상가 + 법인 → 4.6% 그대로 + 대도시 법인 중과는 계산에 없다는 안내", () => {
+    draw("50000");
+    fireEvent.change(screen.getByLabelText("매물 유형"), { target: { value: "officetel-commercial" } });
+    expect(result()).not.toContain("과밀억제권역");
+    fireEvent.click(screen.getByLabelText("법인"));
+    expect(result()).toContain("합계2,300만원");
+    expect(result()).toMatch(/과밀억제권역.*5년이 안 된 법인.*계산에 넣지 않았습니다/);
+  });
+});

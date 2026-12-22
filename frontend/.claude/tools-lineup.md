@@ -8,7 +8,7 @@
 |---|---|---|
 | 후순위 대출 한도 (세션 508) | `/tools/second-mortgage` | 한도 = max(0, 시세 × 손님이 고른 비율 − 남은 대출) · 매달 이자 = 한도 × 연 이자율 ÷ 12. 비율·이자율 기본값 없음(금융위 등록 전 — 금리 예시 금지). 계산 `lib/second-mortgage.ts` · 화면 `components/SecondMortgageCalculator.tsx`(홈 대출 판과 같이 씀). 단지 화면의 규제 반영 계산 `lib/loan/secondLien.ts` 와는 다른 계산 |
 | 중개수수료 | `/tools/brokerage-fee` | 시행규칙 별표1 4종 요율 + 월세환산 ×100→×70 + 부가세 |
-| 취득세 | `/tools/acquisition-tax` | standard/multi-house/first-time/officetel/first-time-rejected 5분기 + 면적·가격 누진 |
+| 취득세 | `/tools/acquisition-tax` | standard/multi-house/corporation/first-time/officetel/first-time-rejected 6분기 + 면적·가격 누진 · 집 수 = 이번에 사는 집 포함 1~4(4 = 4주택 이상, 지역 무관 12%) · 법인 주택 12%(집 수·지역 무관) |
 | 평·㎡ 변환 | `/tools/area-converter` | 단순 변환 |
 | 양도소득세 | `/tools/transfer-tax` | 1주택 비과세·단기·중과·미등기 + 한시배제 |
 | 보유세 | `/tools/property-tax` | 재산세 + 종부세 + 농특세 합산. 7 변종 (B-1 cap / B-2 합산배제 / B-3 공동명의 / B-4 법인 / B-5 부부공동 / 법인9종 / PDF #12 5종 / PDF #13 4종 세율 다운판정) + PDF #15 향교·종교단체 안내 (산식 무영향) + PDF #16 보유기간 특례 라디오 3상태 (자동 재계산, 세션 115) |

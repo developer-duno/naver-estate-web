@@ -1,5 +1,6 @@
 "use client";
 
+import { keepNumbers } from "@/components/tools/HowItWorks";
 import type { AcquisitionNoticeKey } from "@/lib/acquisition-tax";
 
 type AcquisitionNoticeTone = "info" | "warn";
@@ -13,12 +14,12 @@ const NOTICE_MESSAGES: Record<AcquisitionNoticeKey, { title: string; body: strin
   "multi-house-rural": {
     tone: "info",
     title: "다주택 부속세",
-    body: "다주택 중과 취득세율이 8%이면 농어촌특별세는 0.6%, 12%이면 1.0%가 붙습니다(전용 85㎡ 초과일 때). 85㎡ 이하 주택은 붙지 않습니다. 공시가격이 수도권 1억원·그 밖 2억원 이하인 집처럼 중과에서 빠지는 집은 계산에 넣지 않았습니다.",
+    body: "다주택 중과 취득세율이 8%이면 농어촌특별세는 0.6%, 12%이면 1.0%가 붙습니다(전용 85㎡ 초과일 때). 85㎡ 이하 주택은 붙지 않습니다. 공시가격이 수도권 1억원·그 밖 2억원 이하인 집(재개발·재건축 구역은 제외)처럼 중과에서 빠지는 집은 계산에 넣지 않았습니다.",
   },
   "corporation-heavy": {
     tone: "info",
     title: "법인 취득세 12%",
-    body: "법인이 집을 사면 집 수와 지역에 관계없이 취득세율이 12%입니다(지방세법 제13조의2). 농어촌특별세는 전용 85㎡를 넘을 때 1.0%, 지방교육세는 0.4%가 붙습니다. 공시가격이 수도권 1억원·그 밖 2억원 이하인 집이나 사원용 작은 집처럼 중과에서 빠지는 집은 계산에 넣지 않았습니다.",
+    body: "법인이 집을 사면 집 수와 지역에 관계없이 취득세율이 12%입니다(지방세법 제13조의2). 농어촌특별세는 전용 85㎡를 넘을 때 1.0%, 지방교육세는 0.4%가 붙습니다. 공시가격이 수도권 1억원·그 밖 2억원 이하인 집(재개발·재건축 구역은 제외)이나 사원용 작은 집처럼 중과에서 빠지는 집은 계산에 넣지 않았습니다.",
   },
   "corporation-metro": {
     tone: "info",
@@ -28,7 +29,7 @@ const NOTICE_MESSAGES: Record<AcquisitionNoticeKey, { title: string; body: strin
   "first-time-base-only": {
     tone: "info",
     title: "생애최초 감면 안내",
-    body: "200만원 감면은 취득세 본세에만 적용. 농특세·교육세는 표준세율 그대로 부과됩니다.",
+    body: "이 계산기는 감면액을 취득세 본세에서만 뺍니다. 지방교육세도 함께 줄어들 수 있으니 정확한 금액은 시·군·구청에 확인하세요.",
   },
   "area-85-exempt": {
     tone: "info",
@@ -58,14 +59,14 @@ const TONE_STYLES: Record<AcquisitionNoticeTone, { container: string; title: str
 export default function AcquisitionNotices({ notes }: { notes: AcquisitionNoticeKey[] }) {
   if (notes.length === 0) return null;
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 break-keep">
       {notes.map((key) => {
         const msg = NOTICE_MESSAGES[key];
         const styles = TONE_STYLES[msg.tone];
         return (
           <div key={key} className={styles.container} role="note">
             <p className={styles.title}>{msg.title}</p>
-            <p className={styles.body}>{msg.body}</p>
+            <p className={styles.body}>{keepNumbers(msg.body)}</p>
           </div>
         );
       })}

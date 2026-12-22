@@ -3,6 +3,9 @@
 import type { AcquisitionHouses, AcquisitionPropertyType } from "@/lib/acquisition-tax";
 
 const RADIO_LABEL_CLASS = "flex items-center gap-2 min-h-11 px-3 rounded-md border border-gray-300";
+// 집 수 네 칸 — 390px 이상이면 여백을 줄여 한 줄, 더 좁으면 2+2, 넓은 화면(sm)은 다른 칸과 같은 모양
+const HOUSES_ROW_CLASS = "grid grid-cols-2 gap-1 break-keep min-[390px]:grid-cols-[repeat(4,auto)] sm:flex sm:flex-wrap sm:gap-2";
+const HOUSES_LABEL_CLASS = "flex items-center justify-center gap-1.5 min-h-11 px-1 rounded-md border border-gray-300 sm:gap-2 sm:px-3";
 const HOUSES_OPTIONS: AcquisitionHouses[] = [1, 2, 3, 4];
 
 interface Props {
@@ -34,8 +37,8 @@ export default function AcquisitionInputs(props: Props) {
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-5">
-      <div className="rounded-md bg-blue-50 border border-blue-200 px-3 py-2 text-xs sm:text-sm text-blue-900">
-        <strong>일시적 2주택 안내:</strong> 기존 주택을 3년 이내 처분하면 신규 취득은 1주택 기준 표준세율로 과세됩니다.
+      <div className="rounded-md bg-blue-50 border border-blue-200 px-3 py-2 text-xs sm:text-sm text-blue-900 break-keep">
+        <strong>일시적 2주택 안내:</strong> 기존 주택을 3년(두 집 모두 조정대상지역이면 2년) 안에 처분하면 신규 취득은 1주택 기준 표준세율로 과세됩니다.
         본 계산기는 처분 시점 분기를 다루지 않습니다.
       </div>
 
@@ -106,9 +109,9 @@ export default function AcquisitionInputs(props: Props) {
         <legend className={`block text-sm font-medium mb-1.5 ${isCorporation ? "text-gray-400" : "text-gray-700"}`}>
           집 수 (이번에 사는 집 포함)
         </legend>
-        <div className="flex flex-wrap gap-2">
+        <div className={HOUSES_ROW_CLASS}>
           {HOUSES_OPTIONS.map((n) => (
-            <label key={n} className={`${RADIO_LABEL_CLASS} ${isCorporation ? "text-gray-400" : "cursor-pointer hover:bg-gray-50"}`}>
+            <label key={n} className={`${HOUSES_LABEL_CLASS} ${isCorporation ? "text-gray-400" : "cursor-pointer hover:bg-gray-50"}`}>
               <input
                 type="radio"
                 name="houses"
@@ -145,13 +148,15 @@ export default function AcquisitionInputs(props: Props) {
             aria-describedby={firstTimeDisabledReason ? "first-time-disabled-reason" : undefined}
           />
           <span className={`text-sm ${firstTimeDisabledReason ? "text-gray-400" : "text-gray-700"}`}>
-            무주택 생애최초 감면 (200만원 한도)
+            생애최초 주택 구입 감면 (200만원 한도)
           </span>
         </label>
-        {firstTimeDisabledReason && (
+        {firstTimeDisabledReason ? (
           <p id="first-time-disabled-reason" className="text-xs text-amber-700 ml-6 mt-0.5">
             {firstTimeDisabledReason}
           </p>
+        ) : (
+          <p className="text-xs text-gray-500 ml-6 mt-0.5 break-keep">본인과 배우자가 집을 가진 적이 없을 때 고르세요</p>
         )}
       </div>
     </section>

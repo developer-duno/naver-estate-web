@@ -59,8 +59,7 @@ export function 중과세율(houses: AcquisitionHouses, isRegulatedArea: boolean
  * officetel: 0.2% 고정.
  *
  * 면적 비과세: 국민주택규모(85m²) 이하는 다주택 중과(8%/12%)여도 농특세 0.
- * 행안부 질의회신(olta.re.kr num=60084141) — "다주택 중과세율 적용 여부와 상관없이
- * 국민주택규모 기준만으로 농특세 비과세". 입법취지 = 일정규모 이하 주택 조세혜택.
+ * 근거 = 위택스 미리계산 실측 2026-12-22: 10억 85m² 이하 3주택 84,000,000 · 4주택 124,000,000(농특세 0).
  */
 export function 농특세율(rate: number, area_m2: number, branch: "standard" | "multi-house" | "officetel"): number {
   if (branch === "officetel") return 0.002;

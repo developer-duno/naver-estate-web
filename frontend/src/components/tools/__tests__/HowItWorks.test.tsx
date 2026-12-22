@@ -58,6 +58,18 @@ describe("HowItWorks", () => {
     expect(li.textContent).toBe(line);
   });
 
+  it("「85㎡」는 단위까지 한 덩어리다(크롬 360px 에서 ㎡ 앞이 갈림)", () => {
+    render(<HowItWorks content={{ ...base, basis: ["전용 85㎡ 이하 1주택입니다."] }} />);
+    expect([...screen.getByRole("listitem").querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual(["85㎡"]);
+  });
+
+  it("문답의 답도 숫자를 묶는다", () => {
+    render(<HowItWorks content={{ ...base, faq: [{ q: "질문?", a: "1%에서 3%까지, 1.67%처럼 나옵니다." }] }} />);
+    const dd = screen.getByTestId("how-it-works").querySelector("dd");
+    expect([...(dd?.querySelectorAll("span.whitespace-nowrap") ?? [])].map((s) => s.textContent)).toEqual(["1%", "3%", "1.67%"]);
+    expect(dd?.textContent).toBe("1%에서 3%까지, 1.67%처럼 나옵니다.");
+  });
+
   it("표는 줄 때만 그리고, 그때 표 제목은 h3 이다", () => {
     const { unmount } = render(<HowItWorks content={base} />);
     expect(screen.queryByRole("table")).toBeNull();

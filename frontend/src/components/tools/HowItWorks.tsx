@@ -14,13 +14,13 @@ const H3_CLASS = "mt-[18px] mb-2 text-[15px] font-bold text-brand-navy";
 const TEXT_CLASS = "text-[15px] leading-[1.7] text-brand-navy";
 
 /**
- * 쉼표·소수점·「~」로 이어진 숫자와 뒤따르는 「%」·「)」까지 — 「5,000」「0.05~0.35%」「50%)」「3)%」.
+ * 쉼표·소수점·「~」로 이어진 숫자와 뒤따르는 「%」·「)」까지 — 「5,000」「0.05~0.35%」「50%)」「3)%」, 그리고 「85㎡」.
  * 숫자만 있는 「7」은 안 잡는다(갈릴 데가 없다).
  */
-const NUMBER_CHUNK = /(\d+(?:(?:%?[,.~]\d+)+%?\)?%?|%\)?|\)%?))/;
+const NUMBER_CHUNK = /(\d+(?:(?:%?[,.~]\d+)+%?\)?%?|%\)?|\)%?|㎡))/;
 
-/** 숫자 덩어리를 한 줄에 — webkit 은 keep-all 이어도 쉼표·소수점 뒤와 괄호 앞에서 줄을 바꾼다 */
-function keepNumbers(text: string) {
+/** 숫자 덩어리를 한 줄에 — webkit 은 keep-all 이어도 쉼표·소수점 뒤와 괄호 앞에서 줄을 바꾼다(감싸는 쪽에 break-keep 을 같이 단다) */
+export function keepNumbers(text: string) {
   return text.split(NUMBER_CHUNK).map((part, i) =>
     i % 2 === 1 ? <span key={i} className="whitespace-nowrap">{part}</span> : part,
   );

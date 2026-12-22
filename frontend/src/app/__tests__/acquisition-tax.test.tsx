@@ -24,7 +24,7 @@ describe("/tools/acquisition-tax 페이지", () => {
     expect(screen.getByLabelText("전용면적 (m²)")).toBeInTheDocument();
     expect(screen.getAllByText(/일시적 2주택/).length).toBeGreaterThan(0);
     expect(screen.getByText(/조정대상지역 \(다주택 중과 적용\)/)).toBeInTheDocument();
-    expect(screen.getByText(/무주택 생애최초/)).toBeInTheDocument();
+    expect(screen.getByText(/생애최초 주택 구입 감면/)).toBeInTheDocument();
   });
 
   it("초기 상태 — 결과 카드가 회색 placeholder 표시", () => {
@@ -60,7 +60,7 @@ describe("/tools/acquisition-tax 페이지", () => {
   it("12억 초과 매매가 + 생애최초 시도 → first-time-rejected 안내", () => {
     render(<AcquisitionTaxToolPage />);
     fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "130000" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /무주택 생애최초/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ }));
     const result = screen.getByRole("status");
     // 12억 초과는 firstTimeDisabledReason으로 isFirstTime=false 강제, 표준세율 계산
     // 안내 사유 텍스트 노출
@@ -73,22 +73,25 @@ describe("/tools/acquisition-tax 페이지", () => {
     const select = screen.getByLabelText("매물 유형") as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "officetel-commercial" } });
     expect(screen.getByText(/오피스텔·상가는 생애최초 감면 대상이 아닙니다/)).toBeInTheDocument();
-    const firstTime = screen.getByRole("checkbox", { name: /무주택 생애최초/ }) as HTMLInputElement;
+    const firstTime = screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ }) as HTMLInputElement;
     expect(firstTime.disabled).toBe(true);
   });
 
   /** 생애최초 비활성 시 사유 p 를 aria-describedby 로 연결 (스크린리더가 비활성 이유 공지) — 세션 287 */
   it("생애최초 비활성 시 aria-describedby 가 사유 p 와 연결, 활성 시 미연결", () => {
     render(<AcquisitionTaxToolPage />);
-    const firstTime = screen.getByRole("checkbox", { name: /무주택 생애최초/ });
+    const firstTime = screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ });
     // 초기(1주택 house) 상태: 활성 → describedby 없음
     expect(firstTime).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByText("본인과 배우자가 집을 가진 적이 없을 때 고르세요")).toBeInTheDocument();
     // 오피스텔 선택 → 비활성 + describedby 가 사유 p 의 id 를 가리킴
     fireEvent.change(screen.getByLabelText("매물 유형"), { target: { value: "officetel-commercial" } });
     expect(firstTime).toHaveAttribute("aria-describedby", "first-time-disabled-reason");
     const reason = document.getElementById("first-time-disabled-reason");
     expect(reason).not.toBeNull();
     expect(reason?.textContent).toMatch(/오피스텔·상가는 생애최초 감면 대상이 아닙니다/);
+    // 꺼진 까닭이 뜨면 조건 한 줄은 감춘다
+    expect(screen.queryByText("본인과 배우자가 집을 가진 적이 없을 때 고르세요")).toBeNull();
   });
 
   /** 초기화 버튼 — 입력값을 마운트 초기값으로 복원 (areaM2=84, houses=1, propertyType='house', '전부 0' 금지) */
@@ -136,7 +139,7 @@ describe("/tools/acquisition-tax — 4주택 이상 · 법인", () => {
     fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: manwon } });
   };
   const regulated = () => screen.getByRole("checkbox", { name: /조정대상지역/ });
-  const firstTime = () => screen.getByRole("checkbox", { name: /무주택 생애최초/ });
+  const firstTime = () => screen.getByRole("checkbox", { name: /생애최초 주택 구입 감면/ });
 
   it("집 수 칸은 이름에 「이번에 사는 집 포함」, 고르는 것은 네 개", () => {
     draw();
@@ -201,5 +204,17 @@ describe("/tools/acquisition-tax — 4주택 이상 · 법인", () => {
     fireEvent.click(screen.getByLabelText("법인"));
     expect(result()).toContain("합계2,300만원");
     expect(result()).toMatch(/과밀억제권역.*5년이 안 된 법인.*계산에 넣지 않았습니다/);
+  });
+});
+
+/** 안내 상자 글의 숫자가 휴대폰에서 두 줄로 안 갈리게(세션 570 화면 검사) */
+describe("/tools/acquisition-tax — 안내 상자 숫자 묶음", () => {
+  it("법인 안내의 비율은 묶이고, 상자는 낱말 가운데서 안 끊는다", () => {
+    render(<AcquisitionTaxToolPage />);
+    fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "50000" } });
+    fireEvent.click(screen.getByLabelText("법인"));
+    const box = screen.getAllByRole("note").filter((n) => n.textContent?.startsWith("법인 취득세 12%"))[0];
+    expect([...box.querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual(["12%", "2)", "85㎡", "1.0%", "0.4%"]);
+    expect(box.closest(".break-keep")).not.toBeNull();
   });
 });

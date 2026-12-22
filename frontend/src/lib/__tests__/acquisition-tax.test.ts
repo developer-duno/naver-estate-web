@@ -1,6 +1,6 @@
 /**
  * 취득세 계산 단위 테스트
- * - 위택스 검증 6 케이스 (도메인 정확성 박제)
+ * - 위택스 검증 5 케이스 (도메인 정확성 박제) + 생애최초는 계산기 기준
  * - 진입점 분기 (5종) + 빈 값 / 0원 / Infinity 가드
  * - 농특세 면적 가드 (85m² 임계 + area=0 비과세 오발 차단)
  * - 생애최초 12억 거부 + 다주택 거부
@@ -22,7 +22,7 @@ const baseInput: AcquisitionInput = {
   area_m2: 84,
 };
 
-describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성 박제)", () => {
+describe("calculateAcquisitionTax — 위택스 5 케이스 (도메인 정확성 박제)", () => {
   it("케이스 1: 5억 1주택 84m² → 본세 500만, 농특 0, 교육 50만, 합계 550만", () => {
     const r = calculateAcquisitionTax({ ...baseInput, amountWon: 500_000_000, area_m2: 84 });
     expect(r.baseTax).toBe(5_000_000);
@@ -77,7 +77,7 @@ describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성
   });
 
   // 결함 수정 (세션 292): 다주택 중과여도 국민주택규모(85m² 이하)는 농특세 비과세
-  // 행안부 질의회신(olta.re.kr num=60084141) — 중과세율 무관 면적 기준 비과세
+  // 근거 = 위택스 실측 2026-12-22 (10억 85m² 이하 3주택 84,000,000 · 4주택 124,000,000)
   it("다주택 농특세 면적 비과세: 7억 2주택 조정 84m² → 농특 0 (8% 중과여도 비과세)", () => {
     const r = calculateAcquisitionTax({
       ...baseInput,
@@ -118,8 +118,11 @@ describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성
     expect(r.branch).toBe("multi-house");
     expect(r.notes).not.toContain("area-85-exempt");
   });
+});
 
-  it("케이스 6: 5억 생애최초 84m² → 본세 500만, 감면 200만, 농특 0, 교육 50만", () => {
+/** 계산기 기준 — 위택스 미리계산에 생애최초 칸이 없어 맞대지 못했고, 지방교육세도 함께 줄어드는지는 미확정이다 */
+describe("calculateAcquisitionTax — 생애최초 (계산기 기준 · 위택스 대조 아님)", () => {
+  it("5억 생애최초 84m² → 본세 500만, 감면 200만, 농특 0, 교육 50만", () => {
     const r = calculateAcquisitionTax({
       ...baseInput,
       amountWon: 500_000_000,
@@ -129,7 +132,7 @@ describe("calculateAcquisitionTax — 위택스 6 케이스 (도메인 정확성
     expect(r.baseTax).toBe(5_000_000); // 5억 × 1% (감면 전)
     expect(r.exemption).toBe(2_000_000); // 200만원 한도
     expect(r.ruralTax).toBe(0); // 84m² 비과세
-    expect(r.educationTax).toBe(500_000); // baseTax × 10% (감면 무관)
+    expect(r.educationTax).toBe(500_000); // 감면 전 본세 × 10% (계산기 기준 — 교육세 감면 여부 미확정)
     expect(r.total).toBe(3_500_000); // 500 - 200 + 0 + 50
     expect(r.branch).toBe("first-time");
     expect(r.notes).toContain("first-time-base-only");
@@ -259,7 +262,7 @@ describe("calculateAcquisitionTax — 농특세 면적 가드 (85m² 임계 + ar
   });
 
   // 결함 수정 (세션 292): 다주택 중과여도 국민주택규모(85m² 이하)는 농특세 비과세.
-  // 행안부 질의회신(olta.re.kr num=60084141) — 중과세율 적용 여부 무관, 면적 기준 비과세.
+  // 근거 = 위택스 실측 2026-12-22 (10억 85m² 이하 3주택 84,000,000 · 4주택 124,000,000).
   // (이전 테스트는 "다주택은 면적 무관 부과"로 결함을 의도된 것처럼 단언했으나 법령 위반이었음)
   it("다주택 + 작은 면적 → 면적 비과세 (multi-house 분기, 중과세율 무관)", () => {
     const r = calculateAcquisitionTax({
@@ -374,7 +377,8 @@ describe("calculateAcquisitionTax — 6억 초과~9억 이하 세율 반올림",
     expect(r.educationTax).toBe(educationTax);
   });
 
-  it("생애최초도 같은 세율 — 7억이면 본세 1,169만에서 200만 감면", () => {
+  // 합계는 계산기 기준 — 위택스에 생애최초 칸이 없고, 교육세 감면 여부는 미확정
+  it("생애최초도 같은 세율 — 7억이면 본세 1,169만에서 200만 감면(계산기 기준)", () => {
     const r = calculateAcquisitionTax({ ...baseInput, amountWon: 700_000_000, isFirstTime: true });
     expect(r.baseTax - r.exemption).toBe(9_690_000);
     expect(r.total).toBe(10_859_000);

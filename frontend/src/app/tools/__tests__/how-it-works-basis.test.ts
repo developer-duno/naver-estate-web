@@ -82,6 +82,18 @@ describe("취득세 「계산 기준」", () => {
     expect(at({ isFirstTime: true, amountWon: 1_200_000_000 }).exemption).toBe(감면액_원);
     expect(at({ isFirstTime: true, amountWon: 1_200_010_000 }).exemption).toBe(0);
   });
+
+  it("문답 「감면이 안 보여요」 — 금액 경계와 꼽은 까닭마다 계산 함수의 감면이 0", () => {
+    const { a } = acquisition.faq.filter((f) => f.q.includes("감면이 안 보여요"))[0];
+    expect(moneyTokens([a])).toEqual([wonExact(1_200_000_000)]);
+    const exemption = (over: Partial<AcquisitionInput>) => at({ isFirstTime: true, ...over }).exemption;
+    expect(exemption({ amountWon: 1_200_000_000 })).toBe(감면액_원);
+    expect(exemption({ amountWon: 1_200_010_000 })).toBe(0);
+    for (const [word, over] of [["2주택 이상", { houses: 2 }], ["법인", { isCorporation: true }], ["오피스텔·상가", { propertyType: "officetel-commercial" }]] as [string, Partial<AcquisitionInput>][]) {
+      expect(a).toContain(word);
+      expect(exemption(over), word).toBe(0);
+    }
+  });
 });
 
 describe("양도세 「계산 기준」", () => {

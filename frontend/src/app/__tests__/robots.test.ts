@@ -1,16 +1,17 @@
 /**
  * robots.txt(세션 485 PR 3c-2, 설계 pr3c §2-4 · 결정 14·17·18 · v2 Y4) —
- * 모든 묶음에 공통 차단 전부 · `*` 묶음은 /complex/·/region/ 열림 · 학습 봇 묶음은 둘 다 막힘 · 학습 봇 목록 그대로 · 사이트맵 3개.
+ * `*`·학습 봇 묶음에 공통 차단 전부 · 조사 봇은 사이트 전체 차단 · `*` 묶음은 /complex/·/region/ 열림 · 학습 봇 묶음은 둘 다 막힘 · 학습 봇 목록 그대로 · 사이트맵 3개.
  * 실행: npx vitest run src/app/__tests__/robots.test.ts
  */
 import { describe, expect, it } from "vitest";
-import robots, { AI_TRAINING_BOTS, COMMON_DISALLOW, DAUM_VERIFICATION, robotsText } from "@/lib/robots";
+import robots, { AI_TRAINING_BOTS, COMMON_DISALLOW, DAUM_VERIFICATION, SEO_TOOL_BOTS, robotsText } from "@/lib/robots";
 
 const conf = robots();
 const rules = Array.isArray(conf.rules) ? conf.rules : [conf.rules];
 const asList = (v: string | string[] | undefined) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const star = rules.find((r) => r.userAgent === "*")!;
-const training = rules.find((r) => Array.isArray(r.userAgent))!;
+const training = rules.find((r) => r.userAgent === AI_TRAINING_BOTS)!;
+const seoTools = rules.find((r) => r.userAgent === SEO_TOOL_BOTS)!;
 
 describe("robots — 공통 차단", () => {
   it("공통 목록 = 옛 목록에서 /complex/ 를 빼고 새 비밀번호 화면을 더한 것(순서 그대로)", () => {
@@ -30,9 +31,9 @@ describe("robots — 공통 차단", () => {
     ]);
   });
 
-  it("묶음은 둘(`*` · 학습 봇)이고, 모든 묶음이 공통 차단을 전부 갖는다", () => {
-    expect(rules).toHaveLength(2);
-    for (const r of rules) {
+  it("묶음은 셋(`*` · 학습 봇 · 조사 봇)이고, `*`·학습 봇 묶음이 공통 차단을 전부 갖는다", () => {
+    expect(rules).toHaveLength(3);
+    for (const r of [star, training]) {
       const dis = asList(r.disallow);
       for (const p of COMMON_DISALLOW) expect(dis).toContain(p);
       // `Allow: /` 를 맨 앞에 두면 처음 맞는 줄을 따르는 해석기가 차단 줄을 못 본다(세션 488) — 어느 묶음에도 allow 를 두지 않는다
@@ -72,6 +73,14 @@ describe("robots — 학습 봇 묶음(결정 18)", () => {
   });
 });
 
+describe("robots — 광고 조사 봇 묶음(세션 570)", () => {
+  it("AhrefsBot 만 사이트 전체를 막는다", () => {
+    expect(SEO_TOOL_BOTS).toEqual(["AhrefsBot"]);
+    expect(asList(seoTools.disallow)).toEqual(["/"]);
+    expect(seoTools.allow).toBeUndefined();
+  });
+});
+
 describe("robots — 사이트맵·host", () => {
   it("사이트맵 3개 정확히 · host 그대로", () => {
     expect(conf.sitemap).toEqual([
@@ -94,6 +103,7 @@ describe("robots.txt 글 — 실제로 나가는 줄", () => {
     expect(lines).toEqual([
       ...group(["*"], COMMON_DISALLOW),
       ...group(AI_TRAINING_BOTS, [...COMMON_DISALLOW, "/complex/", "/region/"]),
+      ...group(SEO_TOOL_BOTS, ["/"]),
       `Host: ${conf.host}`,
       ...asList(conf.sitemap).map((s) => `Sitemap: ${s}`),
       "",

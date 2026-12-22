@@ -42,6 +42,12 @@ export const AI_TRAINING_BOTS = [
 ];
 
 /**
+ * 광고 조사용 봇(👤 2026-12-22 · 세션 570) — 검색 노출과 무관한데 7일에 6만 번 넘게 와서 사이트 전체를 막는다.
+ * https://ahrefs.com/robot/site-audit — "Obeys robots.txt: Yes" · 이름 AhrefsBot
+ */
+export const SEO_TOOL_BOTS = ["AhrefsBot"];
+
+/**
  * `Allow: /` 줄은 두지 않는다(세션 488) — 막지 않은 경로는 원래 허용이라 없어도 같고, 구글·네이버는 순서와 무관하게
  * 더 구체적인 경로를 따른다(네이버 안내 예시 `Disallow: /` 뒤 `Allow: /$` 가 그 방식). 다만 위에서부터 처음 맞는 줄을
  * 따르는 해석기(파이썬 표준 urllib.robotparser 등)는 맨 앞 `Allow: /` 에서 멈춰 학습 봇의 /complex/·/admin 까지 허용으로 읽었다.
@@ -51,6 +57,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       { userAgent: "*", disallow: COMMON_DISALLOW },
       { userAgent: AI_TRAINING_BOTS, disallow: [...COMMON_DISALLOW, "/complex/", "/region/"] },
+      { userAgent: SEO_TOOL_BOTS, disallow: "/" },
     ],
     sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/sitemaps/complexes.xml`, `${SITE_URL}/sitemaps/regions.xml`],
     host: SITE_URL,

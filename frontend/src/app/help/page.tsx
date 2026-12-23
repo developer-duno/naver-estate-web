@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { NAVER_LISTING_LAST_DATE } from "@/lib/constants";
+import { LISTING_HIDE_AFTER_DAYS, NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "도움말 - 공인중개사용 매물·시세 분석 도구",
@@ -49,7 +49,8 @@ export default function HelpPage() {
 
         <Tip>
           매물은 {NAVER_LISTING_LAST_DATE}까지 받은 자료입니다. 그 뒤에 나온 매물이나 처음 찾는 단지의
-          매물은 보이지 않을 수 있습니다.
+          매물은 보이지 않을 수 있습니다. 마지막으로 확인한 지 {LISTING_HIDE_AFTER_DAYS}일이 넘은 매물은
+          목록에서 뺍니다.
         </Tip>
       </Section>
 

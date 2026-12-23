@@ -3,6 +3,7 @@
 from sqlalchemy import and_, exists, func, select, text
 from sqlalchemy.orm import Session
 
+from db.article_visibility import VISIBLE_SQL, article_visible, visible_since_param
 from db.models import Article, Complex, ComplexPriceHistory
 
 _ALLOWED_DISTINCT_COLUMNS = {"direction", "building_name", "trade_type_name"}
@@ -26,7 +27,12 @@ def get_distinct_values(db: Session, complex_no: str, column_name: str) -> list[
         return []
     stmt = (
         select(col)
-        .where(and_(Article.complex_no == complex_no, Article.is_active == True, col.isnot(None)))  # noqa: E712
+        .where(and_(
+            Article.complex_no == complex_no,
+            Article.is_active == True,  # noqa: E712
+            article_visible(),
+            col.isnot(None),
+        ))
         .distinct()
         .order_by(col)
     )
@@ -35,7 +41,7 @@ def get_distinct_values(db: Session, complex_no: str, column_name: str) -> list[
 
 def get_filter_options(db: Session, complex_no: str) -> dict:
     """단지 내 필터 옵션 조회 (동, 태그, 방향의 고유값)"""
-    conditions = [Article.complex_no == complex_no, Article.is_active == True]  # noqa: E712
+    conditions = [Article.complex_no == complex_no, Article.is_active == True, article_visible()]  # noqa: E712
 
     building_stmt = (
         select(Article.building_name)
@@ -48,9 +54,9 @@ def get_filter_options(db: Session, complex_no: str) -> dict:
     tag_stmt = text(
         "SELECT DISTINCT unnest(tags) AS tag "
         "FROM articles "
-        "WHERE complex_no = :cno AND is_active = true AND tags IS NOT NULL "
+        f"WHERE complex_no = :cno AND is_active = true AND {VISIBLE_SQL} AND tags IS NOT NULL "
         "ORDER BY tag"
-    ).bindparams(cno=complex_no)
+    ).bindparams(visible_since_param(), cno=complex_no)
     tags = [r[0] for r in db.execute(tag_stmt).all()]
 
     dir_stmt = (

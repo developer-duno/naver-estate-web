@@ -5,6 +5,7 @@ from typing import Optional
 from sqlalchemy import and_, func, select, text
 from sqlalchemy.orm import Session
 
+from db.article_visibility import VISIBLE_SQL, article_visible, visible_since_param
 from db.models import (
     Article,
     ArticlePriceHistory,
@@ -54,7 +55,7 @@ def get_price_stats_aggregated(db: Session, complex_no: str) -> dict:
     AREA_BUCKET = 5
     floor_area = _floor_area_group(db, complex_no)
 
-    area_stmt = text("""
+    area_stmt = text(f"""
         SELECT
             ROUND(area2_m2 / :bucket) * :bucket AS area_bucket,
             trade_type_name,
@@ -64,10 +65,11 @@ def get_price_stats_aggregated(db: Session, complex_no: str) -> dict:
             MAX(numeric_price) AS max_price
         FROM articles
         WHERE complex_no = :cno AND is_active = TRUE AND numeric_price IS NOT NULL
+            AND {VISIBLE_SQL}
             AND area2_m2 IS NOT NULL AND area2_m2 > 0
         GROUP BY area_bucket, trade_type_name
         ORDER BY area_bucket, trade_type_name
-    """).bindparams(cno=complex_no, bucket=AREA_BUCKET)
+    """).bindparams(visible_since_param(), cno=complex_no, bucket=AREA_BUCKET)
     area_rows = db.execute(area_stmt).fetchall()
 
     # floor_stmt 는 PostgreSQL `~` regex + `SPLIT_PART` 의존 → SQLite 미지원.
@@ -100,6 +102,7 @@ def get_price_stats_aggregated(db: Session, complex_no: str) -> dict:
                 MAX(numeric_price) AS max_price
             FROM articles
             WHERE complex_no = :cno AND is_active = TRUE AND numeric_price IS NOT NULL
+                AND {VISIBLE_SQL}
                 AND floor_info IS NOT NULL
                 {area_cond}
             GROUP BY floor_tier, trade_type_name
@@ -118,7 +121,7 @@ def get_price_stats_aggregated(db: Session, complex_no: str) -> dict:
                         END
                 END IS NOT NULL
             ORDER BY floor_tier, trade_type_name
-        """).bindparams(cno=complex_no)
+        """).bindparams(visible_since_param(), cno=complex_no)
         if floor_area is not None:
             floor_stmt = floor_stmt.bindparams(area=floor_area)
         floor_rows = db.execute(floor_stmt).fetchall()
@@ -213,6 +216,7 @@ def get_price_changed_articles(
     """최근 가격 변동 매물 조회"""
     conditions = [
         Article.is_active == True,  # noqa: E712
+        article_visible(),
         Article.price_changed_at.isnot(None),
     ]
     if complex_no:

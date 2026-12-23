@@ -6,6 +6,7 @@ from typing import Optional
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from db.article_visibility import article_visible
 from db.models import Article, Complex, ComplexPyeongDetail, SubwayStation
 from utils import utcnow
 
@@ -71,7 +72,7 @@ def get_complex_article_count(db: Session, complex_no: str) -> int:
     stmt = (
         select(func.count())
         .select_from(Article)
-        .where(and_(Article.complex_no == complex_no, Article.is_active == True))  # noqa: E712
+        .where(and_(Article.complex_no == complex_no, Article.is_active == True, article_visible()))  # noqa: E712
     )
     return db.execute(stmt).scalar() or 0
 
@@ -82,7 +83,7 @@ def get_article_counts_by_complexes(db: Session, complex_nos: list[str]) -> dict
         return {}
     stmt = (
         select(Article.complex_no, func.count())
-        .where(and_(Article.complex_no.in_(complex_nos), Article.is_active == True))  # noqa: E712
+        .where(and_(Article.complex_no.in_(complex_nos), Article.is_active == True, article_visible()))  # noqa: E712
         .group_by(Article.complex_no)
     )
     results = db.execute(stmt).all()
@@ -100,6 +101,7 @@ def get_trade_type_counts(db: Session, complex_no: str) -> dict[str, int]:
         .where(and_(
             Article.complex_no == complex_no,
             Article.is_active == True,  # noqa: E712
+            article_visible(),
             Article.trade_type_name.in_(_TRADE_TYPES),
         ))
         .group_by(Article.trade_type_name)
@@ -119,6 +121,7 @@ def get_trade_type_counts_by_complexes(
         .where(and_(
             Article.complex_no.in_(complex_nos),
             Article.is_active == True,  # noqa: E712
+            article_visible(),
             Article.trade_type_name.in_(_TRADE_TYPES),
         ))
         .group_by(Article.complex_no, Article.trade_type_name)

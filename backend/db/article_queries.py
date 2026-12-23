@@ -5,6 +5,7 @@ from typing import Optional
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from db.article_visibility import article_visible
 from db.models import Article
 from db.query_helpers import _build_filter_conditions, _build_order_clause
 
@@ -25,6 +26,7 @@ def get_articles_by_complex(
     conditions = [
         Article.complex_no == complex_no,
         Article.is_active == True,  # noqa: E712
+        article_visible(),
     ]
 
     if filters:

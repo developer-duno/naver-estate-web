@@ -265,3 +265,9 @@ export const MAP_ENABLED = Boolean(process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID);
  * 매물이 있다고 말하는 문구는 이 날짜를 같이 적는다. 다시 받게 되면 이 상수를 쓰는 문구를 함께 되돌린다.
  */
 export const NAVER_LISTING_LAST_DATE = "2026년 12월 23일";
+
+/**
+ * 매물을 화면에서 숨기는 기준(일) — 마지막으로 확인한 지 이보다 오래된 매물은 서버가 목록·매물 수·호가 통계에서 뺀다.
+ * 화면 문구의 숫자만 여기서 온다. 짝꿍: backend/shared/constants.py LISTING_HIDE_AFTER_DAYS — 바꾸면 둘 다.
+ */
+export const LISTING_HIDE_AFTER_DAYS = 30;

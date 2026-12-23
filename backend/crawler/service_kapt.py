@@ -732,7 +732,10 @@ def _purge_unconfirmed_mappings(db, stale: list[KaptComplexMap]) -> int:
         db.query(KaptManagementCost).filter(
             KaptManagementCost.complex_no == row.complex_no
         ).delete(synchronize_session=False)
-        db.delete(row)
+        # 표를 직접 적는다 — `db.delete(row)` 면 공유 DB 가드가 row 의 표를 못 풀어 complexes 삭제로 본다.
+        db.query(KaptComplexMap).filter(
+            KaptComplexMap.complex_no == row.complex_no
+        ).delete(synchronize_session=False)
     return len(stale)
 
 

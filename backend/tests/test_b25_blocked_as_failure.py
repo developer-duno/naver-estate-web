@@ -6,7 +6,7 @@ error-propagation.md 5번: 재시도 소진·429·5xx 는 "자료 없음"이 아
   (B) 단지 상세 채우기 crawl_complex_details_batch — enrich_complex_detail 의 실패 응답
   (C) 매물 상세 crawl_article_details · 상세 백필 backfill_article_details(_process_detail_batch) — 문자열 오류
 곳마다: 정상 · 전부 막힘 · 일부 막힘(completed + 못 받은 수) · 5xx 만(멈추지 않고 비율로 failed) · 연속 5개 중단 ·
-404 는 세지 않음 · 사유 문장이 알림(explain_error)·화면(explain_stored_error)에 원문 그대로.
+404 아닌 다른 4xx 는 세지 않음(404 는 test_s574_stop_on_404.py) · 사유 문장이 알림(explain_error)·화면(explain_stored_error)에 원문 그대로.
 
 네이버 호출 0 — NaverEstateAPI 는 가짜, 대기는 끔, DB 는 시험 SQLite.
 """
@@ -31,6 +31,7 @@ RL = "429"
 F403 = "403"
 F503 = "503"
 NET = "net"
+F400 = "400"
 F404 = "404"
 EMPTY = "empty"  # 인기 단지 시험 전용 — 목록 1쪽이 정상인데 0건(활성 매물이 있던 단지라 빈응답 차단기를 센다)
 NONE = "none"    # 인기 단지 시험 전용 — 목록 응답 자체가 없음(None)
@@ -41,6 +42,7 @@ _ERRORS = {
     F403: "API 인증 실패 (HTTP 403)",
     F503: "API 요청 실패: 상태 코드 503",
     NET: "데이터 조회 중 오류 발생: Connection reset by peer",
+    F400: "API 요청 실패: 상태 코드 400",
     F404: "API 요청 실패: 상태 코드 404",
 }
 
@@ -172,9 +174,9 @@ def test_A_5xx_는_연속을_끊지_않는다(db, monkeypatch):
     assert "멈췄어요" in job.error_message
 
 
-def test_A_404_는_막힘으로_세지_않는다(db, monkeypatch):
-    """404 = 그 자료가 없다는 답 — 새 문장이 아니라 옛 사유(성공 0 이라 failed 는 옛 동작 그대로)"""
-    job, seen, _ = _run_popular(db, monkeypatch, [F404] * 6)
+def test_A_400_은_막힘으로_세지_않는다(db, monkeypatch):
+    """404 아닌 다른 4xx — 새 문장이 아니라 옛 사유(성공 0 이라 failed 는 옛 동작 그대로)"""
+    job, seen, _ = _run_popular(db, monkeypatch, [F400] * 6)
     assert len(seen) == 6
     assert job.status == "failed"
     assert job.error_message.startswith("전체 6개 단지 실패")
@@ -250,8 +252,8 @@ def test_B_연속_5개_막히면_멈추고_간격은_429_에만(db, monkeypatch)
     _assert_plain(job.error_message)
 
 
-def test_B_404_는_막힘으로_세지_않는다(db, monkeypatch):
-    job, seen, _, _ = _run_complex_detail(db, monkeypatch, [F404] * 6)
+def test_B_400_은_막힘으로_세지_않는다(db, monkeypatch):
+    job, seen, _, _ = _run_complex_detail(db, monkeypatch, [F400] * 6)
     assert len(seen) == 6
     assert job.status == "completed"
     assert job.error_message == "6개 단지 중 6개 상세를 못 받았어요."
@@ -355,8 +357,8 @@ def test_C_성공이_끼면_연속_수가_0으로(db, monkeypatch, fn_name, back
 
 
 @pytest.mark.parametrize("fn_name, backfill, job_type", _DETAIL_PATHS)
-def test_C_404_는_막힘으로_세지_않는다(db, monkeypatch, fn_name, backfill, job_type):
-    job, seen, _, _ = _run_detail(db, monkeypatch, fn_name, backfill, job_type, [F404] * 6)
+def test_C_400_은_막힘으로_세지_않는다(db, monkeypatch, fn_name, backfill, job_type):
+    job, seen, _, _ = _run_detail(db, monkeypatch, fn_name, backfill, job_type, [F400] * 6)
     assert len(seen) == 6
     assert job.status == "completed"
     assert job.error_message is None

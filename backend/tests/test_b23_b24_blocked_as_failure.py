@@ -6,7 +6,7 @@ B24 (주간 시세 배치 collect_price_history) — B21 은 429 소진만 "못 
 오류로 막으면 여전히 completed(처리 0) 였다. 이 파일이 확인하는 것:
   (가) 403·5xx·네트워크 오류가 섞여 연속 5개면 멈추고 failed + 새 문장("네이버가 막거나 오류를 내서")
   (나) 못 받은 단지가 전부 429 면 B21 문장 그대로
-  (다) 404 만이면 completed(그 자료가 없다는 답이라 세지 않는다) · 429 와 섞여도 새 문장으로 바꾸지 않는다
+  (다) 404 아닌 다른 4xx 만이면 completed · 404 는 막힘(2026-12-24 사장님 결정 — test_s574_stop_on_404.py)
   (라) 연속 5개는 안 되지만 막힘·오류 단지가 더 많으면 끝까지 돌고 failed + 새 문장
   (마) 간격 늘리기(on_rate_limit)는 429 일 때만 — 403 에는 늘리지 않는다
   (바) 판정 함수가 머리 기준으로 가른다
@@ -31,14 +31,16 @@ RL = "429"
 F403 = "403"
 F503 = "503"
 NET = "net"
+F400 = "400"
 F404 = "404"
-RL_404 = "429+404"   # A1 429 소진 · B1 404 → 못 받은 단지(429 로만 셈)
+RL_404 = "429+404"   # A1 429 소진 · B1 404 → 못 받은 단지(둘 다 막힘)
 
 _ERRORS = {
     RL: RATE_LIMIT_EXHAUSTED_ERROR,
     F403: "API 인증 실패 (HTTP 403)",
     F503: "API 요청 실패: 상태 코드 503",
     NET: "데이터 조회 중 오류 발생: Connection reset by peer",
+    F400: "API 요청 실패: 상태 코드 400",
     F404: "API 요청 실패: 상태 코드 404",
 }
 
@@ -117,11 +119,11 @@ def test_B24_나_전부_429면_옛_문장_그대로(db):
     assert "연속 5개 단지 거절" in job.error_message
 
 
-# ── (다) 404 는 세지 않는다 ──
+# ── (다) 404 아닌 다른 4xx 는 세지 않는다 ──
 
 
-def test_B24_다_404만이면_completed(db):
-    job, seen, _, _ = _run_price(db, [F404] * 7)
+def test_B24_다_400만이면_completed(db):
+    job, seen, _, _ = _run_price(db, [F400] * 7)
 
     assert job.status == "completed"
     assert job.error_message is None
@@ -129,12 +131,12 @@ def test_B24_다_404만이면_completed(db):
     assert len(seen) == 14
 
 
-def test_B24_다_429와_404가_섞인_단지는_옛_문장(db):
-    """A1 429·B1 404 단지 5개 연속 → 429 로만 세어 중단, 404 때문에 새 문장으로 바뀌지 않는다"""
+def test_B24_다_429와_404가_섞인_단지는_새_문장(db):
+    """A1 429·B1 404 단지 5개 연속 → 404 도 막힘이라 403 이 섞인 날과 같은 문장"""
     job, _, _, _ = _run_price(db, [RL_404] * 5 + [OK])
 
     assert job.status == "failed"
-    assert job.error_message.startswith("네이버가 요청이 너무 많다며 거절해")
+    assert job.error_message == "네이버가 막거나 오류를 내서 6개 단지 중 하나도 못 받고 멈췄어요(연속 5개 단지 실패)."
 
 
 # ── (라) 끝까지 돌았지만 막힘·오류 단지가 더 많음 → failed + 새 문장 ──
@@ -171,7 +173,11 @@ def test_B24_마_403에는_간격을_늘리지_않는다(db):
         ({"error": "API 요청 실패: 상태 코드 502"}, False, True),
         ({"error": "API 요청 실패: 상태 코드 520"}, False, True),
         ({"error": "API 요청 실패: 상태 코드 599"}, False, True),
-        ({"error": "API 요청 실패: 상태 코드 404"}, False, False),
+        ({"error": "API 요청 실패: 상태 코드 404"}, True, False),
+        ({"error": "API 요청 실패: 상태 코드 4041"}, False, False),
+        ({"error": "API 요청 실패: 상태 코드 404 (다른 글)"}, False, False),
+        ({"error": {"code": "404", "message": "API 요청 실패: 상태 코드 404"}}, False, False),
+        ({"error": "API 요청 실패: 상태 코드 410"}, False, False),
         ({"error": "API 요청 실패: 상태 코드 400"}, False, False),
         ({"error": "다른 오류"}, False, False),
         ({"error": {"code": "x"}}, False, False),
@@ -270,8 +276,8 @@ def _run_discover(db, pages, upsert_side_effect=None, job_id="b23_discover"):
 
 @pytest.mark.parametrize(
     "first",
-    [{"error": "API 인증 실패 (HTTP 403)"}, {"error": RATE_LIMIT_EXHAUSTED_ERROR}, None, {}],
-    ids=["403", "429", "None", "빈dict"],
+    [{"error": "API 인증 실패 (HTTP 403)"}, {"error": _ERRORS[F404]}, {"error": RATE_LIMIT_EXHAUSTED_ERROR}, None, {}],
+    ids=["403", "404", "429", "None", "빈dict"],
 )
 def test_B23_가_1쪽_오류면_failed_와_사유(db, first):
     from crawler.plain_words import explain_error, explain_stored_error

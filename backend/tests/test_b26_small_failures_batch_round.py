@@ -247,8 +247,8 @@ def test_C_예외면_부모_failed_로_적고_다시_던진다(db, monkeypatch):
 
 
 def test_C_성공_0_이고_막힘이_아닌_실패면_failed(db, monkeypatch):
-    """404(그 자료 없음)만으로 성공 0 → 네이버 막힘이 아니라 '전체 실패' 갈래 failed"""
-    job, seen, nos = _run_batch(db, monkeypatch, [b25.F404, b25.F404])
+    """404 아닌 다른 4xx 만으로 성공 0 → 네이버 막힘이 아니라 '전체 실패' 갈래 failed"""
+    job, seen, nos = _run_batch(db, monkeypatch, [b25.F400, b25.F400])
     assert job.status == "failed"
     assert job.error_message.startswith("전체 2개 단지 실패")
     assert nos[0] in job.error_message

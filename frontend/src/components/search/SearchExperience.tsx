@@ -185,7 +185,8 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
   const fallbackNotice = (() => {
     const data = searchData as { source?: string; notice?: string } | undefined;
     if (data?.source === "db_fallback") {
-      return data.notice ?? "네이버 실시간 검색이 일시적으로 지연되어 저장된 단지 데이터로 표시합니다.";
+      // 서버 안내는 「일시적으로 지연」이라 적는다 — 네이버 창구가 닫힌 뒤로는 사실이 아니라 쓰지 않는다(세션 573)
+      return "그집얼마에 저장해 둔 단지 자료로 보여 드려요.";
     }
     if (data?.source === "region_fallback") {
       return data.notice ?? `'${dong}'에 등록된 단지가 아직 없어 '${sigungu}' 단위로 결과를 표시합니다.`;

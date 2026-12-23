@@ -373,7 +373,7 @@ export function useCrawlAction(complexNo: string, options: UseCrawlActionOptions
           setMsg("이미 크롤링이 진행 중입니다.", "info");
         } else if (err.statusCode === 403) {
           // 로그인했지만 승인 중개사가 아니다 — 새로 받기는 공인중개사 인증 뒤 쓸 수 있다(세션 481)
-          setMsg("새로 받기는 공인중개사 인증을 받으면 쓸 수 있어요.", "error");
+          setMsg("지금은 네이버에서 새 매물을 받지 못해요.", "error");
         } else if (err.statusCode === 429) {
           setMsg("일일 크롤링 한도를 초과했습니다.", "error");
         } else {

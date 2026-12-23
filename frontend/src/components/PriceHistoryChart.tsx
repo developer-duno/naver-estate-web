@@ -163,7 +163,7 @@ export default function PriceHistoryChart({ items, areaLabel }: Props) {
     return (
       <p className="text-gray-500 text-sm py-8 text-center">
         가격 추이 데이터가 아직 없습니다.<br />
-        자동 수집 또는 데이터 갱신 후 표시됩니다.
+        정부 실거래 자료가 들어오면 표시됩니다.
       </p>
     );
   }

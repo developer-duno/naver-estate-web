@@ -38,7 +38,7 @@ describe("LockedDataCard", () => {
     render(<LockedDataCard label="매물 목록" />);
     // 세션 481: 네이버 매물·호가는 승인이 아니라 로그인 뒤 — 인증은 행동 기능의 열쇠
     expect(screen.getByText("매물 목록은(는) 로그인하면 볼 수 있어요")).toBeInTheDocument();
-    expect(screen.getByText(/공인중개사 인증을 받으면 새로 받기·실거래가 수집·엑셀까지/)).toBeInTheDocument();
+    expect(screen.getByText(/2026년 12월 23일까지 받은 네이버 매물·호가·가격 추이를 볼 수 있고, 공인중개사 인증을 받으면 엑셀까지/)).toBeInTheDocument();
     expect(screen.queryByText(/승인된 공인중개사만/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login?redirect=%2Fcomplex%2F6139");
     expect(screen.getByRole("link", { name: "공인중개사 인증" })).toHaveAttribute("href", "/verify");

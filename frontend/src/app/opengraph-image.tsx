@@ -56,7 +56,7 @@ export default function OpengraphImage() {
             marginBottom: 24,
           }}
         >
-          <div style={{ display: "flex" }}>아파트·오피스텔</div>
+          <div style={{ display: "flex" }}>아파트</div>
           <div style={{ display: "flex" }}>실거래가·공시가격 조회</div>
         </div>
         <div

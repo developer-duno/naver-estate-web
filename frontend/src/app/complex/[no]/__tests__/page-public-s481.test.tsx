@@ -179,7 +179,7 @@ describe("단지 화면 공개 전환 (세션 481) · 소비자 화면 분기 (�
     render(<ComplexDetailPage />, { wrapper: TestQueryProvider });
 
     // 보완 F3: "가격 추이" 는 일반 회원에게도 안 열리므로 약속하지 않는다
-    expect(await screen.findByText("지금 나온 매물과 호가는 로그인하면 볼 수 있어요")).toBeInTheDocument();
+    expect(await screen.findByText("매물과 호가는 로그인하면 볼 수 있어요")).toBeInTheDocument();
     expect(screen.queryByText(/가격 추이/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/로그인하면 볼 수 있어요/)).toHaveLength(1); // 잠금 카드 1장
     expect(screen.getByText(FIRST_CARD)).toBeInTheDocument();

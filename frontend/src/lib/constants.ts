@@ -259,3 +259,9 @@ export const SITE_HOST_LABEL = "그집얼마.com";
 /** 네이버 지도 SDK 활성 여부 — Client ID 가 설정된 경우만 지도 토글 노출.
  *  미설정 시 SDK 미로드(mibunyang/layout.tsx) → 지도 토글 자체를 숨김(graceful degradation). */
 export const MAP_ENABLED = Boolean(process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID);
+
+/**
+ * 네이버 매물을 마지막으로 받은 날(세션 573) — 이날 17시대부터 네이버 옛 부동산 창구가 닫혀 새 매물을 못 받는다.
+ * 매물이 있다고 말하는 문구는 이 날짜를 같이 적는다. 다시 받게 되면 이 상수를 쓰는 문구를 함께 되돌린다.
+ */
+export const NAVER_LISTING_LAST_DATE = "2026년 12월 23일";

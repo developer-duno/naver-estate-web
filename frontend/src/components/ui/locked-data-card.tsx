@@ -13,6 +13,7 @@ import { usePathname } from "next/navigation";
 import { Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { ApiError } from "@/lib/api/core";
+import { NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 
 /** 에러가 로그인·권한 거부(401/403)인지 판정 — isError 분기에서 사용. */
 export function isAuthGateError(error: unknown): boolean {
@@ -57,7 +58,7 @@ export default function LockedDataCard({ label = "이 정보", reason = "login",
             {title ?? `${label}은(는) 로그인하면 볼 수 있어요`}
           </p>
           <p className="mt-1 text-xs text-gray-500">
-            {description ?? "로그인하면 네이버 매물·호가·가격 추이를 볼 수 있고, 공인중개사 인증을 받으면 새로 받기·실거래가 수집·엑셀까지 쓸 수 있어요"}
+            {description ?? `로그인하면 ${NAVER_LISTING_LAST_DATE}까지 받은 네이버 매물·호가·가격 추이를 볼 수 있고, 공인중개사 인증을 받으면 엑셀까지 쓸 수 있어요`}
           </p>
         </>
       )}

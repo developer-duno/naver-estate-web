@@ -35,6 +35,8 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 
 **핵심**: 사전 크롤링이 아닌 **실시간 크롤링** — 사용자 검색 시 네이버 API 호출 → DB upsert → 결과 반환
 
+> ⚠ **2026-12-23 17시대부터 네이버 옛 주소(`new.land.naver.com`)가 404 라 네이버 자료는 새로 안 들어온다** — 네이버 잡이 「연속 5개」로 멈춰 `failed` 인 것은 주소가 닫혀 있는 동안만 정상이다(#943 · `.claude/rules/error-propagation.md` 5번). 그 문장은 429·401·403·네트워크 오류와 같아 원인을 못 가르므로 `curl -s -o /dev/null -w "%{http_code}" https://new.land.naver.com/api/complexes/13543` 이 404 일 때만 그렇게 본다 — 다른 값이거나 네이버를 안 쓰는 잡이면 평소대로 원인을 찾는다. 새 사이트(`fin.land.naver.com`)의 자료 창구 `/front-api/v1/` 은 robots 금지라 부르지 않는다. 대체 방향(정부 자료 + 정식 제휴)은 사장님 결정 전 — 정본 = 메모리 `project_naver_replacement_plan_2026-12-23.md`.
+
 ## 데이터 흐름
 
 (상세: .claude/rules-detail/CLAUDE-root.md §데이터 흐름 (매물·미분양·환경 수집))
@@ -63,13 +65,13 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 - `PAYMENT_ENABLED` — 결제 기능 전역 스위치 (**코드 기본값 false = 꺼짐**, 세션 400 무료 전환). 꺼져 있으면 결제 API 7종(`/api/payment/{prepare,complete,webhook}`·`/api/payment/billing/{prepare,register,list,cancel}`)이 전부 **403**(`결제 기능이 비활성화되어 있습니다`)이고 04:50 빌링키 자동결제 잡도 미등록. 라이브 `.env` 에 항목이 없으므로 배포·재시작만으로 잠긴다(`.env` 편집 불필요). 매출 시작 시 `PAYMENT_ENABLED=true` 한 줄 추가 + 재시작으로 결제 코드 그대로 재개. 게이트 구현 = `config/payment_flags.py`, 회귀 = `tests/test_payment_disabled.py`
   - ⚠ **재개는 BE·FE 를 반드시 한 묶음으로** (세션 405 적대검증 HIGH). BE 는 집서버 `.env`+재시작, FE 는 Vercel 커밋+배포라 **배포 경로가 완전히 다르다.** BE 만 켜면 결제 API 는 열렸는데 `/terms`·`/refund`·`/privacy` 는 "지금은 무료로 운영 중입니다" 를 계속 띄운다 — **실제로는 과금되는데 화면은 안 된다고 고지**하는 상태라, 환불 분쟁 시 사업자에게 불리한 증거가 된다. 재개 체크리스트 = ①BE `.env` 에 `PAYMENT_ENABLED=true` + 재시작 ②FE `lib/locked-paths.ts` 의 `LOCKED_PATHS` 에서 `/pricing` 제거 + 헤더 메뉴·sitemap·robots 원복 ③`pricing/page.tsx:83` 등 "7일 무료 체험" 문구가 **그때 가격 정책과 맞는지** 재확인(잠긴 동안 방치돼 낡아 있다) + 홈 머리의 「로그인 없이 · 무료」 줄(`components/home/HomeHero.tsx`, 세션 508 — 옛 "무료로 시작하기" 버튼은 이때 없어졌다)도 유료 전환에 맞게 정정 ④라이브에서 세 문서의 배너 소멸 확인(`curl -s https://xn--2i0b17tjtjo6d.com/terms | grep -c "무료로 운영 중"` = 0) ⑤ 사이트 제목·설명·OG 그림·manifest 의 "누구나 무료" 문구 정정(layout.tsx·opengraph-image.tsx·manifest.ts — 세션 484 PR 3c-1a 에서 넣음) ⑥ `payment_webhook`(async)의 동기 DB·결제사 조회가 서버 전체를 멈추지 않게 원문 읽기만 async 의존성으로 떼고 본체를 `def` 로(#906 검사). 배너 판정 = `isPaidServicePaused()`(= `/pricing` 잠금 파생)
 
-## 테스트 현황 (FE = 716790f9(#928) run 50572162926 · BE = a06c2b4b(#911) run 50573726571 · 2026-12-20)
+## 테스트 현황 (FE = 71050fb4(#942) run 51364161895 · BE = 7dc356be(#943) run 51386671084 · 2026-12-24)
 
 | 영역 | 도구 | 테스트 수 |
 |------|------|----------|
-| FE Vitest | `frontend/src/**/__tests__/` + `frontend/scripts/__tests__/` | **3,681개** (main 716790f9(#928) CI 전체 1회 2026-12-20 11:50 KST · run 50572162926 Frontend CI 잡: Test Files 342 · 3,681. 옛 3,347(s532, 333파일)은 `.claude/history/test-baseline-history.md`). RegionSelector 는 세션 416 에 구조 수정 — 이 파일이 타임아웃으로 실패하면 **새 원인**이다 |
+| FE Vitest | `frontend/src/**/__tests__/` + `frontend/scripts/__tests__/` | **3,765개** (main 71050fb4(#942) CI 전체 1회 2026-12-24 00:09 KST · run 51364161895 Frontend CI 잡: Test Files 347 · 3,765. 옛 3,681(s569, 342파일)은 `.claude/history/test-baseline-history.md`). RegionSelector 는 세션 416 에 구조 수정 — 이 파일이 타임아웃으로 실패하면 **새 원인**이다 |
 | FE E2E | `frontend/e2e/*.spec.ts` | **22 파일** (Playwright, --webpack 모드) · 시각회귀 baseline PNG **22장**(세는 법 = `find frontend/e2e -name "*.png" \| wc -l`). 재생성 순서·판정·함정 = `frontend/e2e/README.md` |
-| BE pytest | `backend/tests/` | **3,437개** (main a06c2b4b(#911) CI 전체 1회 passed 2026-12-20 12:11 KST · run 50573726571 Backend CI 잡 · 9 skipped · 6 xfailed. 옛 3,292(s532, #871)는 `.claude/history/test-baseline-history.md`). ⚠ `backend/` 안에서 실행이 표준 · 작업반 보고를 옮기지 말고 **매번 직접 재실측** |
+| BE pytest | `backend/tests/` | **3,514개** (main 7dc356be(#943) CI 전체 1회 passed 2026-12-24 01:56 KST · run 51386671084 Backend CI 잡 · 9 skipped · 6 xfailed. 옛 3,437(s569, #911)는 `.claude/history/test-baseline-history.md`). ⚠ `backend/` 안에서 실행이 표준 · 작업반 보고를 옮기지 말고 **매번 직접 재실측** |
 
 > 숫자마다의 옛 값·근거 run·증감 사유(세션 396~427)는 `.claude/history/test-baseline-history.md` 로 옮겼다(세션 430). 숫자를 갱신하면 옛 값을 그 파일에 한 줄 더한다.
 

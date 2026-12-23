@@ -74,6 +74,13 @@ _NAME_RATIO_MIN_SUBSTRING = _NAME_RATIO_MIN
 _SUBSTRING_MIN_LEN = 3
 _HOUSEHOLD_TOLERANCE = 0.15
 
+# 대량 삭제 멈춤 — 잃을 연결이 이 건수 이상**이면서** 회차 시작 때 연결 수의 이 비율을 넘으면 하나도
+# 지우지 않고 failed 로 끝낸다. 2026-12-21 회차가 K-apt 의 부푼 세대수 때문에 맞는 연결 8,443건을
+# 지우고도 completed 로 끝난 사고의 재발 방지다(세션 572). 두 곳이 같은 기준을 쓴다 — 기본정보를
+# 부르기 전(번호가 한꺼번에 바뀐 목록)과 회차 끝 정리 직전.
+_PURGE_BRAKE_MIN_COUNT = 100
+_PURGE_BRAKE_MAX_RATIO = 0.10
+
 # 차수 신호 — "2차 / 2단지 / 2블록 / 2BL". 형제 단지를 가르는 결정적 축이라
 # 이름 유사도와 별개로 본다(`ordinal_tokens`).
 _ORDINAL_RE = re.compile(r"(\d+)\s*(?:차|단지|블록|블럭|bl)", re.IGNORECASE)
@@ -382,6 +389,30 @@ def _substring_related(a: str | None, b: str | None) -> bool:
     return na in nb or nb in na
 
 
+def _count_over_one(raw) -> int | None:
+    """기본정보의 숫자 칸 하나 — 1보다 큰 정수로 읽히면 그 값, 아니면(빈칸·0·1·글자·무한대) None."""
+    try:
+        count = int(float(raw))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return count if count > 1 else None
+
+
+def household_from_basis(basis: dict) -> int | None:
+    """기본정보 응답에서 세대수를 뽑는다 — `kaptdaCnt` 가 비면 None, `hoCnt` 도 있으면 둘 중 작은 쪽.
+
+    `kaptdaCnt` 는 면적 구간 칸(kaptMparea60·85·135·136)의 합으로 오는데 구간이 서로 겹쳐 부푼다
+    (2026-12-23 실측 단지 109805: 0+1153+1153+0 = 2306.0, hoCnt 와 실제는 1,153). 겹쳐 더하면 커지기만 하므로
+    `hoCnt` 는 **상한을 낮추는 데만** 쓴다. 혼자서는 안 믿는다 — kaptdaCnt 가 0 인 주상복합은 hoCnt 가 세대가
+    아닌 호까지 센다(실측 단지 151197 서면4차: 우리 607 · hoCnt 741 · kaptdaCnt 0.0, 이름·동이 같은 맞는 짝).
+    """
+    household = _count_over_one(basis.get("kaptdaCnt"))
+    if household is None:
+        return None
+    ho_count = _count_over_one(basis.get("hoCnt"))
+    return household if ho_count is None else min(household, ho_count)
+
+
 def household_within_tolerance(ours: int | None, theirs: int | None) -> bool | None:
     """세대수 게이트. 통과 True / 탈락 False / 대조 불가(한쪽 없음) None.
 
@@ -618,13 +649,13 @@ def _clear_conflicting_mappings(db, complex_no: str, kapt_code: str) -> None:
         current.cost_blank_checked_at = None
 
 
-def _purge_unconfirmed_mappings(
+def _find_unconfirmed_mappings(
     db,
     run_started_at: datetime,
     keep: set[str] | frozenset[str] = frozenset(),
     keep_codes: set[str] | frozenset[str] = frozenset(),
-) -> int:
-    """이번 전량 실행이 재확인하지 않은 옛 매칭 + 그 관리비 삭제. 반환 = 삭제 건수.
+) -> list[KaptComplexMap]:
+    """이번 전량 실행이 재확인하지 않은 옛 매칭(정리 대상)을 고른다 — 지우지는 않는다.
 
     `keep` — 이번 회차에 기본정보 받기가 **실패해** 재확인을 못 한 단지(complex_no).
     "규칙에서 탈락" 이 아니라 "확인 못 함" 이므로 지우지 않는다(세션 426 — 예전엔 실패가
@@ -642,19 +673,57 @@ def _purge_unconfirmed_mappings(
 
     판정 기준은 `matched_at < 실행 시작 시각` 이다. 이번 실행이 재확인한 행은 upsert 가
     matched_at 을 갱신하므로 반드시 실행 시작 이후 값을 갖는다.
-
-    관리비도 함께 지운다 — kapt_management_costs 는 complex_no 로만 조인돼서
-    (price_queries.get_latest_kapt_cost) 매칭만 지우면 금액이 고아로 남아, 다음
-    매칭이 붙는 순간 옛 K-apt 단지의 금액이 새 이름과 나란히 표시된다.
     """
     # keep 은 수천 건일 수 있어 SQL NOT IN 대신 파이썬에서 거른다(파라미터 수 한도 회피).
-    stale = [
+    return [
         row
         for row in db.query(KaptComplexMap)
         .filter(KaptComplexMap.matched_at < run_started_at)
         .all()
         if row.complex_no not in keep and row.kapt_code not in keep_codes
     ]
+
+
+def _find_code_changed_links(links: list, survivors: list[tuple]) -> list:
+    """회차 시작 때 연결 중 이번 배정이 관리비를 지우게 될 것 — 연결 하나는 한 번만 센다.
+
+    `_clear_conflicting_mappings` 의 두 갈래와 같다: ⓐ 그 단지의 새 K-apt 코드가 지금 코드와 다름 ·
+    ⓑ 지금 코드를 다른 단지가 가져감. 이 길은 matched_at 을 새로 찍거나 행을 바로 지워 회차 끝 정리의
+    멈춤이 못 세므로, 번호가 한꺼번에 바뀐 목록이 오면 여기서 먼저 멈춰야 한다.
+    """
+    new_code = {cpx.complex_no: cand["kaptCode"] for cpx, cand, _ in survivors}
+    new_owner = {cand["kaptCode"]: cpx.complex_no for cpx, cand, _ in survivors}
+    return [
+        link
+        for link in links
+        if new_code.get(link.complex_no, link.kapt_code) != link.kapt_code
+        or new_owner.get(link.kapt_code, link.complex_no) != link.complex_no
+    ]
+
+
+def _purge_brake_trips(stale_count: int, linked_before: int) -> bool:
+    """잃을 연결이 비정상으로 많은가 — 100건 이상**이면서** 회차 시작 때 연결 수의 10% 초과."""
+    return (
+        stale_count >= _PURGE_BRAKE_MIN_COUNT
+        and stale_count > linked_before * _PURGE_BRAKE_MAX_RATIO
+    )
+
+
+def _log_brake_targets(rows: list) -> None:
+    """멈춘 회차가 지우지 않고 남긴 연결 목록 — 사람이 보고 판단할 재료(절차 = details.md)."""
+    for row in rows:
+        logger.info(
+            "[kapt_match] 멈춤 대상: 단지 %s ↔ %s(%s)", row.complex_no, row.kapt_code, row.kapt_name,
+        )
+
+
+def _purge_unconfirmed_mappings(db, stale: list[KaptComplexMap]) -> int:
+    """`_find_unconfirmed_mappings` 가 고른 옛 매칭 + 그 관리비 삭제. 반환 = 삭제 건수.
+
+    관리비도 함께 지운다 — kapt_management_costs 는 complex_no 로만 조인돼서
+    (price_queries.get_latest_kapt_cost) 매칭만 지우면 금액이 고아로 남아, 다음
+    매칭이 붙는 순간 옛 K-apt 단지의 금액이 새 이름과 나란히 표시된다.
+    """
     for row in stale:
         logger.info(
             "[kapt_match] 정리: 단지 %s ↔ %s(%s) 이 새 규칙에서 재확인 안 됨 — 매칭·관리비 삭제",
@@ -756,6 +825,11 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
             )
             .all()
         )
+        # 대량 삭제 멈춤 판정의 재료 — 이번 회차가 연결을 하나도 쓰기 전 모습(위와 같은 이유로 Row).
+        links_before = db.query(
+            KaptComplexMap.complex_no, KaptComplexMap.kapt_code, KaptComplexMap.kapt_name
+        ).all()
+        linked_before = len(links_before)
         # 대상 조회의 트랜잭션을 여기서 닫는다 — 이 뒤로는 기본정보 호출 동안 트랜잭션을 쥐지 않고,
         # 단지 하나를 저장할 때마다 짧게 열고 닫는다(세션 456: 회차 내내 complexes 잠금이 이어졌다).
         db.commit()
@@ -781,6 +855,26 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
 
         survivors, dropped = _resolve_reverse_conflicts(proposals)
         skipped += dropped
+
+        # 번호 대량 변경 멈춤 — 기본정보를 부르기 **전에**, 아직 아무것도 쓰지 않았을 때 판정한다.
+        code_changed = _find_code_changed_links(links_before, survivors)
+        if _purge_brake_trips(len(code_changed), linked_before):
+            _log_brake_targets(code_changed)
+            _fail_job(
+                db, job,
+                f"관리비 단지 번호 {len(code_changed):,}건이 한꺼번에 바뀌어 멈췄어요 — "
+                "기존 연결은 그대로 두었어요",
+            )
+            logger.error(
+                "[kapt_match] 번호 대량 변경 멈춤 — 바뀔 연결 %d건 / 회차 시작 때 연결 %d건, 아무것도 쓰지 않음",
+                len(code_changed), linked_before,
+            )
+            return {
+                "matched": 0,
+                "skipped": skipped,
+                "code_change_blocked": len(code_changed),
+                "error": "codes_mass_changed",
+            }
 
         # ── pass 2: 생존자만 basis 보강 → 세대수 재게이트 → 저장 ──
         matched = 0
@@ -821,11 +915,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
                 continue
             if basis:
                 corridor = basis.get("codeHallNm")
-                raw_cnt = basis.get("kaptdaCnt")
-                try:
-                    household = int(float(raw_cnt)) if raw_cnt is not None else None
-                except (TypeError, ValueError):
-                    household = None
+                household = household_from_basis(basis)
 
             # ⚠ 세대수 게이트 재판정 — 여기가 게이트 ③이 실제로 발동하는 유일한 지점이다.
             # pick_best_match 는 **목록 API 후보**로 호출되는데 getTotalAptList4 응답에는
@@ -946,11 +1036,32 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
         # 쓸어버리는 사고 차단).
         purged = 0
         if list_complete:
-            purged = _purge_unconfirmed_mappings(
+            stale = _find_unconfirmed_mappings(
                 db, run_started_at,
                 keep=basis_failed | save_failed,
                 keep_codes=basis_failed_codes | save_failed_codes,
             )
+            # 멈춤 판정은 삭제 **전에** — 이번에 확인한 연결은 단지마다 이미 커밋돼 그대로 남는다.
+            if _purge_brake_trips(len(stale), linked_before):
+                _log_brake_targets(stale)   # _fail_job 의 되돌리기가 행을 만료시키기 전에
+                words = (
+                    f"관리비 단지 연결 {len(stale):,}건이 한꺼번에 지워질 뻔해 멈췄어요 — "
+                    "기존 연결은 그대로 두었어요"
+                )
+                _fail_job(db, job, " · ".join([words, *failure_notes, f"연결 {matched}건"]))
+                logger.error(
+                    "[kapt_match] 대량 삭제 멈춤 — 정리 대상 %d건 / 회차 시작 때 연결 %d건, 하나도 지우지 않음",
+                    len(stale), linked_before,
+                )
+                return {
+                    "matched": matched,
+                    "skipped": skipped,
+                    "purge_blocked": len(stale),
+                    "basis_failed": len(basis_failed),
+                    "save_failed": len(save_failed),
+                    "error": "purge_too_many",
+                }
+            purged = _purge_unconfirmed_mappings(db, stale)
             db.commit()
             if purged:
                 logger.warning("[kapt_match] 새 규칙 미통과 옛 매칭 %d건 정리 완료", purged)

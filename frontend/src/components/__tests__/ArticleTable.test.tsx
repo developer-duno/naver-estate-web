@@ -89,7 +89,7 @@ describe("ArticleTable", () => {
   it("필터 없을 때는 갱신 안내 표시 (필터 초기화 버튼 없음)", () => {
     render(<ArticleTable articles={[]} />);
     expect(screen.queryByText("필터 초기화")).toBeNull();
-    expect(screen.getByText(/데이터 갱신/)).toBeInTheDocument();
+    expect(screen.getByText("매물은 2026년 12월 23일까지 받은 자료예요")).toBeInTheDocument();
   });
 
   // B-1 Phase 1: 액션 열 (즐겨찾기) 회귀 가드 (메모 폐기 후 즐겨찾기 단독)

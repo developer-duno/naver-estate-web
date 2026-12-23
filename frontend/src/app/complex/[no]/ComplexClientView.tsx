@@ -45,6 +45,7 @@ import PrintButton from "@/components/complex/PrintButton";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import LockedDataCard, { isAuthGateError, lockReasonOf } from "@/components/ui/locked-data-card";
+import { NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 import type { ClientSeed } from "@/types/public-summary";
 
 interface Props {
@@ -337,7 +338,7 @@ export default function ComplexClientView({ complexNo, seed = null, glance = nul
                 {crawling ? "갱신 중..." : "데이터 갱신"}
               </Button>
             )}
-            <HintIcon text="네이버에서 최신 매물을 다시 가져옵니다 (30초~2분)" />
+            <HintIcon text={`지금은 네이버에서 새 매물을 받지 못합니다 (${NAVER_LISTING_LAST_DATE}까지 받은 자료)`} />
             <Button
               type="button"
               variant="outline"
@@ -454,8 +455,8 @@ export default function ComplexClientView({ complexNo, seed = null, glance = nul
           aside={
             loggedOut ? (
               <LockedDataCard
-                title="지금 나온 매물과 호가는 로그인하면 볼 수 있어요"
-                description="공인중개사 인증을 받으면 새로 받기·실거래가 수집·엑셀·인쇄까지"
+                title="매물과 호가는 로그인하면 볼 수 있어요"
+                description={`${NAVER_LISTING_LAST_DATE}까지 받은 자료예요. 중개사 인증을 받으면 엑셀·인쇄까지`}
               />
             ) : undefined
           }

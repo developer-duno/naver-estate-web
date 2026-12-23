@@ -42,10 +42,11 @@ const NAVER_VERIFICATION = [
   "805923e3de7ddccb356ddade6e5a60d9a1636687",
 ].filter(present);
 
+// 오피스텔은 정부 실거래가·공시가격·관리비를 받지 않아 제목·설명에 넣지 않는다(세션 573).
 // 사이트 제목·설명 (세션 484 PR 3c-1a · 결정 6·31). "누구나 무료" 는 결제 재개 때 정정 — 루트 CLAUDE.md 재개 체크리스트 ⑤
-const SITE_TITLE = "아파트·오피스텔 실거래가·공시가격 조회 — 누구나 무료";
+const SITE_TITLE = "아파트 실거래가·공시가격 조회 — 누구나 무료";
 const SITE_DESCRIPTION =
-  "전국 아파트·오피스텔의 실거래가 범위·공시가격·관리비·동네 통계를 누구나 무료로. 공인중개사는 네이버 매물·시세까지 한 번에.";
+  "전국 아파트의 실거래가 범위·공시가격·관리비·동네 통계를 누구나 무료로. 세금·중개수수료 계산기와 계약 체크 목록까지.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

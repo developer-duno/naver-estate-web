@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase";
 import RegionSelector from "@/components/RegionSelector";
 import FilterBar from "@/components/FilterBar";
 import FilterBarMobileSheet from "@/components/FilterBarMobileSheet";
-import { COMPLEX_SORT_OPTIONS, ESTATE_TYPE_TABS, DEFAULT_ESTATE_TYPES } from "@/lib/constants";
+import { COMPLEX_SORT_OPTIONS, ESTATE_TYPE_TABS, DEFAULT_ESTATE_TYPES, NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 import EstateTypeTabs from "@/components/EstateTypeTabs";
 import HiddenTypesHint from "@/components/search/HiddenTypesHint";
 import ComplexSortDropdown from "@/components/ComplexSortDropdown";
@@ -185,7 +185,8 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
   const fallbackNotice = (() => {
     const data = searchData as { source?: string; notice?: string } | undefined;
     if (data?.source === "db_fallback") {
-      return data.notice ?? "네이버 실시간 검색이 일시적으로 지연되어 저장된 단지 데이터로 표시합니다.";
+      // 서버 안내는 「일시적으로 지연」이라 적는다 — 네이버 창구가 닫힌 뒤로는 사실이 아니라 쓰지 않는다(세션 573)
+      return "그집얼마에 저장해 둔 단지 자료로 보여 드려요.";
     }
     if (data?.source === "region_fallback") {
       return data.notice ?? `'${dong}'에 등록된 단지가 아직 없어 '${sigungu}' 단위로 결과를 표시합니다.`;
@@ -507,7 +508,7 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
       {/* 승인 대기 안내 (비회원 안내는 제목 줄 아래 한 줄로 옮김 — 세션 525) */}
       {isLoggedIn === true && userStatus === "pending" && hasSearchParams && !loading && complexes.length > 0 && (
         <div className="mb-4 p-3 bg-white border border-brand-line-soft rounded-xl text-sm text-brand-navy">
-          회원가입이 완료되었습니다! 네이버 매물·호가를 볼 수 있어요. 공인중개사 인증을 받으면 새로 받기·실거래가 수집·엑셀까지 쓸 수 있어요.
+          회원가입이 완료되었습니다! {NAVER_LISTING_LAST_DATE}까지 받은 네이버 매물·호가를 볼 수 있어요. 공인중개사 인증을 받으면 엑셀까지 쓸 수 있어요.
         </div>
       )}
 

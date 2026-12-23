@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { UPCOMING_DATES, formatDateDot } from "@/lib/broker/upcoming-dates";
 import { CHECKLISTS, BROKER_TYPES } from "@/lib/broker/checklists";
+import { NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 import DealDeadlines from "@/components/broker/DealDeadlines";
 
 export const metadata: Metadata = {
@@ -159,8 +160,8 @@ export default function BrokerHubPage() {
           <section aria-labelledby="broker-verify" className={cardClass}>
             <h2 id="broker-verify" className={cardTitleClass}>중개사 인증</h2>
             <p className="mt-3 text-sm text-brand-muted leading-relaxed">
-              공인중개사 인증을 받으면 단지 화면에서 매물 엑셀 내보내기, 최신 매물을 다시 받는 데이터 갱신, 화면 인쇄를 쓸 수
-              있습니다.
+              공인중개사 인증을 받으면 단지 화면에서 매물 엑셀 내보내기와 화면 인쇄를 쓸 수 있습니다. 매물은{" "}
+              {NAVER_LISTING_LAST_DATE}까지 받은 자료이고, 지금은 새 매물을 받지 못합니다.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Link

@@ -97,7 +97,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
       // 가까운 단지(결정 27) — 가짜 API 서버가 가까운 순 + 거리로 준다
       await expect(page.getByRole("heading", { level: 2, name: "가까운 단지" })).toBeVisible();
       await expect(page.getByTestId("nearby-complexes")).toContainText("320m");
-      await expect(page.getByText("지금 나온 매물과 호가는 로그인하면 볼 수 있어요")).toBeVisible();
+      await expect(page.getByText("매물과 호가는 로그인하면 볼 수 있어요")).toBeVisible();
       await expect(page.getByText(/로그인하면 볼 수 있어요/)).toHaveCount(1);
       await expect(page.getByText(/필터 접기|필터 펼치기/)).toHaveCount(0);
       await expect(page.getByRole("button", { name: "데이터 갱신" })).toHaveCount(0);

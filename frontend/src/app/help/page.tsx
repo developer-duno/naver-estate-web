@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "도움말 - 공인중개사용 매물·시세 분석 도구",
@@ -47,9 +48,8 @@ export default function HelpPage() {
         <p>검색 결과 테이블에서 원하는 단지를 클릭하면 해당 단지의 매물 목록으로 이동합니다.</p>
 
         <Tip>
-          처음 검색하는 단지는 네이버 부동산에서 실시간으로 데이터를 수집하기 때문에
-          시간이 다소 걸릴 수 있습니다. 이후 동일 단지 재방문 시에는 저장된 데이터가
-          즉시 표시됩니다.
+          매물은 {NAVER_LISTING_LAST_DATE}까지 받은 자료입니다. 그 뒤에 나온 매물이나 처음 찾는 단지의
+          매물은 보이지 않을 수 있습니다.
         </Tip>
       </Section>
 
@@ -85,10 +85,10 @@ export default function HelpPage() {
       <Section num={4} title="데이터 갱신">
         <Tip>
           페이지를 새로고침하면 기존 DB 데이터만 빠르게 표시됩니다.
-          네이버에서 최신 매물을 가져오려면 &quot;데이터 갱신&quot; 버튼을 클릭하세요.
+          매물은 {NAVER_LISTING_LAST_DATE}까지 받은 자료이며, 지금은 네이버에서 새 매물을 받지 못합니다.
         </Tip>
         <ul className="list-disc list-inside text-sm text-gray-600 space-y-1 ml-2">
-          <li><strong>데이터 갱신 버튼</strong>: 네이버 부동산에서 최신 매물을 수집합니다 (로그인 필요)</li>
+          <li><strong>데이터 갱신 버튼</strong>: 지금은 새 매물을 받지 못해 쓸 수 없습니다</li>
           <li><strong>매물 업데이트 시간</strong>: 단지명 옆에 &quot;2시간 전&quot;과 같이 표시됩니다</li>
           <li><strong>크롤링 진행 상황</strong>: 수집 중에는 진행률 배너가 표시됩니다</li>
         </ul>
@@ -121,7 +121,7 @@ export default function HelpPage() {
         <ul className="list-disc list-inside text-sm text-gray-600 space-y-1 ml-2">
           <li><strong>비회원</strong>: 검색까지만 가능. 단지 매물 조회는 로그인 필요</li>
           <li><strong>회원가입 후</strong>: 관리자 승인이 필요합니다 (승인 전에는 &quot;대기&quot; 상태)</li>
-          <li><strong>승인 후</strong>: 단지 클릭 시 자동으로 최신 매물 수집, 엑셀 내보내기 가능</li>
+          <li><strong>승인 후</strong>: 매물 엑셀 내보내기 가능</li>
           <li><strong>승인 기간</strong>: 관리자가 설정한 기간 동안 이용 가능 (만료 시 재승인 필요)</li>
           <li><strong>비밀번호 분실</strong>: 로그인 페이지에서 &quot;비밀번호 찾기&quot; → 이메일로 재설정 링크 발송</li>
         </ul>

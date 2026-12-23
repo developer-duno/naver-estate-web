@@ -95,11 +95,12 @@ describe("/broker 페이지", () => {
     expect(within(card).getByRole("link", { name: "단지 찾기" })).toHaveAttribute("href", "/");
   });
 
-  it("중개사 인증 — 인증 전용 기능만 안내(엑셀·데이터 갱신 · 비로그인에도 있는 실거래가는 적지 않음)", () => {
+  it("중개사 인증 — 인증 전용 기능만 안내(엑셀·인쇄 · 새 매물은 못 받는다고 적음 · 비로그인에도 있는 실거래가는 적지 않음)", () => {
     render(<BrokerHubPage />);
     const card = screen.getByRole("region", { name: "중개사 인증" });
     expect(card).toHaveTextContent("매물 엑셀 내보내기");
-    expect(card).toHaveTextContent("데이터 갱신");
+    expect(card).toHaveTextContent("2026년 12월 23일까지 받은 자료이고, 지금은 새 매물을 받지 못합니다");
+    expect(card).not.toHaveTextContent("데이터 갱신");
     expect(card.textContent).not.toContain("실거래가");
   });
 

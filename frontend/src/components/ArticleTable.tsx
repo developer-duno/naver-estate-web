@@ -19,6 +19,7 @@ import {
   TRADE_TYPE_DEFAULT_COLOR,
   ESTATE_TYPE_COLORS,
   ESTATE_TYPE_DEFAULT_COLOR,
+  NAVER_LISTING_LAST_DATE,
 } from "@/lib/constants";
 import { formatDateShort, formatMaintenanceCost } from "@/lib/format";
 import { percentRangeText } from "@/lib/range-price";
@@ -100,7 +101,7 @@ function ArticleTable({
       : "표시할 매물이 없어요";
     const emptyDescription = hasActiveFilters
       ? "필터 조건이 너무 좁을 수 있어요"
-      : "위의 \"데이터 갱신\" 버튼을 눌러보세요";
+      : `매물은 ${NAVER_LISTING_LAST_DATE}까지 받은 자료예요`;
     const emptyAction = hasActiveFilters && onResetFilters ? (
       <button
         type="button"

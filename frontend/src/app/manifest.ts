@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "그집얼마 — 아파트 실거래가·공시가격",
     short_name: "그집얼마",
     description:
-      "전국 아파트·오피스텔의 실거래가 범위·공시가격·관리비·동네 통계를 누구나 무료로. 공인중개사는 네이버 매물·시세까지 한 번에.",
+      "전국 아파트의 실거래가 범위·공시가격·관리비·동네 통계를 누구나 무료로. 세금·중개수수료 계산기와 계약 체크 목록까지.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

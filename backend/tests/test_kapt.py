@@ -2364,7 +2364,8 @@ def test_purge_unconfirmed_mappings_keep_skips_listed_complexes(db):
     _seed_mapped_complex(db, "1001", "경희궁의아침4단지", "1111011800", "A10021295")
     _seed_stale_mapping(db)
 
-    purged = service_kapt._purge_unconfirmed_mappings(db, utcnow(), keep={"1001"})
+    stale = service_kapt._find_unconfirmed_mappings(db, utcnow(), keep={"1001"})
+    purged = service_kapt._purge_unconfirmed_mappings(db, stale)
     db.commit()
 
     assert purged == 1

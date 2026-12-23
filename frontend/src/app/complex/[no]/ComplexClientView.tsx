@@ -129,6 +129,8 @@ export default function ComplexClientView({ complexNo, seed = null, glance = nul
   const complex = complexQuery.data ?? null;
   const articles = articlesQuery.data?.articles ?? [];
   const totalCount = articlesQuery.data?.total ?? 0;
+  // 내보낼 매물이 없다고 확인된 때만 참 — 불러오는 중(앞 조건 자료를 보여 주는 동안 포함)·실패는 모르는 것이라 거짓
+  const nothingToExport = articlesQuery.isSuccess && !articlesQuery.isPlaceholderData && totalCount === 0;
   const pyeongDetails = pyeongQuery.data?.pyeong_details ?? [];
   const loading = complexQuery.isLoading;
   const tableLoading = articlesQuery.isFetching && !articlesQuery.isLoading;
@@ -344,7 +346,7 @@ export default function ComplexClientView({ complexNo, seed = null, glance = nul
               variant="outline"
               size="sm"
               onClick={handleExport}
-              disabled={exporting}
+              disabled={exporting || nothingToExport}
             >
               {exporting
                 ? "내보내는 중..."

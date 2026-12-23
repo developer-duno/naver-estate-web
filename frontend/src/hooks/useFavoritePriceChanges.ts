@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { getPriceStats } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import {
   getFavoritePriceSnapshot,
   saveFavoritePriceSnapshot,
+  type FavoritePrice,
   type FavoritePriceSnapshot,
 } from "@/lib/storage";
 import type { PriceStats, AreaPriceStat } from "@/types";
@@ -22,10 +23,20 @@ import type { PriceStats, AreaPriceStat } from "@/types";
  */
 
 /** 단지의 대표가 — 첫 면적의 매매가, 없으면 전세가. 아예 없으면 null(가격 정보 없음). */
-function representativePrice(stats: PriceStats | undefined): number | null {
-  const first: AreaPriceStat | undefined = stats?.by_area?.[0];
+function representativePrice(stats: PriceStats): FavoritePrice | null {
+  const first: AreaPriceStat | undefined = stats.by_area?.[0];
   if (!first) return null;
-  return first.maemae ?? first.jeonse ?? null;
+  if (first.maemae != null) return { area: first.label, trade: "maemae", price: first.maemae };
+  if (first.jeonse != null) return { area: first.label, trade: "jeonse", price: first.jeonse };
+  return null;
+}
+
+/** 지난 방문 값과 견줘 변동인가 — undefined = 처음 보는 단지, 숫자 = 무엇의 값인지 모르는 옛 저장본. */
+function isChanged(before: FavoritePrice | number | null | undefined, now: FavoritePrice | null): boolean {
+  // 이번 값이 없는 것은 가격 변동이 아니다 — 오래 확인 못 한 매물이 목록에서 빠지면 값이 사라진다
+  if (now === null || before === undefined || typeof before === "number") return false;
+  if (before === null) return true;
+  return before.area === now.area && before.trade === now.trade && before.price !== now.price;
 }
 
 export function useFavoritePriceChanges(
@@ -44,45 +55,44 @@ export function useFavoritePriceChanges(
 
   // React Query 는 데이터 미변경 시 동일 참조 반환 → 안정적 키로 memo (compare/page.tsx 패턴 답습)
   // memo 안에서는 키 문자열만 읽는다(react-hooks 검사가 의존성 = 본문 입력 일치를 요구).
-  // 칸 값: "x" = 아직 자료 없음 · "null" = 가격 정보 없음 · 그 밖 = 대표가 숫자.
-  const dataKey = queries.map((q) => `${q.data ? representativePrice(q.data) : "x"}`).join(",");
+  // 칸 값: "x" = 아직 자료 없음 · null = 가격 정보 없음 · 그 밖 = 대표가.
+  const dataKey = JSON.stringify(queries.map((q) => (q.data ? representativePrice(q.data) : "x")));
   const complexNosKey = complexNos.join(",");
   const currentPrices = useMemo(() => {
-    const m: Record<string, number | null> = {};
+    const m: Record<string, FavoritePrice | null> = {};
     if (!complexNosKey) return m;
-    const prices = dataKey.split(",");
+    const prices: (FavoritePrice | null | "x")[] = JSON.parse(dataKey);
     complexNosKey.split(",").forEach((no, i) => {
       const p = prices[i];
       if (p === undefined || p === "x") return;
-      m[no] = p === "null" ? null : Number(p);
+      m[no] = p;
     });
     return m;
   }, [dataKey, complexNosKey]);
 
-  // 스냅샷 대조는 렌더 중이 아니라 조회 완료 시점에 1회 — StrictMode 이중 호출에도 안전.
-  const snapshotRef = useRef<FavoritePriceSnapshot | null>(null);
-  if (snapshotRef.current === null) {
-    snapshotRef.current = getFavoritePriceSnapshot();
-  }
+  // 견주는 기준 = 화면을 열 때 읽은 옛 값 하나. 아래에서 새 값을 저장해도 바뀌지 않는다 —
+  // 바뀌면 다른 단지 응답이 늦게 올 때 앞 단지의 점이 사라진다.
+  const [baseline] = useState<FavoritePriceSnapshot>(() => getFavoritePriceSnapshot() ?? {});
 
-  const changedIds = useMemo(() => {
-    const prev = snapshotRef.current ?? {};
-    const changed = new Set<string>();
-    for (const [no, price] of Object.entries(currentPrices)) {
-      if (no in prev && prev[no] !== price) changed.add(no);
-    }
-    return changed;
-  }, [currentPrices]);
+  // 한 번 붙은 점은 화면을 떠날 때까지 남긴다(더하기만 한다)
+  const [changedIds, setChangedIds] = useState<Set<string>>(() => new Set());
+  const newlyChanged = Object.keys(currentPrices).filter(
+    (no) => !changedIds.has(no) && isChanged(baseline[no], currentPrices[no]),
+  );
+  if (newlyChanged.length > 0) setChangedIds(new Set([...changedIds, ...newlyChanged]));
 
   // 새 스냅샷 저장 — 다음 방문 때 비교 기준이 되도록. 값이 실제로 도착한 것만 갱신.
+  const savedRef = useRef(baseline);
   useEffect(() => {
     if (Object.keys(currentPrices).length === 0) return;
-    const prev = snapshotRef.current ?? {};
-    const next = { ...prev, ...currentPrices };
-    snapshotRef.current = next;
+    const next = { ...savedRef.current };
+    for (const [no, price] of Object.entries(currentPrices)) {
+      // 빈 값으로 옛 값을 덮지 않는다 — 매물이 다시 보일 때 마지막으로 본 값과 견준다
+      if (price !== null || !(no in next)) next[no] = price;
+    }
+    savedRef.current = next;
     saveFavoritePriceSnapshot(next);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataKey]);
+  }, [currentPrices]);
 
   return { changedIds };
 }

@@ -1,6 +1,7 @@
 """마지막 확인이 30일 넘은 매물은 손님·중개사 읽기에서만 빠진다 (사장님 결정 2026-12-24 · 세션 576).
 
-시각은 NOW 로 고정한다. 단지 H1 = 보임 2 · 숨김 3, H2 = 보임 3 · 숨김 1 — 두 축이 같은 수가 되지 않게.
+시각은 NOW 로 고정한다. 단지 H1 = 보임 2 · 숨김 3 · 내려감 1, H2 = 보임 3 · 숨김 1 — 두 축이 같은 수가 되지 않게.
+「내려감」 = 어제 확인했지만 is_active 가 거짓인 매물 — 숨김 조건만 남고 is_active 조건이 빠지면 여기서 걸린다.
 층별 집계·태그 SQL 은 PostgreSQL 전용이라 SQLite 가 못 돌린다 → 보내는 SQL 글자와 값만 본다.
 """
 import re
@@ -16,8 +17,10 @@ from sqlalchemy.sql.elements import TextClause
 import db.article_visibility as vis
 from db import queries
 from db.complex_queries import get_complexes_for_article_crawl, get_complexes_for_popular_crawl
-from db.models import Article, Complex
+from db.models import Article, Complex, RateLimitCounter
+from routers.live import _detail_worker
 from routers.live.search import _get_article_counts
+from services.upsert import deactivate_complex_articles, delete_missing_articles
 from shared.constants import LISTING_HIDE_AFTER_DAYS
 
 NOW = datetime(2026, 12, 24, 0, 0, tzinfo=timezone.utc)
@@ -29,6 +32,7 @@ ROWS = [
     ("X1", "H1", "매매", 900, "201동", "북향", 31),
     ("X2", "H1", "매매", 800, "202동", "북향", 40),
     ("X3", "H1", "월세", 700, "203동", "서향", 31),
+    ("OFF", "H1", "전세", 600, "301동", "남서향", 1),
     ("V3", "H2", "매매", 10, "1동", "남향", 0),
     ("V4", "H2", "매매", 10, "1동", "남향", 0),
     ("V5", "H2", "월세", 10, "1동", "남향", 0),
@@ -44,7 +48,7 @@ def listings(db, monkeypatch):
     db.add_all(Complex(complex_no=no, complex_name=no, articles_crawled_at=NOW) for no in ("H1", "H2"))
     db.add_all(
         Article(article_no=no, complex_no=cno, trade_type_name=trade, numeric_price=price, area2_m2=80,
-                building_name=dong, direction=direction, is_active=True, price_changed_at=NOW,
+                building_name=dong, direction=direction, is_active=no != "OFF", price_changed_at=NOW,
                 last_seen_at=NOW - timedelta(days=days))
         for no, cno, trade, price, dong, direction, days in ROWS
     )
@@ -70,7 +74,9 @@ class _PgSession:
 
 def _assert_hides(compiled):
     where = re.search(r"WHERE(.+?)(GROUP BY|ORDER BY)", str(compiled), re.S).group(1)
-    assert "AND last_seen_at >= %(visible_since)s" in " ".join(where.split())
+    where = " ".join(where.split())
+    assert "is_active = true" in where.lower()
+    assert "AND last_seen_at >= %(visible_since)s" in where
     assert compiled.params["visible_since"] == CUTOFF
 
 
@@ -171,3 +177,38 @@ def test_수집_대상_고르기는_숨긴_매물만_있는_단지도_고른다(
     assert queries.get_complex_article_count(listings, "H1") == 0
     assert [c.complex_no for c in get_complexes_for_article_crawl(listings, limit=5)] == ["H1"]
     assert [c.complex_no for c in get_complexes_for_popular_crawl(listings, limit=5)] == ["H1"]
+
+
+# ── 숨김이 정리·수집으로 번지지 않는다 — 숨긴 매물(X1~X3)도 보이는 매물과 똑같이 다룬다 ──
+
+
+def test_네이버에서_사라진_매물_정리는_숨긴_매물도_지운다(listings):
+    delete_missing_articles(listings, "H1", {"V1"})
+    left = listings.execute(select(Article.article_no).order_by(Article.article_no)).scalars().all()
+    assert left == ["V1", "V3", "V4", "V5", "X4"]
+
+
+def test_빈_목록_단지_비활성화는_숨긴_매물도_내린다(listings):
+    assert deactivate_complex_articles(listings, "H1") == 5  # 보임 2 + 숨김 3(이미 내려간 OFF 는 빼고)
+    active = select(Article.article_no).where(Article.is_active == True).order_by(Article.article_no)  # noqa: E712
+    assert listings.execute(active).scalars().all() == ["V3", "V4", "V5", "X4"]
+
+
+def test_상세_받기는_숨긴_매물도_받는다(listings, monkeypatch):
+    called, status = [], []
+    monkeypatch.setattr(_detail_worker, "DETAIL_CRAWL_DELAY", 0)
+    monkeypatch.setattr(_detail_worker, "record_call", lambda *a, **k: None)
+    monkeypatch.setattr(_detail_worker, "_update_crawl_status", lambda cno, **kw: status.append(kw))
+    monkeypatch.setattr(_detail_worker.NaverEstateAPI, "get_article_detail", staticmethod(called.append))
+    _detail_worker._crawl_details_for_complex(listings, "H1")
+    assert sorted(called) == ["V1", "V2", "X1", "X2", "X3"]
+    assert status[0] == {"detail_total": 5, "detail_crawled_count": 0, "detail_skipped_count": 0}
+
+
+def test_숨긴_매물만_남은_단지의_엑셀은_몫을_깎지_않는_404(client, listings, approved_headers):
+    listings.query(Article).filter(Article.article_no.in_(["V1", "V2"])).delete()
+    listings.commit()
+    for query in ("", "&selected_articles=X1,X2"):
+        res = client.post(f"/api/articles/export?complex_no=H1{query}", headers=approved_headers)
+        assert res.status_code == 404
+    assert listings.query(RateLimitCounter).count() == 0

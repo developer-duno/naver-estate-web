@@ -232,7 +232,7 @@ function ArticleDetailBody({ article, articleNo, complex }: BodyProps) {
 
   const hasCompeting = useMemo(() => {
     if (articlesQuery.isError || !articlesQuery.data?.articles) return false;
-    // count === 0 도 "단독 매물" 안내 박스 렌더하므로 hasContent = true
+    // count === 0 도 "다른 매물이 없습니다" 안내 박스 렌더하므로 hasContent = true
     return true;
   }, [articlesQuery.data, articlesQuery.isError]);
 

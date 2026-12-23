@@ -10,7 +10,7 @@
  *
  * 실행: npx vitest run src/app/complex/[no]/__tests__/page-hierarchy.test.tsx
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 
@@ -69,9 +69,11 @@ vi.mock("@/hooks/useExport", () => ({
     exporting: false, exportError: "", clearExportError: vi.fn(), handleExport: vi.fn(),
   }),
 }));
+// filterState 를 바꿔 필터가 바뀐 화면을 시험한다 (세션 576)
+const filterState = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 vi.mock("@/hooks/useFilterParams", () => ({
   useFilterParams: () => ({
-    filters: {}, page: 1, sortBy: "", setFilters: vi.fn(), setPage: vi.fn(), setSortBy: vi.fn(),
+    filters: filterState.current, page: 1, sortBy: "", setFilters: vi.fn(), setPage: vi.fn(), setSortBy: vi.fn(),
   }),
 }));
 vi.mock("@/hooks/useFavorites", () => ({
@@ -276,5 +278,57 @@ describe("저장본 나이로 나누기 — 화면 (세션 447)", () => {
     } finally {
       crawlState.current = idle;
     }
+  });
+});
+
+describe("엑셀 단추 — 내보낼 매물이 0건이면 끈다 (세션 576)", () => {
+  const page = (total: number) => ({ articles: [], total }) as never;
+  const button = () => screen.findByRole("button", { name: "엑셀 내보내기" });
+  const getArticlesMock = async () => vi.mocked((await import("@/lib/api")).getArticles);
+
+  afterEach(async () => {
+    filterState.current = {};
+    (await getArticlesMock()).mockReset().mockResolvedValue(page(0));
+  });
+
+  it("0건이면 꺼지고, 한 건이라도 있으면 켜진다", async () => {
+    const getArticles = await getArticlesMock();
+    getArticles.mockResolvedValue(page(0));
+    const empty = renderPage();
+    await waitFor(async () => expect(await button()).toBeDisabled());
+    empty.unmount();
+
+    getArticles.mockResolvedValue(page(1));
+    renderPage();
+    expect(await screen.findByText("매물 1건")).toBeInTheDocument();
+    expect(await button()).toBeEnabled();
+  });
+
+  it("처음 불러오는 중과 불러오기 실패는 0건으로 보지 않는다", async () => {
+    const getArticles = await getArticlesMock();
+    getArticles.mockReturnValue(new Promise(() => {}));
+    const loading = renderPage();
+    expect(await button()).toBeEnabled();
+    loading.unmount();
+
+    getArticles.mockRejectedValue(new Error("500"));
+    renderPage();
+    expect(await screen.findByText("매물 목록을 불러올 수 없습니다.")).toBeInTheDocument();
+    expect(await button()).toBeEnabled();
+  });
+
+  it("0건 화면에서 필터를 바꾸면 새 결과를 받을 때까지 켜 두고, 새 결과가 0건이면 끈다", async () => {
+    const getArticles = await getArticlesMock();
+    getArticles.mockResolvedValue(page(0));
+    const view = renderPage();
+    await waitFor(async () => expect(await button()).toBeDisabled());
+
+    let finish: (v: never) => void = () => {};
+    getArticles.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    filterState.current = { trade_types: "매매" };
+    view.rerender(<ComplexDetailPage />);
+    await waitFor(async () => expect(await button()).toBeEnabled());
+    finish(page(0));
+    await waitFor(async () => expect(await button()).toBeDisabled());
   });
 });

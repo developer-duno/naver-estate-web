@@ -9,9 +9,10 @@
  *  4. 조회 후 localStorage 스냅샷이 최신 대표가로 갱신된다.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { TestQueryProvider } from "@/test-setup";
-import { getFavoritePriceSnapshot } from "@/lib/storage";
+import { getFavoritePriceSnapshot, type FavoritePrice } from "@/lib/storage";
 
 const mockGetPriceStats = vi.fn();
 
@@ -25,6 +26,10 @@ vi.mock("@/lib/api", async () => {
 
 import { useFavoritePriceChanges } from "../useFavoritePriceChanges";
 
+/** 저장된 대표가 한 칸 — 기본은 84A 매매 */
+const saved = (price: number, over: Partial<FavoritePrice> = {}): FavoritePrice => ({ area: "84A", trade: "maemae", price, ...over });
+const store = (snapshot: Record<string, unknown>) => localStorage.setItem("favorite_price_snapshot", JSON.stringify(snapshot));
+
 describe("useFavoritePriceChanges", () => {
   beforeEach(() => {
     mockGetPriceStats.mockReset();
@@ -34,7 +39,7 @@ describe("useFavoritePriceChanges", () => {
   it("이전 스냅샷과 대표가가 다르면 changedIds 에 포함된다", async () => {
     localStorage.setItem(
       "favorite_price_snapshot",
-      JSON.stringify({ C1: 50000 }),
+      JSON.stringify({ C1: saved(50000) }),
     );
     mockGetPriceStats.mockResolvedValue({
       complex_no: "C1",
@@ -52,7 +57,7 @@ describe("useFavoritePriceChanges", () => {
   it("이전 스냅샷과 대표가가 같으면 changedIds 에 안 들어간다", async () => {
     localStorage.setItem(
       "favorite_price_snapshot",
-      JSON.stringify({ C1: 50000 }),
+      JSON.stringify({ C1: saved(50000) }),
     );
     mockGetPriceStats.mockResolvedValue({
       complex_no: "C1",
@@ -96,7 +101,7 @@ describe("useFavoritePriceChanges", () => {
   it("빈 목록으로 부르면 빈 이름('') 단지가 생기지 않는다 (B19)", async () => {
     localStorage.setItem(
       "favorite_price_snapshot",
-      JSON.stringify({ C1: 50000 }),
+      JSON.stringify({ C1: saved(50000) }),
     );
 
     const { result } = renderHook(
@@ -107,7 +112,7 @@ describe("useFavoritePriceChanges", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(mockGetPriceStats).not.toHaveBeenCalled();
     expect(result.current.changedIds.size).toBe(0);
-    expect(getFavoritePriceSnapshot()).toEqual({ C1: 50000 });
+    expect(getFavoritePriceSnapshot()).toEqual({ C1: saved(50000) });
   });
 
   it("조회 후 localStorage 스냅샷이 최신 대표가로 갱신된다", async () => {
@@ -121,7 +126,120 @@ describe("useFavoritePriceChanges", () => {
     });
 
     await waitFor(() => {
-      expect(getFavoritePriceSnapshot()).toEqual({ C1: 62000 });
+      expect(getFavoritePriceSnapshot()).toEqual({ C1: saved(62000) });
+    });
+  });
+
+  // 세션 576: 30일 넘게 확인 못 한 매물이 빠지면 대표가가 사라지거나(by_area 빈 배열) 다른 면적·전세로 바뀐다
+  type Area = { label: string; maemae?: number; jeonse?: number };
+  const maemae = (price: number, label = "84A"): Area[] => [{ label, maemae: price }];
+
+  /** 한 번 방문: 이번에 받은 C1 의 면적별 값 → 변동 표시와 저장된 값 */
+  async function visit(area: Area[]) {
+    // C2 는 「조회가 끝나 저장까지 됐다」를 알리는 짝 — 이번 값을 방문마다 다르게 준다
+    const before = getFavoritePriceSnapshot().C2 as FavoritePrice | undefined;
+    const marker = saved((before?.price ?? 0) + 1, { area: "59" });
+    mockGetPriceStats.mockImplementation(async (no: string) => ({
+      complex_no: no,
+      by_area: no === "C2" ? maemae(marker.price, "59") : area,
+    }));
+    const { result, unmount } = renderHook(
+      () => useFavoritePriceChanges(["C1", "C2"], "tok-1", true),
+      { wrapper: TestQueryProvider },
+    );
+    await waitFor(() => {
+      expect(getFavoritePriceSnapshot().C2).toEqual(marker);
+      expect("C1" in getFavoritePriceSnapshot()).toBe(true);
+    });
+    const changed = result.current.changedIds.has("C1");
+    unmount();
+    return { changed, saved: getFavoritePriceSnapshot().C1 };
+  }
+
+  describe("매물이 빠져 이번 값이 없을 때", () => {
+    it("변동으로 치지 않고 옛 값을 남긴다 — 다시 보일 때 그 값과 견준다", async () => {
+      store({ C1: saved(50000) });
+      expect(await visit([])).toEqual({ changed: false, saved: saved(50000) });
+      expect(await visit(maemae(50000))).toEqual({ changed: false, saved: saved(50000) });
+      expect(await visit([])).toEqual({ changed: false, saved: saved(50000) });
+      expect(await visit(maemae(48000))).toEqual({ changed: true, saved: saved(48000) });
+    });
+
+    it("지난 값도 없던 단지는 지금까지처럼 — 빈 값을 적어 두고, 값이 생기면 변동", async () => {
+      expect(await visit([])).toEqual({ changed: false, saved: null });
+      expect(await visit([])).toEqual({ changed: false, saved: null });
+      expect(await visit(maemae(30000))).toEqual({ changed: true, saved: saved(30000) });
+    });
+  });
+
+  describe("같은 면적·같은 거래 종류끼리만 견준다", () => {
+    it("매매가 빠지고 전세만 남으면 변동이 아니고, 전세 값이 다음 기준이 된다", async () => {
+      store({ C1: saved(50000) });
+      const jeonse = saved(30000, { trade: "jeonse" });
+      expect(await visit([{ label: "84A", jeonse: 30000 }])).toEqual({ changed: false, saved: jeonse });
+      expect(await visit([{ label: "84A", jeonse: 31000 }])).toEqual({ changed: true, saved: { ...jeonse, price: 31000 } });
+    });
+
+    it("첫 면적이 바뀌면 변동이 아니고, 새 면적 값이 다음 기준이 된다", async () => {
+      store({ C1: saved(50000) });
+      expect(await visit(maemae(70000, "114"))).toEqual({ changed: false, saved: saved(70000, { area: "114" }) });
+      expect(await visit(maemae(71000, "114"))).toEqual({ changed: true, saved: saved(71000, { area: "114" }) });
+    });
+
+    it("숫자만 저장된 옛 꼴은 첫 방문에 변동으로 치지 않고 새 꼴로 바꿔 저장한다", async () => {
+      store({ C1: 50000 });
+      expect(await visit([])).toEqual({ changed: false, saved: 50000 });
+      expect(await visit(maemae(55000))).toEqual({ changed: false, saved: saved(55000) });
+      expect(await visit(maemae(56000))).toEqual({ changed: true, saved: saved(56000) });
+    });
+  });
+
+  describe("한 번 붙은 점은 그 방문 동안 남는다", () => {
+    it("다른 단지 응답이 늦게 와도 앞 단지의 점이 남고, 늦게 온 단지도 옛 값과 견준다", async () => {
+      store({ C1: saved(50000), C2: saved(10000), C3: saved(20000) });
+      const finish: Record<string, (v: unknown) => void> = {};
+      mockGetPriceStats.mockImplementation((no: string) => new Promise((resolve) => { finish[no] = resolve; }));
+      const { result } = renderHook(
+        () => useFavoritePriceChanges(["C1", "C2", "C3"], "tok-1", true),
+        { wrapper: TestQueryProvider },
+      );
+      const arrive = async (no: string, price: number) => {
+        await waitFor(() => expect(finish[no]).toBeDefined());
+        finish[no]({ complex_no: no, by_area: maemae(price) });
+        await waitFor(() => expect(getFavoritePriceSnapshot()[no]).toEqual(saved(price)));
+      };
+      await arrive("C1", 55000);
+      expect([...result.current.changedIds]).toEqual(["C1"]);
+      await arrive("C2", 11000);
+      expect([...result.current.changedIds]).toEqual(["C1", "C2"]);
+      // C3 는 값이 그대로라 저장된 값으로는 도착을 알 수 없다 → 늦은 응답의 처리까지 기다린 뒤 본다
+      await waitFor(() => expect(finish.C3).toBeDefined());
+      await act(async () => { finish.C3({ complex_no: "C3", by_area: maemae(20000) }); await new Promise((r) => setTimeout(r, 20)); });
+      expect([...result.current.changedIds]).toEqual(["C1", "C2"]);
+    });
+
+    it("같은 방문에서 다시 받은 값이 옛 값으로 돌아가거나 사라져도 점은 남고, 저장은 마지막으로 본 값", async () => {
+      store({ C1: saved(50000) });
+      let area = maemae(55000);
+      mockGetPriceStats.mockImplementation(async (no: string) => ({ complex_no: no, by_area: area }));
+      const { result } = renderHook(
+        () => ({ ...useFavoritePriceChanges(["C1"], "tok-1", true), client: useQueryClient() }),
+        { wrapper: TestQueryProvider },
+      );
+      await waitFor(() => expect(result.current.changedIds.has("C1")).toBe(true));
+      // 받은 값이 화면에 닿는 것은 다음 틱이라 그때까지 기다린다
+      const refetch = () => act(async () => { await result.current.client.refetchQueries(); await new Promise((r) => setTimeout(r, 20)); });
+      area = maemae(50000);
+      await refetch();
+      await waitFor(() => expect(getFavoritePriceSnapshot().C1).toEqual(saved(50000)));
+      expect(result.current.changedIds.has("C1")).toBe(true);
+      area = maemae(52000);
+      await refetch();
+      await waitFor(() => expect(getFavoritePriceSnapshot().C1).toEqual(saved(52000)));
+      area = [];
+      await refetch();
+      expect(getFavoritePriceSnapshot().C1).toEqual(saved(52000)); // 방문 시작 때 값(50000)으로 되돌아가지 않는다
+      expect(result.current.changedIds.has("C1")).toBe(true);
     });
   });
 });

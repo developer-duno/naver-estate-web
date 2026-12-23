@@ -34,7 +34,7 @@ from utils import utcnow
 OK = "ok"            # A1·B1 모두 정상
 RL = "429"           # A1·B1 모두 429 소진
 HALF = "half"        # A1 429 소진 · B1 정상 → 성공 단지
-OTHER = "other"      # A1·B1 모두 다른 오류(자료 없음 류)
+OTHER = "other"      # A1·B1 모두 다른 오류(404 아닌 4xx — 404 는 2026-12-24 부터 막힘)
 EXC = "exc"          # A1·B1 호출이 예외를 던짐
 
 
@@ -43,7 +43,7 @@ def _response(kind: str, trade_type: str) -> dict:
     if kind == RL or (kind == HALF and trade_type == "A1"):
         return {"error": RATE_LIMIT_EXHAUSTED_ERROR}
     if kind == OTHER:
-        return {"error": "API 요청 실패: 상태 코드 404"}
+        return {"error": "API 요청 실패: 상태 코드 400"}
     return {"marketPrices": []}
 
 

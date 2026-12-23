@@ -74,9 +74,13 @@ def _is_rate_limit_exhausted(result) -> bool:
 
 
 # 네이버 클라이언트(shared/naver_api.py `_request_with_retry` — 수정 금지)가 실패 때 돌려주는 error 의 머리 (B24).
-# 404 등 다른 4xx 는 그 자료가 없다는 답이라 어느 쪽에도 넣지 않는다.
+# 404 를 뺀 다른 4xx 는 어느 쪽에도 넣지 않는다.
 # 막힘 = 401·403 재발급 뒤에도 실패 / 네트워크 예외 재시도 소진 — 429 소진과 함께 "연속 수"에도 센다.
 _BLOCKED_ERROR_PREFIXES = ("API 인증 실패", "데이터 조회 중 오류 발생")
+# HTTP 404 = 네이버가 그 주소를 닫았다는 답이라 막힘으로 센다(사장님 결정 2026-12-24 "5번 막히면 멈추기").
+# 옛 판단 "404 = 그 자료가 없다는 답" 탓에 12-23 저녁 매물 상세가 500건 중 0건인데도 회차마다 완료로 끝났다.
+# 지워진 매물은 404 가 아니라 200 + errorCode.NotExistInformation 이다. 글자 전체가 같을 때만 센다.
+_NOT_FOUND_ERROR = "API 요청 실패: 상태 코드 404"
 # 서버 오류(5xx) — 클라이언트가 재시도 없이 바로 돌려줘서 네이버가 20~30초만 흔들려도 연속 5개가 찬다.
 # 그래서 "못 받은 단지 > 받은 단지" 비율 규칙에만 센다(B24 검사관 C).
 _SERVER_ERROR_PREFIX = "API 요청 실패: 상태 코드 5"
@@ -88,14 +92,14 @@ def _error_text(result) -> str | None:
 
 
 def _is_blocked_error(result) -> bool:
-    """네이버가 막아 못 받은 응답인가(B24) — 429 소진 + 401·403 + 네트워크 오류. 주간 배치에서 연속 수에도 센다.
+    """네이버가 막아 못 받은 응답인가(B24) — 429 소진 + 401·403 + 404 + 네트워크 오류. 연속 수에도 센다.
 
     간격 늘리기(on_rate_limit)는 여전히 429 일 때만 한다.
     """
     if _is_rate_limit_exhausted(result):
         return True
     error = _error_text(result)
-    return error is not None and error.startswith(_BLOCKED_ERROR_PREFIXES)
+    return error is not None and (error == _NOT_FOUND_ERROR or error.startswith(_BLOCKED_ERROR_PREFIXES))
 
 
 def is_naver_server_error(result) -> bool:
@@ -303,8 +307,8 @@ def collect_price_history(
 
         processed = 0
         newly_done: set[str] = set()
-        # B21·B24 — 두 호출 모두 성공 못 했고 그중 하나라도 막힘·서버 오류(429 소진·401/403·5xx·네트워크)인
-        # 단지 수(전체). 연속 수는 막힘(429·401/403·네트워크)만 — 5xx 로만 못 받은 단지는 비율에만 세고
+        # B21·B24 — 두 호출 모두 성공 못 했고 그중 하나라도 막힘·서버 오류(429 소진·401/403·404·5xx·네트워크)인
+        # 단지 수(전체). 연속 수는 막힘(429·401/403·404·네트워크)만 — 5xx 로만 못 받은 단지는 비율에만 세고
         # 연속 수를 올리지도 0 으로 되돌리지도 않는다. 다른 error(자료 없음 등)·예외는 세지 않는다.
         # 연속 수는 성공 단지가 나올 때만 0 으로.
         rate_limited = 0

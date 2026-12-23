@@ -3,7 +3,7 @@
 import { memo } from "react";
 import { Search } from "lucide-react";
 import type { Article } from "@/types";
-import { M2_TO_PYEONG, TRADE_TYPE_COLORS, TRADE_TYPE_DEFAULT_COLOR, ESTATE_TYPE_COLORS, ESTATE_TYPE_DEFAULT_COLOR, NAVER_LISTING_LAST_DATE } from "@/lib/constants";
+import { M2_TO_PYEONG, TRADE_TYPE_COLORS, TRADE_TYPE_DEFAULT_COLOR, ESTATE_TYPE_COLORS, ESTATE_TYPE_DEFAULT_COLOR, NAVER_LISTING_LAST_DATE, LISTING_HIDE_AFTER_DAYS } from "@/lib/constants";
 import { formatMaintenanceCost } from "@/lib/format";
 import { percentRangeText } from "@/lib/range-price";
 import type { ArticleViewMode } from "@/lib/storage";
@@ -30,7 +30,7 @@ function ArticleCardMobile({ articles, onRowClick, selectedArticleNos, onSelecti
       : "표시할 매물이 없어요";
     const emptyDescription = hasActiveFilters
       ? "필터 조건이 너무 좁을 수 있어요"
-      : `매물은 ${NAVER_LISTING_LAST_DATE}까지 받은 자료예요`;
+      : `매물은 ${NAVER_LISTING_LAST_DATE}까지 받은 자료예요. ${LISTING_HIDE_AFTER_DAYS}일 넘게 다시 확인하지 못한 매물은 보여 드리지 않아요`;
     const emptyAction = hasActiveFilters && onResetFilters ? (
       <button
         type="button"

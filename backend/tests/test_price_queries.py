@@ -27,7 +27,7 @@ def test_get_price_stats_단기임대_합산_to_wolse(db):
     """단기임대 매물의 보증금이 wolse 키에 월세와 합산되어 집계되는지 검증.
 
     배경: BE-FE 매핑 정렬 (세션 225).
-    db/price_queries.py:132 tt_key_map 의 "단기임대": "wolse" 매핑 회귀 가드.
+    db/price_queries.py:135 tt_key_map 의 "단기임대": "wolse" 매핑 회귀 가드.
     """
     _add_complex(db, "PQ1")
     # 같은 면적 버킷 (80m²) — 월세 1 + 단기임대 1 → wolse 키에 합산

@@ -99,7 +99,7 @@ describe("/broker 페이지", () => {
     render(<BrokerHubPage />);
     const card = screen.getByRole("region", { name: "중개사 인증" });
     expect(card).toHaveTextContent("매물 엑셀 내보내기");
-    expect(card).toHaveTextContent("2026년 12월 23일까지 받은 자료이고, 지금은 새 매물을 받지 못합니다");
+    expect(card).toHaveTextContent("2026년 12월 23일까지 받은 자료이고, 지금은 새 매물을 받지 못합니다. 마지막으로 확인한 지 30일이 넘은 매물은 목록에서 뺍니다.");
     expect(card).not.toHaveTextContent("데이터 갱신");
     expect(card.textContent).not.toContain("실거래가");
   });

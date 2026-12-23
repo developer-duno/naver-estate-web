@@ -15,6 +15,11 @@ M2_TO_PYEONG = 3.3058
 # 여기에 둔다. 의미·복구 절차 상세는 crawler/service_discover.py 참조.
 DETAIL_FAIL_CAP = 6
 
+# 매물을 화면에서 숨기는 기준(일) — 마지막 확인(articles.last_seen_at)이 이보다 오래되면 손님·중개사 읽기에서 뺀다
+# (사장님 결정 2026-12-24). 자료와 is_active 는 그대로 두고, 다시 받으면 저절로 보인다. 쓰는 곳 = db/article_visibility.py.
+# 짝꿍: frontend/src/lib/constants.ts LISTING_HIDE_AFTER_DAYS (화면 문구의 숫자) — 바꾸면 둘 다.
+LISTING_HIDE_AFTER_DAYS = 30
+
 # 매물유형 코드 → 한국어 이름 (codes.md 7종 답습)
 # 네이버 응답에 realEstateTypeName 누락 시 code 로 폴백하기 위한 매핑.
 REAL_ESTATE_TYPE_NAMES = {

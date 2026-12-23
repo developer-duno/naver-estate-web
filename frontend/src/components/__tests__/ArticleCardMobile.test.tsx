@@ -53,7 +53,7 @@ describe("ArticleCardMobile", () => {
 
   it("빈 매물 + 필터 비활성 → 언제까지 받은 자료인지 안내", () => {
     render(<ArticleCardMobile articles={[]} hasActiveFilters={false} />);
-    expect(screen.getByText("매물은 2026년 12월 23일까지 받은 자료예요")).toBeInTheDocument();
+    expect(screen.getByText("매물은 2026년 12월 23일까지 받은 자료예요. 30일 넘게 다시 확인하지 못한 매물은 보여 드리지 않아요")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "필터 초기화" })).not.toBeInTheDocument();
   });
 

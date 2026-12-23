@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from fastapi import Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from db.article_visibility import article_visible
 from db.complex_queries import (
     get_complexes_by_region,
     get_trade_type_counts_by_complexes,
@@ -249,7 +250,7 @@ def _get_article_counts(db: Session, complex_nos: list[str]) -> dict[str, int]:
     from sqlalchemy import func
     rows = (
         db.query(ArticleModel.complex_no, func.count(ArticleModel.article_no))
-        .filter(ArticleModel.complex_no.in_(complex_nos), ArticleModel.is_active == True)
+        .filter(ArticleModel.complex_no.in_(complex_nos), ArticleModel.is_active == True, article_visible())
         .group_by(ArticleModel.complex_no)
         .all()
     )

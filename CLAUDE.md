@@ -35,7 +35,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 
 **핵심**: 사전 크롤링이 아닌 **실시간 크롤링** — 사용자 검색 시 네이버 API 호출 → DB upsert → 결과 반환
 
-> ⚠ **2026-12-23 17시대부터 네이버 옛 주소(`new.land.naver.com`)가 404 라 네이버 자료는 새로 안 들어온다** — 매물 수집 잡이 「연속 5개 실패」로 `failed` 인 것은 그동안 정상(#943 · `.claude/rules/error-propagation.md` 5번). 새 사이트(`fin.land.naver.com`)의 자료 창구 `/front-api/v1/` 은 robots 금지라 부르지 않는다. 대체 방향(정부 자료 + 정식 제휴)은 사장님 결정 전 — 정본 = 메모리 `project_naver_replacement_plan_2026-12-23.md`.
+> ⚠ **2026-12-23 17시대부터 네이버 옛 주소(`new.land.naver.com`)가 404 라 네이버 자료는 새로 안 들어온다** — 네이버 잡이 「연속 5개」로 멈춰 `failed` 인 것은 주소가 닫혀 있는 동안만 정상이다(#943 · `.claude/rules/error-propagation.md` 5번). 그 문장은 429·401·403·네트워크 오류와 같아 원인을 못 가르므로 `curl -s -o /dev/null -w "%{http_code}" https://new.land.naver.com/api/complexes/13543` 이 404 일 때만 그렇게 본다 — 다른 값이거나 네이버를 안 쓰는 잡이면 평소대로 원인을 찾는다. 새 사이트(`fin.land.naver.com`)의 자료 창구 `/front-api/v1/` 은 robots 금지라 부르지 않는다. 대체 방향(정부 자료 + 정식 제휴)은 사장님 결정 전 — 정본 = 메모리 `project_naver_replacement_plan_2026-12-23.md`.
 
 ## 데이터 흐름
 

@@ -146,8 +146,12 @@ def start_price_collect(
                 _price_history_cache.delete_by_prefix(f"price_history:{complex_no}:")
             except Exception:
                 logger.exception("시세 캐시 비우기 실패: %s", complex_no)
-            collect_db.close()
-            _price_collect_semaphore.release()
+            try:
+                collect_db.close()  # 연결이 이미 끊겼으면 닫기도 실패한다
+            except Exception:
+                logger.exception("시세 수집 DB 세션 닫기 실패: %s", complex_no)
+            finally:
+                _price_collect_semaphore.release()
 
     # 몫 저장이나 스레드 시작이 실패하면 표시와 동시 실행 자리를 되돌린다 — 자리는 _run 만 반납하므로
     # 안 되돌리면 세 번 실패한 뒤 재시작할 때까지 모든 단지의 시세 받기가 막힌다 (세션 578).

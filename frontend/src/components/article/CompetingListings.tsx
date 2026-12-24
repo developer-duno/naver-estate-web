@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getArticles } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+import { LISTING_HIDE_AFTER_DAYS } from "@/lib/constants";
 import { formatKoreanPrice } from "@/lib/format";
 import { areaGroupOf, sameAreaFilters } from "@/lib/area-group";
 import { InfoCard, InfoRow } from "@/components/article/InfoCards";
@@ -62,7 +63,8 @@ export default function CompetingListings({ complexNo, tradeTypeName, currentArt
   if (stats.count === 0) {
     return (
       <InfoCard title="경쟁 매물">
-        <p className="text-sm text-gray-500">같은 단지{group != null ? `·같은 면적(${group}㎡ 대)` : ""}에 {label} 경쟁 매물이 없습니다 (단독 매물)</p>
+        {/* 오래 확인 못 한 매물은 서버가 빼고 준다 — 0건이어도 하나뿐이라고 말하지 않는다 */}
+        <p className="text-sm text-gray-500">같은 단지{group != null ? `·같은 면적(${group}㎡ 대)` : ""}에 {label} 매물 가운데 최근 {LISTING_HIDE_AFTER_DAYS}일 안에 확인한 다른 매물이 없습니다.</p>
       </InfoCard>
     );
   }

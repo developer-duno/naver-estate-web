@@ -132,13 +132,6 @@ def export_articles_to_excel(
     user: dict = Depends(get_approved_user),  # B2 게이트: 승인 중개사 전용 (가드3 흡수 — 비로그인 5000행 추출 봉합)
 ):
     """매물 목록 엑셀 다운로드 — 승인 중개사 전용 (쿼터 적용)"""
-    # admin은 쿼터 무제한
-    if user["role"] != "admin":
-        check_quota(db, user["user_id"], "export", user["daily_export_quota"])
-    # 감사 로그 IP: 위조 가능한 X-Forwarded-For 대신 CF-Connecting-IP 우선 (#339 정책 정렬)
-    client_ip = _get_client_ip(request) if request else None
-    log_action(db, user["user_id"], "export", "complex", complex_no, ip=client_ip)
-    db.commit()
     filters = build_filter_dict(
         trade_types=trade_types, min_price=min_price, max_price=max_price,
         min_rent=min_rent, max_rent=max_rent,
@@ -151,6 +144,20 @@ def export_articles_to_excel(
         estate_type=estate_type,
         min_floor=min_floor, max_floor=max_floor, tags=tags,
     )
+    selected_set = set(selected_articles.split(",")) if selected_articles else None
+
+    # 내보낼 매물이 없으면 하루 몫을 깎지 않고 기록도 남기지 않는다. 한도를 넘긴 사람이 큰 조회를 되풀이하지 못하게
+    # 여기서는 한 건만 찾아 보고, 5000행 조회는 몫을 깎은 뒤에만 한다.
+    if not queries.has_articles_by_complex(db, complex_no, filters, selected_set):
+        raise HTTPException(status_code=404, detail="내보낼 매물이 없습니다")
+
+    # admin은 쿼터 무제한
+    if user["role"] != "admin":
+        check_quota(db, user["user_id"], "export", user["daily_export_quota"])
+    # 감사 로그 IP: 위조 가능한 X-Forwarded-For 대신 CF-Connecting-IP 우선 (#339 정책 정렬)
+    client_ip = _get_client_ip(request) if request else None
+    log_action(db, user["user_id"], "export", "complex", complex_no, ip=client_ip)
+    db.commit()
 
     articles, _ = queries.get_articles_by_complex(
         db, complex_no, filters=filters, sort_by=sort_by,
@@ -158,11 +165,10 @@ def export_articles_to_excel(
     )
 
     # 선택된 매물만 필터링
-    if selected_articles:
-        selected_set = set(selected_articles.split(","))
+    if selected_set is not None:
         articles = [a for a in articles if a.article_no in selected_set]
 
-    if not articles:
+    if not articles:  # 위에서 확인한 뒤 그 사이에 매물이 사라진 때
         raise HTTPException(status_code=404, detail="내보낼 매물이 없습니다")
 
     # 파일명용 단지명 조회

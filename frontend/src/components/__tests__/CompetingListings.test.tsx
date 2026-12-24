@@ -7,6 +7,7 @@ import { render, waitFor } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import CompetingListings from "../article/CompetingListings";
 import { getArticles } from "@/lib/api";
+import { LISTING_HIDE_AFTER_DAYS } from "@/lib/constants";
 import { formatKoreanPrice } from "@/lib/format";
 
 vi.mock("@/lib/api", () => ({
@@ -67,12 +68,22 @@ describe("CompetingListings — 같은 면적 묶음끼리", () => {
     expect(getByText(`${formatKoreanPrice(30000)} ~ ${formatKoreanPrice(70000)}`)).toBeInTheDocument();
   });
 
-  it("같은 면적 매물이 없으면 단독 매물 안내에 면적을 밝힌다", async () => {
+  it("같은 면적 매물이 없으면 안내에 면적과 30일 기준을 밝히고 「단독 매물」이라 하지 않는다", async () => {
     vi.mocked(getArticles).mockResolvedValue(page as never);
-    const { findByText } = render(
+    const { findByText, queryByText } = render(
       <CompetingListings complexNo="C001" tradeTypeName="매매" currentArticleNo="A004" areaM2={59.98} tokenReady />,
       { wrapper: TestQueryProvider },
     );
-    expect(await findByText("같은 단지·같은 면적(59㎡ 대)에 매매 경쟁 매물이 없습니다 (단독 매물)")).toBeInTheDocument();
+    expect(await findByText(`같은 단지·같은 면적(59㎡ 대)에 매매 매물 가운데 최근 ${LISTING_HIDE_AFTER_DAYS}일 안에 확인한 다른 매물이 없습니다.`)).toBeInTheDocument();
+    expect(queryByText(/단독 매물/)).not.toBeInTheDocument();
+  });
+
+  it("면적을 모르면 면적 말 없이 같은 안내", async () => {
+    vi.mocked(getArticles).mockResolvedValue({ ...page, articles: [page.articles[0]], total: 1 } as never);
+    const { findByText } = render(
+      <CompetingListings complexNo="C001" tradeTypeName="전세" currentArticleNo="A001" areaM2={null} tokenReady />,
+      { wrapper: TestQueryProvider },
+    );
+    expect(await findByText(`같은 단지에 전세 매물 가운데 최근 ${LISTING_HIDE_AFTER_DAYS}일 안에 확인한 다른 매물이 없습니다.`)).toBeInTheDocument();
   });
 });

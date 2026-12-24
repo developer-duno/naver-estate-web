@@ -410,8 +410,18 @@ export function setSearchViewMode(mode: MbViewMode): void {
 
 const FAVORITE_PRICE_SNAPSHOT_KEY = "favorite_price_snapshot";
 
-/** complex_no → 마지막으로 본 대표가(만원). null 이면 "가격 정보 없음"으로 확인된 상태. */
-export type FavoritePriceSnapshot = Record<string, number | null>;
+/** 대표가(만원)와 그것이 무엇의 값인지 — 면적 이름 + 거래 종류가 같은 것끼리만 견준다. */
+export interface FavoritePrice {
+  area: string;
+  trade: "maemae" | "jeonse";
+  price: number;
+}
+
+/**
+ * complex_no → 마지막으로 본 대표가. null 이면 "가격 정보 없음"으로 확인된 상태.
+ * 숫자만 있으면 세션 576 전에 저장된 옛 꼴 — 무엇의 값인지 몰라 견주지 않는다.
+ */
+export type FavoritePriceSnapshot = Record<string, FavoritePrice | number | null>;
 
 export function getFavoritePriceSnapshot(): FavoritePriceSnapshot {
   return readJSON<FavoritePriceSnapshot>(FAVORITE_PRICE_SNAPSHOT_KEY, {});

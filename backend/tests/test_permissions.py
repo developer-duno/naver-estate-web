@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.orm import Session
 
 from auth.permissions import check_quota, require_admin, require_role
 from db.models import RateLimitCounter
@@ -73,6 +74,11 @@ def test_require_role_no_match():
 
 # ── check_quota ──
 
+def _only_key(db, user_id: str) -> str:
+    """그 사용자의 카운터 열쇠 — 하나뿐이어야 한다."""
+    return db.query(RateLimitCounter.key).filter(RateLimitCounter.key.like(f"user:{user_id}:%")).scalar()
+
+
 def test_check_quota_first_use(db):
     """첫 사용 → 통과, 카운터 생성"""
     check_quota(db, "user-001", "crawl", 5)
@@ -101,6 +107,62 @@ def test_check_quota_exceeded(db):
         check_quota(db, "user-003", "crawl", 3)
     assert exc.value.status_code == 429
     assert "한도" in exc.value.detail
+
+
+def test_check_quota_overlapping_requests_do_not_exceed_limit(db):
+    """같은 사람의 요청 둘이 겹쳐도 한도를 넘지 않는다.
+
+    둘째 연결이 옛 값(1)을 이미 읽어 둔 사이 첫 연결이 마지막 한 번(2)을 쓴 상황 —
+    읽고 더해 저장하던 코드는 둘째도 통과시키고 숫자는 2 로 남겼다.
+    """
+    check_quota(db, "user-race", "crawl", 2)
+    db.commit()
+
+    other = Session(bind=db.get_bind())
+    try:
+        seen = other.query(RateLimitCounter).filter_by(key=_only_key(db, "user-race")).one()
+        assert seen.count == 1  # 둘째 연결은 1 로 알고 있다
+
+        check_quota(db, "user-race", "crawl", 2)
+        db.commit()
+
+        with pytest.raises(HTTPException) as exc:
+            check_quota(other, "user-race", "crawl", 2)
+        assert exc.value.status_code == 429
+    finally:
+        other.close()
+
+    db.expire_all()
+    assert db.get(RateLimitCounter, _only_key(db, "user-race")).count == 2
+
+
+def test_check_quota_over_limit_does_not_raise_count(db):
+    """한도를 넘긴 요청은 숫자를 올리지 않는다."""
+    check_quota(db, "user-stop", "crawl", 1)
+    db.commit()
+    for _ in range(3):
+        with pytest.raises(HTTPException):
+            check_quota(db, "user-stop", "crawl", 1)
+        db.commit()
+    db.expire_all()
+    assert db.get(RateLimitCounter, _only_key(db, "user-stop")).count == 1
+
+
+def test_check_quota_zero_limit_blocks_first_use(db):
+    """한도 0회인 사람은 첫 번부터 막는다."""
+    with pytest.raises(HTTPException) as exc:
+        check_quota(db, "user-zero", "export", 0)
+    assert exc.value.status_code == 429
+    assert db.query(RateLimitCounter).filter(RateLimitCounter.key.like("%user-zero%")).count() == 0
+
+
+def test_check_quota_rollback_returns_the_use(db):
+    """뒤 저장이 실패해 되돌리면 쓴 횟수도 같이 돌아온다(의견 저장이 기대는 성질)."""
+    check_quota(db, "user-back", "opinion", 1)
+    db.rollback()
+    check_quota(db, "user-back", "opinion", 1)
+    db.commit()
+    assert db.get(RateLimitCounter, _only_key(db, "user-back")).count == 1
 
 
 # ── 일일 리셋 경계 (KST) ──

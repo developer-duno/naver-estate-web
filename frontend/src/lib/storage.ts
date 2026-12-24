@@ -410,11 +410,13 @@ export function setSearchViewMode(mode: MbViewMode): void {
 
 const FAVORITE_PRICE_SNAPSHOT_KEY = "favorite_price_snapshot";
 
-/** 대표가(만원)와 그것이 무엇의 값인지 — 면적 이름 + 거래 종류가 같은 것끼리만 견준다. */
+/** 대표가(만원 · 매물 평균)와 그것이 무엇의 값인지 — 면적 이름 + 거래 종류 + 매물 수가 같은 것끼리만 견준다. */
 export interface FavoritePrice {
   area: string;
   trade: "maemae" | "jeonse";
   price: number;
+  /** 평균을 낸 매물 수 — 이 칸 없이 저장된 앞 꼴은 견주지 않는다 */
+  count?: number;
 }
 
 /**

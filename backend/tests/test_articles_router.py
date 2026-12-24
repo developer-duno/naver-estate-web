@@ -171,3 +171,96 @@ def test_export_한도를_넘기면_0건은_404_있는_단지는_429(client, db,
     assert _export(client, approved_headers, "complex_no=NONE") == 404
     assert _export(client, approved_headers) == 429
     assert _quota_and_audit(db) == (2, 2)  # 429 는 몫도 기록도 늘리지 않는다
+
+
+def test_export_관리자는_몫을_안_깎고_기록만_남긴다(client, db):
+    from tests.conftest import make_auth_headers
+
+    _seed(db)
+    headers = make_auth_headers(db, role="admin")
+    _set_daily_limit(db, 0)  # 몫을 봤다면 첫 번째부터 429
+    assert [_export(client, headers) for _ in range(2)] == [200, 200]
+    assert _quota_and_audit(db) == (None, 2)
+
+
+def test_export_승인_대기_회원은_매물이_있어도_없어도_403(client, db):
+    from tests.conftest import make_auth_headers
+
+    _seed(db)
+    headers = make_auth_headers(db, user_id="waiting", status="pending")
+    assert client.get("/api/articles/A001", headers=headers).status_code == 200  # 로그인은 된 사람이다
+    assert _export(client, headers) == 403
+    assert _export(client, headers, "complex_no=NONE") == 403
+
+
+def test_export_있는지_본_직후_매물이_사라지면_404(client, db, approved_headers, monkeypatch):
+    from routers import articles as mod
+
+    monkeypatch.setattr(mod.queries, "has_articles_by_complex", lambda *a, **k: True)
+    assert _export(client, approved_headers, "complex_no=GONE") == 404
+
+
+def _excel_articles(client, headers, query):
+    import io
+
+    import pandas as pd
+
+    res = client.post(f"/api/articles/export?{query}", headers=headers)
+    assert res.status_code == 200
+    return sorted(pd.read_excel(io.BytesIO(res.content))["매물번호"])
+
+
+def _seed_wolse(db):
+    """C001 = 매매 A001 + 월세 W2(연 2.4%) · W6(연 6%)"""
+    _seed(db)
+    for no, rent in (("W2", 20), ("W6", 50)):
+        db.add(Article(article_no=no, complex_no="C001", trade_type_name="월세", is_active=True,
+                       numeric_price=10000, numeric_rent_price=rent, complex_name="테스트"))
+    db.commit()
+
+
+def test_export_고른_매물만_담는다(client, db, approved_headers):
+    _seed_wolse(db)
+    assert _excel_articles(client, approved_headers, "complex_no=C001") == ["A001", "W2", "W6"]
+    assert _excel_articles(client, approved_headers, "complex_no=C001&selected_articles=W2") == ["W2"]
+
+
+def test_export_수익률_필터는_목록과_같은_매물을_담는다(client, db, approved_headers):
+    _seed_wolse(db)
+    for query, expected in (("min_yield=3", ["W6"]), ("max_yield=3", ["W2"]), ("min_yield=1", ["W2", "W6"])):
+        listed = client.get(f"/api/complexes/C001/articles?{query}", headers=approved_headers).json()["articles"]
+        assert sorted(a["article_no"] for a in listed) == expected
+        assert _excel_articles(client, approved_headers, f"complex_no=C001&{query}") == expected
+    assert _export(client, approved_headers, "complex_no=C001&min_yield=50") == 404
+
+
+def test_export_목록이_받는_필터를_빠짐없이_받아_똑같이_쓴다(client, approved_headers, monkeypatch):
+    """목록에 필터를 더하고 엑셀에 빠뜨리면(받지 않거나, 받고 안 쓰거나) 여기서 걸린다."""
+    from routers import articles as mod
+
+    paths = client.app.openapi()["paths"]
+
+    def _params(path, method):
+        return {p["name"]: p["schema"] for p in paths[path][method]["parameters"] if p["in"] == "query"}
+
+    listing = _params("/api/complexes/{complex_no}/articles", "get")
+    export = _params("/api/articles/export", "post")
+    assert set(listing) - {"page", "page_size"} == set(export) - {"complex_no", "selected_articles"}
+
+    names = sorted(set(listing) - {"page", "page_size", "sort_by"})
+    sample = {}
+    for i, name in enumerate(names, start=1):
+        kinds = {s.get("type") for s in (listing[name], *listing[name].get("anyOf", []))}
+        sample[name] = "true" if "boolean" in kinds else str(i) if kinds & {"integer", "number"} else f"값{i}"
+    sample["trade_types"] = "매매,월세"
+
+    used = []
+    monkeypatch.setattr(mod.queries, "has_articles_by_complex", lambda db, no, filters, nos: used.append(filters))
+    monkeypatch.setattr(mod.queries, "get_articles_by_complex",
+                        lambda db, no, filters, **k: (used.append(filters), ([], 0))[1])
+    assert client.get("/api/complexes/C001/articles", params=sample, headers=approved_headers).status_code == 200
+    assert client.post("/api/articles/export", params={"complex_no": "C001", **sample},
+                       headers=approved_headers).status_code == 404
+    from_list, from_export = used
+    assert sorted(from_list) == names  # 보기 값이 걸러져 조용히 빠지지 않았다
+    assert from_export == from_list

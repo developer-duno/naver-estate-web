@@ -26,8 +26,8 @@ vi.mock("@/lib/api", async () => {
 
 import { useFavoritePriceChanges } from "../useFavoritePriceChanges";
 
-/** 저장된 대표가 한 칸 — 기본은 84A 매매 */
-const saved = (price: number, over: Partial<FavoritePrice> = {}): FavoritePrice => ({ area: "84A", trade: "maemae", price, ...over });
+/** 저장된 대표가 한 칸 — 기본은 84A 매매 3건 평균 */
+const saved = (price: number, over: Partial<FavoritePrice> = {}): FavoritePrice => ({ area: "84A", trade: "maemae", price, count: 3, ...over });
 const store = (snapshot: Record<string, unknown>) => localStorage.setItem("favorite_price_snapshot", JSON.stringify(snapshot));
 
 describe("useFavoritePriceChanges", () => {
@@ -43,7 +43,7 @@ describe("useFavoritePriceChanges", () => {
     );
     mockGetPriceStats.mockResolvedValue({
       complex_no: "C1",
-      by_area: [{ label: "84A", maemae: 55000 }],
+      by_area: [{ label: "84A", maemae: 55000, maemae_count: 3 }],
     });
 
     const { result } = renderHook(
@@ -61,7 +61,7 @@ describe("useFavoritePriceChanges", () => {
     );
     mockGetPriceStats.mockResolvedValue({
       complex_no: "C1",
-      by_area: [{ label: "84A", maemae: 50000 }],
+      by_area: [{ label: "84A", maemae: 50000, maemae_count: 3 }],
     });
 
     const { result } = renderHook(
@@ -118,7 +118,7 @@ describe("useFavoritePriceChanges", () => {
   it("조회 후 localStorage 스냅샷이 최신 대표가로 갱신된다", async () => {
     mockGetPriceStats.mockResolvedValue({
       complex_no: "C1",
-      by_area: [{ label: "84A", maemae: 62000 }],
+      by_area: [{ label: "84A", maemae: 62000, maemae_count: 3 }],
     });
 
     renderHook(() => useFavoritePriceChanges(["C1"], "tok-1", true), {
@@ -131,8 +131,8 @@ describe("useFavoritePriceChanges", () => {
   });
 
   // 세션 576: 30일 넘게 확인 못 한 매물이 빠지면 대표가가 사라지거나(by_area 빈 배열) 다른 면적·전세로 바뀐다
-  type Area = { label: string; maemae?: number; jeonse?: number };
-  const maemae = (price: number, label = "84A"): Area[] => [{ label, maemae: price }];
+  type Area = { label: string; maemae?: number; maemae_count?: number; jeonse?: number; jeonse_count?: number };
+  const maemae = (price: number, label = "84A", count = 3): Area[] => [{ label, maemae: price, maemae_count: count }];
 
   /** 한 번 방문: 이번에 받은 C1 의 면적별 값 → 변동 표시와 저장된 값 */
   async function visit(area: Area[]) {
@@ -176,8 +176,8 @@ describe("useFavoritePriceChanges", () => {
     it("매매가 빠지고 전세만 남으면 변동이 아니고, 전세 값이 다음 기준이 된다", async () => {
       store({ C1: saved(50000) });
       const jeonse = saved(30000, { trade: "jeonse" });
-      expect(await visit([{ label: "84A", jeonse: 30000 }])).toEqual({ changed: false, saved: jeonse });
-      expect(await visit([{ label: "84A", jeonse: 31000 }])).toEqual({ changed: true, saved: { ...jeonse, price: 31000 } });
+      expect(await visit([{ label: "84A", jeonse: 30000, jeonse_count: 3 }])).toEqual({ changed: false, saved: jeonse });
+      expect(await visit([{ label: "84A", jeonse: 31000, jeonse_count: 3 }])).toEqual({ changed: true, saved: { ...jeonse, price: 31000 } });
     });
 
     it("첫 면적이 바뀌면 변동이 아니고, 새 면적 값이 다음 기준이 된다", async () => {
@@ -192,6 +192,75 @@ describe("useFavoritePriceChanges", () => {
       expect(await visit(maemae(55000))).toEqual({ changed: false, saved: saved(55000) });
       expect(await visit(maemae(56000))).toEqual({ changed: true, saved: saved(56000) });
     });
+  });
+
+  describe("매물 수까지 같을 때만 견준다 — 대표가는 평균이라 매물이 숨기만 해도 바뀐다", () => {
+    it("매매 수가 줄거나 늘면 변동이 아니고, 새 값과 수가 다음 기준이 된다", async () => {
+      store({ C1: saved(55000, { count: 2 }) });
+      expect(await visit(maemae(50000, "84A", 1))).toEqual({ changed: false, saved: saved(50000, { count: 1 }) });
+      expect(await visit(maemae(52000, "84A", 2))).toEqual({ changed: false, saved: saved(52000, { count: 2 }) });
+      expect(await visit(maemae(51000, "84A", 2))).toEqual({ changed: true, saved: saved(51000, { count: 2 }) });
+    });
+
+    it("전세는 전세 수로 견준다", async () => {
+      const jeonse = (price: number, count: number) => saved(price, { trade: "jeonse", count });
+      store({ C1: jeonse(30000, 2) });
+      expect(await visit([{ label: "84A", jeonse: 28000, jeonse_count: 1 }])).toEqual({ changed: false, saved: jeonse(28000, 1) });
+      expect(await visit([{ label: "84A", jeonse: 27000, jeonse_count: 1 }])).toEqual({ changed: true, saved: jeonse(27000, 1) });
+    });
+
+    it("수 없이 저장된 앞 꼴은 첫 방문에 변동으로 치지 않고 수를 넣어 저장한다", async () => {
+      store({ C1: { area: "84A", trade: "maemae", price: 50000 } });
+      expect(await visit(maemae(55000))).toEqual({ changed: false, saved: saved(55000) });
+      expect(await visit(maemae(56000))).toEqual({ changed: true, saved: saved(56000) });
+    });
+  });
+
+  it("로그아웃하면 점이 사라지고, 다시 로그인하면 새 방문 — 마지막으로 본 값과 견준다", async () => {
+    store({ C1: saved(50000), C2: saved(10000) });
+    const price: Record<string, number> = { C1: 55000, C2: 10000 };
+    mockGetPriceStats.mockImplementation(async (no: string) => ({ complex_no: no, by_area: maemae(price[no]) }));
+    const { result, rerender } = renderHook(
+      ({ token }: { token?: string }) => ({ ...useFavoritePriceChanges(["C1", "C2"], token, true), client: useQueryClient() }),
+      { wrapper: TestQueryProvider, initialProps: { token: "tok-1" } as { token?: string } },
+    );
+    const ids = () => [...result.current.changedIds];
+    const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+    await waitFor(() => expect(ids()).toEqual(["C1"]));
+
+    rerender({ token: "tok-2" }); // 토큰만 새로 받은 것은 같은 방문
+    await settle();
+    expect(ids()).toEqual(["C1"]);
+
+    rerender({ token: undefined });
+    await settle();
+    expect(ids()).toEqual([]);
+
+    // 받아 둔 자료가 그대로 남아 있어도(값 그대로) 새 방문이라 점이 없다
+    rerender({ token: "tok-3" });
+    await settle();
+    expect(ids()).toEqual([]);
+    expect(getFavoritePriceSnapshot()).toEqual({ C1: saved(55000), C2: saved(10000) });
+
+    price.C2 = 12000;
+    await act(async () => { await result.current.client.refetchQueries(); });
+    await waitFor(() => expect(ids()).toEqual(["C2"]));
+  });
+
+  it("응답을 기다리는 중에 로그아웃하면 늦게 온 값으로 점을 붙이지도 저장하지도 않는다", async () => {
+    store({ C1: saved(50000) });
+    let finish: (v: unknown) => void = () => {};
+    mockGetPriceStats.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const { result, rerender } = renderHook(
+      ({ token }: { token?: string }) => ({ ...useFavoritePriceChanges(["C1"], token, true), client: useQueryClient() }),
+      { wrapper: TestQueryProvider, initialProps: { token: "tok-1" } as { token?: string } },
+    );
+    await waitFor(() => expect(mockGetPriceStats).toHaveBeenCalled());
+    rerender({ token: undefined });
+    await act(async () => { finish({ complex_no: "C1", by_area: maemae(55000) }); await new Promise((r) => setTimeout(r, 20)); });
+    expect(result.current.client.getQueryCache().getAll()[0].state.data).toBeDefined(); // 값은 정말 도착했다
+    expect(result.current.changedIds.size).toBe(0);
+    expect(getFavoritePriceSnapshot()).toEqual({ C1: saved(50000) });
   });
 
   describe("한 번 붙은 점은 그 방문 동안 남는다", () => {

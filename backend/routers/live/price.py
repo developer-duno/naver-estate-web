@@ -102,8 +102,6 @@ def start_price_collect(
             "started_at": time.time(),
         }
 
-    db.commit()  # 쿼터 카운터 반영
-
     def _progress_callback(collected: int, failed: int, total: int):
         """수집 중 실시간 진행률 업데이트"""
         with _price_collect_lock:
@@ -151,8 +149,16 @@ def start_price_collect(
             collect_db.close()
             _price_collect_semaphore.release()
 
-    t = threading.Thread(target=_run, daemon=True)
-    t.start()
+    # 몫 저장이나 스레드 시작이 실패하면 표시와 동시 실행 자리를 되돌린다 — 자리는 _run 만 반납하므로
+    # 안 되돌리면 세 번 실패한 뒤 재시작할 때까지 모든 단지의 시세 받기가 막힌다 (세션 578).
+    try:
+        db.commit()  # 쿼터 카운터 반영
+        threading.Thread(target=_run, daemon=True).start()
+    except Exception:
+        with _price_collect_lock:
+            _price_collect_status.pop(complex_no, None)
+        _price_collect_semaphore.release()
+        raise
 
     return {"complex_no": complex_no, "status": "started"}
 

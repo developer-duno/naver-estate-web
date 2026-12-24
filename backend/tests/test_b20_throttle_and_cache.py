@@ -312,6 +312,29 @@ def test_price_collect_cache_clear_error_still_releases(client, db, _sync_price_
 # ── D. 새 단지 찾기 실패 시 처리 건수 ──
 
 
+@pytest.mark.parametrize("broken", ["commit", "thread"])
+def test_price_collect_start_failure_returns_slot(client, db, monkeypatch, broken):
+    """몫 저장이나 스레드 시작이 실패하면 표시와 동시 실행 자리(3개)를 되돌린다 (세션 578)."""
+    from routers.live._shared import _price_collect_semaphore, _price_collect_status
+
+    _add_admin_and_complex(db, "B20SLOT")
+    before = _price_collect_semaphore._value
+    boom = RuntimeError("start failed")
+
+    def _count(*_a, **_k):
+        if broken == "commit":
+            monkeypatch.setattr(db, "commit", MagicMock(side_effect=boom))
+
+    thread = MagicMock()
+    if broken == "thread":
+        thread.return_value.start.side_effect = boom
+    with patch("auth.permissions.check_quota", side_effect=_count), \
+         patch("routers.live.price.threading.Thread", thread), pytest.raises(RuntimeError, match="start failed"):
+        _start_collect(client, "B20SLOT")
+    assert _price_collect_semaphore._value == before
+    assert "B20SLOT" not in _price_collect_status
+
+
 def _run_discover(pages_or_errors, upsert_side_effect=None, job_id="b20_discover"):
     """search_by_keyword 가 페이지 목록대로 답하거나(Exception 이면 raise) 하는 지역 찾기 실행"""
     import crawler.service_discover as sd

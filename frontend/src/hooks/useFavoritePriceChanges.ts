@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { getPriceStats } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
@@ -26,8 +26,8 @@ import type { PriceStats, AreaPriceStat } from "@/types";
 function representativePrice(stats: PriceStats): FavoritePrice | null {
   const first: AreaPriceStat | undefined = stats.by_area?.[0];
   if (!first) return null;
-  if (first.maemae != null) return { area: first.label, trade: "maemae", price: first.maemae };
-  if (first.jeonse != null) return { area: first.label, trade: "jeonse", price: first.jeonse };
+  if (first.maemae != null) return { area: first.label, trade: "maemae", price: first.maemae, count: first.maemae_count };
+  if (first.jeonse != null) return { area: first.label, trade: "jeonse", price: first.jeonse, count: first.jeonse_count };
   return null;
 }
 
@@ -36,7 +36,10 @@ function isChanged(before: FavoritePrice | number | null | undefined, now: Favor
   // 이번 값이 없는 것은 가격 변동이 아니다 — 오래 확인 못 한 매물이 목록에서 빠지면 값이 사라진다
   if (now === null || before === undefined || typeof before === "number") return false;
   if (before === null) return true;
-  return before.area === now.area && before.trade === now.trade && before.price !== now.price;
+  // 대표가는 매물들의 평균이라 매물이 하나 빠지거나 늘기만 해도 바뀐다 — 수까지 같을 때만 견준다
+  const sameBasis =
+    before.area === now.area && before.trade === now.trade && before.count !== undefined && before.count === now.count;
+  return sameBasis && before.price !== now.price;
 }
 
 export function useFavoritePriceChanges(
@@ -44,19 +47,20 @@ export function useFavoritePriceChanges(
   sessionToken: string | undefined,
   tokenReady: boolean,
 ): { changedIds: Set<string> } {
+  const loggedIn = tokenReady && !!sessionToken;
   const queries = useQueries({
     queries: complexNos.map((no) => ({
       queryKey: queryKeys.priceStats(no),
       queryFn: () => getPriceStats(no, sessionToken),
-      enabled: tokenReady && !!sessionToken && !!no,
+      enabled: loggedIn && !!no,
       staleTime: 60_000,
     })),
   });
 
   // React Query 는 데이터 미변경 시 동일 참조 반환 → 안정적 키로 memo (compare/page.tsx 패턴 답습)
   // memo 안에서는 키 문자열만 읽는다(react-hooks 검사가 의존성 = 본문 입력 일치를 요구).
-  // 칸 값: "x" = 아직 자료 없음 · null = 가격 정보 없음 · 그 밖 = 대표가.
-  const dataKey = JSON.stringify(queries.map((q) => (q.data ? representativePrice(q.data) : "x")));
+  // 칸 값: "x" = 아직 자료 없음(로그아웃 뒤 남은 자료도 안 본다) · null = 가격 정보 없음 · 그 밖 = 대표가.
+  const dataKey = JSON.stringify(queries.map((q) => (loggedIn && q.data ? representativePrice(q.data) : "x")));
   const complexNosKey = complexNos.join(",");
   const currentPrices = useMemo(() => {
     const m: Record<string, FavoritePrice | null> = {};
@@ -72,25 +76,32 @@ export function useFavoritePriceChanges(
 
   // 견주는 기준 = 화면을 열 때 읽은 옛 값 하나. 아래에서 새 값을 저장해도 바뀌지 않는다 —
   // 바뀌면 다른 단지 응답이 늦게 올 때 앞 단지의 점이 사라진다.
-  const [baseline] = useState<FavoritePriceSnapshot>(() => getFavoritePriceSnapshot() ?? {});
+  const [baseline, setBaseline] = useState<FavoritePriceSnapshot>(() => getFavoritePriceSnapshot() ?? {});
 
   // 한 번 붙은 점은 화면을 떠날 때까지 남긴다(더하기만 한다)
   const [changedIds, setChangedIds] = useState<Set<string>>(() => new Set());
-  const newlyChanged = Object.keys(currentPrices).filter(
-    (no) => !changedIds.has(no) && isChanged(baseline[no], currentPrices[no]),
-  );
-  if (newlyChanged.length > 0) setChangedIds(new Set([...changedIds, ...newlyChanged]));
+
+  // 로그인·로그아웃하면 새 방문 — 점을 비우고 기준을 다시 읽는다(로그아웃은 화면을 새로 만들지 않는다)
+  const [visitLoggedIn, setVisitLoggedIn] = useState(loggedIn);
+  if (visitLoggedIn !== loggedIn) {
+    setVisitLoggedIn(loggedIn);
+    setBaseline(getFavoritePriceSnapshot() ?? {});
+    setChangedIds(new Set());
+  } else {
+    const newlyChanged = Object.keys(currentPrices).filter(
+      (no) => !changedIds.has(no) && isChanged(baseline[no], currentPrices[no]),
+    );
+    if (newlyChanged.length > 0) setChangedIds(new Set([...changedIds, ...newlyChanged]));
+  }
 
   // 새 스냅샷 저장 — 다음 방문 때 비교 기준이 되도록. 값이 실제로 도착한 것만 갱신.
-  const savedRef = useRef(baseline);
   useEffect(() => {
     if (Object.keys(currentPrices).length === 0) return;
-    const next = { ...savedRef.current };
+    const next = { ...getFavoritePriceSnapshot() };
     for (const [no, price] of Object.entries(currentPrices)) {
       // 빈 값으로 옛 값을 덮지 않는다 — 매물이 다시 보일 때 마지막으로 본 값과 견준다
       if (price !== null || !(no in next)) next[no] = price;
     }
-    savedRef.current = next;
     saveFavoritePriceSnapshot(next);
   }, [currentPrices]);
 

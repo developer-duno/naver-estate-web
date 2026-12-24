@@ -284,6 +284,9 @@ describe("저장본 나이로 나누기 — 화면 (세션 447)", () => {
 describe("엑셀 단추 — 내보낼 매물이 0건이면 끈다 (세션 576)", () => {
   const page = (total: number) => ({ articles: [], total }) as never;
   const button = () => screen.findByRole("button", { name: "엑셀 내보내기" });
+  /** 단추와 같은 줄의 「매물 N건」 — 같은 글이 위 대시보드에도 있어 줄 안에서만 본다 */
+  const listCount = (n: number) => waitFor(async () =>
+    expect((await button()).closest("div.justify-between")).toHaveTextContent(`매물 ${n}건`));
   const getArticlesMock = async () => vi.mocked((await import("@/lib/api")).getArticles);
 
   afterEach(async () => {
@@ -300,7 +303,7 @@ describe("엑셀 단추 — 내보낼 매물이 0건이면 끈다 (세션 576)",
 
     getArticles.mockResolvedValue(page(1));
     renderPage();
-    expect(await screen.findByText("매물 1건")).toBeInTheDocument();
+    await listCount(1);
     expect(await button()).toBeEnabled();
   });
 
@@ -330,5 +333,18 @@ describe("엑셀 단추 — 내보낼 매물이 0건이면 끈다 (세션 576)",
     await waitFor(async () => expect(await button()).toBeEnabled());
     finish(page(0));
     await waitFor(async () => expect(await button()).toBeDisabled());
+  });
+
+  it("필터 때문에 0건이라 꺼진 단추는 필터를 풀어 1건 이상이 되면 다시 켜진다", async () => {
+    const getArticles = await getArticlesMock();
+    getArticles.mockImplementation(async (_no, filters) => page(filters?.trade_types ? 0 : 2));
+    filterState.current = { trade_types: "매매" };
+    const view = renderPage();
+    await waitFor(async () => expect(await button()).toBeDisabled());
+
+    filterState.current = {};
+    view.rerender(<ComplexDetailPage />);
+    await listCount(2);
+    expect(await button()).toBeEnabled();
   });
 });

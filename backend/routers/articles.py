@@ -102,7 +102,7 @@ def get_article_realtime_detail(
 @router.post("/export")
 def export_articles_to_excel(
     complex_no: str,
-    # 필터 (complexes.py의 get_complex_articles와 동일)
+    # 필터 (complexes.py의 get_complex_articles와 동일 — 어긋나면 test_articles_router 가 잡는다)
     trade_types: str | None = None,
     min_price: int | None = None,
     max_price: int | None = None,
@@ -125,6 +125,8 @@ def export_articles_to_excel(
     min_floor: int | None = None,
     max_floor: int | None = None,
     tags: str | None = None,
+    min_yield: float | None = Query(None, ge=0, le=100, description="최소 수익률 (%)"),
+    max_yield: float | None = Query(None, ge=0, le=100, description="최대 수익률 (%)"),
     selected_articles: str | None = None,
     sort_by: str = "rank",  # export는 Literal 미적용 (프론트 FilterBar에서 선택지 제한)
     request: Request = None,
@@ -143,6 +145,7 @@ def export_articles_to_excel(
         max_building_age=max_building_age, move_in_type=move_in_type,
         estate_type=estate_type,
         min_floor=min_floor, max_floor=max_floor, tags=tags,
+        min_yield=min_yield, max_yield=max_yield,
     )
     selected_set = set(selected_articles.split(",")) if selected_articles else None
 

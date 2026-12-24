@@ -83,12 +83,13 @@ def start_live_crawl(
     # 일일 크롤 쿼터 차감 — 신규 크롤 시작 경로에서만 (cached·already_running 은 위에서 이미 return).
     # expert 1명이 전국 단지를 무제한 스크래핑해 네이버 IP 차단을 유발하는 것을 막는다
     # (infra.md §IP차단 방지). admin 은 무제한 (articles.py export 패턴 답습).
-    # 쿼터 초과(429) 시 위에서 세팅한 started 상태를 되돌려 유령 status 잔존을 막는다.
+    # 쿼터 초과(429)뿐 아니라 DB 오류로 실패해도 위에서 세팅한 started 상태를 되돌린다 —
+    # 남으면 서버를 재시작할 때까지 그 단지가 누구에게나 already_running 이다 (세션 578).
     if user["role"] != "admin":
         try:
             check_quota(db, user["user_id"], "crawl", user["daily_crawl_quota"])
             db.commit()
-        except HTTPException:
+        except Exception:
             with _crawl_lock:
                 _crawl_status.pop(complex_no, None)
             raise

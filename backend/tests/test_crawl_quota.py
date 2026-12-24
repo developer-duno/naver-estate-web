@@ -12,6 +12,8 @@
 from unittest.mock import patch
 
 import jwt
+import pytest
+from sqlalchemy.exc import OperationalError
 
 from db.models import Complex, RateLimitCounter, UserProfile
 from routers.live._shared import _cache, _crawl_status
@@ -120,6 +122,24 @@ def test_crawl_quota_exceeded_429(client, db):
     finally:
         for i in range(3):
             _reset(f"QX{i}")
+
+
+def test_crawl_quota_db_error_rolls_back_started(client, db):
+    """몫을 세다 DB 오류가 나도 started 표시가 안 남고, 다음 시도는 정상 시작된다."""
+    _make_user(db, "exp4", quota=2)
+    _make_complex(db, "QE1")
+    _reset("QE1")
+    boom = OperationalError("INSERT", {}, Exception("statement timeout"))
+    try:
+        with patch("routers.live.crawl.threading.Thread", _FakeThread):
+            with patch("routers.live.crawl.check_quota", side_effect=boom), pytest.raises(OperationalError):
+                client.post("/api/live/QE1/articles/start-crawl", headers=_auth(_token("exp4")))
+            assert "QE1" not in _crawl_status
+            r = client.post("/api/live/QE1/articles/start-crawl", headers=_auth(_token("exp4")))
+        assert r.status_code == 200
+        assert r.json()["status"] == "started"  # already_running 이면 유령 표시가 남은 것
+    finally:
+        _reset("QE1")
 
 
 # ── admin 무제한 ──

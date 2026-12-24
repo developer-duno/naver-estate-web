@@ -312,6 +312,46 @@ def test_price_collect_cache_clear_error_still_releases(client, db, _sync_price_
 # ── D. 새 단지 찾기 실패 시 처리 건수 ──
 
 
+@pytest.mark.parametrize("broken", ["commit", "thread"])
+def test_price_collect_start_failure_returns_slot(client, db, monkeypatch, broken):
+    """몫 저장이나 스레드 시작이 실패하면 표시와 동시 실행 자리(3개)를 되돌린다 (세션 578)."""
+    from routers.live._shared import _price_collect_semaphore, _price_collect_status
+
+    _add_admin_and_complex(db, "B20SLOT")
+    before = _price_collect_semaphore._value
+    boom = RuntimeError("start failed")
+
+    def _count(*_a, **_k):
+        if broken == "commit":
+            monkeypatch.setattr(db, "commit", MagicMock(side_effect=boom))
+
+    thread = MagicMock()
+    if broken == "thread":
+        thread.return_value.start.side_effect = boom
+    with patch("auth.permissions.check_quota", side_effect=_count), \
+         patch("routers.live.price.threading.Thread", thread), pytest.raises(RuntimeError, match="start failed"):
+        _start_collect(client, "B20SLOT")
+    assert _price_collect_semaphore._value == before
+    assert "B20SLOT" not in _price_collect_status
+    if broken == "commit":  # 스레드가 먼저 떴다면 _run 과 except 가 자리를 두 번 돌려준다
+        thread.return_value.start.assert_not_called()
+
+
+def test_price_collect_close_error_still_releases(client, db, _sync_price_thread):
+    """수집 중 DB 연결이 끊겨 세션 닫기까지 실패해도 자리는 반납된다 (세션 578)."""
+    from routers.live._shared import _price_collect_semaphore
+
+    _add_admin_and_complex(db, "B20CLOSE")
+    before = _price_collect_semaphore._value
+    session = MagicMock()
+    session.close.side_effect = RuntimeError("connection gone")
+    with patch("routers.live.price.SessionLocal", return_value=session), \
+         patch("crawler.service.collect_price_history_for_complex",
+               return_value={"collected": 0, "failed": 1, "total": 1}):
+        assert _start_collect(client, "B20CLOSE").status_code == 200
+    assert _price_collect_semaphore._value == before
+
+
 def _run_discover(pages_or_errors, upsert_side_effect=None, job_id="b20_discover"):
     """search_by_keyword 가 페이지 목록대로 답하거나(Exception 이면 raise) 하는 지역 찾기 실행"""
     import crawler.service_discover as sd

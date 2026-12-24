@@ -9,7 +9,7 @@
 
 실행: python -m pytest tests/test_crawl_quota.py -v
 """
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import jwt
 import pytest
@@ -140,6 +140,47 @@ def test_crawl_quota_db_error_rolls_back_started(client, db):
         assert r.json()["status"] == "started"  # already_running 이면 유령 표시가 남은 것
     finally:
         _reset("QE1")
+
+
+class _BrokenThread(_FakeThread):
+    def start(self):
+        raise RuntimeError("can't start new thread")
+
+
+def test_crawl_commit_error_rolls_back_only_own_mark(client, db, monkeypatch):
+    """몫을 센 뒤 확정 저장이 실패해도 그 단지 표시만 지워진다(다른 단지 표시는 그대로)."""
+    _make_user(db, "exp5", quota=2)
+    _make_complex(db, "QE2")
+    _reset("QE2")
+    _crawl_status["QOTHER"] = {"status": "running"}
+
+    def _count_then_break_commit(*_a, **_k):
+        monkeypatch.setattr(db, "commit", MagicMock(side_effect=OperationalError("COMMIT", {}, Exception("gone"))))
+
+    try:
+        with patch("routers.live.crawl.threading.Thread", _FakeThread), \
+             patch("routers.live.crawl.check_quota", side_effect=_count_then_break_commit), \
+             pytest.raises(OperationalError):
+            client.post("/api/live/QE2/articles/start-crawl", headers=_auth(_token("exp5")))
+        assert "QE2" not in _crawl_status
+        assert _crawl_status["QOTHER"] == {"status": "running"}
+    finally:
+        _reset("QE2")
+        _reset("QOTHER")
+
+
+@pytest.mark.parametrize("role", ["expert", "admin"])
+def test_crawl_thread_start_error_rolls_back(client, db, role):
+    """배경 스레드가 못 떠도(관리자 포함) 표시가 안 남는다."""
+    _make_user(db, "exp6", role=role)
+    _make_complex(db, "QE3")
+    _reset("QE3")
+    try:
+        with patch("routers.live.crawl.threading.Thread", _BrokenThread), pytest.raises(RuntimeError):
+            client.post("/api/live/QE3/articles/start-crawl", headers=_auth(_token("exp6")))
+        assert "QE3" not in _crawl_status
+    finally:
+        _reset("QE3")
 
 
 # ── admin 무제한 ──

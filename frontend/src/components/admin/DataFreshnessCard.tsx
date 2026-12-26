@@ -15,6 +15,7 @@ const DOT_CLASS: Record<DataFreshnessItem["status"], string> = {
   yellow: "bg-yellow-400",
   red: "bg-red-500",
   unknown: "bg-gray-300",
+  paused: "bg-gray-300",
 };
 
 const STATUS_LABEL: Record<DataFreshnessItem["status"], string> = {
@@ -22,6 +23,7 @@ const STATUS_LABEL: Record<DataFreshnessItem["status"], string> = {
   yellow: "주의",
   red: "지연",
   unknown: "미수집",
+  paused: "꺼 둠",
 };
 
 const HELP_TEXT =
@@ -48,7 +50,7 @@ function JobSummary({ item }: { item: DataFreshnessItem }) {
       {item.new_rows !== null && (
         <>
           {" · "}
-          <span className={item.new_rows === 0 ? "text-red-600 font-medium" : "text-gray-600"}>
+          <span className={item.new_rows === 0 && item.status !== "paused" ? "text-red-600 font-medium" : "text-gray-600"}>
             신규 {item.new_rows.toLocaleString()}건
           </span>
         </>
@@ -116,6 +118,11 @@ export default function DataFreshnessCard({ token, hideTitle = false }: Props) {
                   빈손 의심
                 </span>
               )}
+              {item.status === "paused" && (
+                <span className="text-xs px-1.5 py-0.5 rounded bg-gray-50 text-gray-600 border border-gray-200">
+                  꺼 둠
+                </span>
+              )}
               <span className="ml-auto text-xs text-gray-500">
                 갱신 {formatRelativeKo(item.last_updated)}
               </span>
@@ -135,6 +142,7 @@ export default function DataFreshnessCard({ token, hideTitle = false }: Props) {
       <div className="text-xs text-gray-400 mt-3 space-y-0.5">
         <p>● 정상 = 작업 주기 이내 · ● 주의 = 예상보다 1.5배 넘게 늦음 · ● 지연 = 3배 넘게 늦음</p>
         <p>빈손 의심 = 작업은 돌았는데 처리 0건 또는 신규 0건</p>
+        {data.items.some((i) => i.status === "paused") && <p>꺼 둠 = 일부러 멈춘 수집이라 늦어도 알리지 않아요</p>}
       </div>
     </AdminCard>
   );

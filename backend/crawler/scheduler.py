@@ -27,9 +27,12 @@ load_dotenv()
 # os.getenv("PAYMENT_ENABLED") 를 읽으므로, 먼저 import 되면 .env 값을 못 보고 기본값
 # (꺼짐)으로 굳는다. main.py 도 같은 이유로 load_dotenv() 를 앱 import 앞에 둔다.
 from config import payment_flags  # noqa: E402
+from config.crawl_switches import NAVER_JOB_IDS, naver_crawl_enabled  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
+# 예약된 네이버 수집 전체 스위치(기본 꺼짐, 세션 581) — 아래 개별 스위치와 함께 켜져야 등록된다.
+NAVER_CRAWL_ENABLED = naver_crawl_enabled()
 CRAWL_DETAIL_INTERVAL_MIN = int(os.getenv("CRAWL_DETAIL_INTERVAL_MIN", "30"))
 CRAWL_DETAIL_BATCH_SIZE = int(os.getenv("CRAWL_DETAIL_BATCH_SIZE", "500"))
 # 상세 백필(세션 402) — 네이버 상세 API 키 드리프트(세션 401)로 detail_crawled=True 인데
@@ -196,54 +199,60 @@ def create_scheduler() -> BackgroundScheduler:
 
     scheduler.add_job = _add_job_unique  # type: ignore[method-assign]
 
-    # A. 단지 발견 — 주 1회 일요일 새벽 3시
-    scheduler.add_job(
-        discover_all_regions,
-        "cron",
-        day_of_week="sun",
-        hour=3,
-        kwargs={"scheduler_job_id": "discover_regions"},
-        id="discover_regions",
-        name="새 단지 찾기",
-        misfire_grace_time=3600,
-    )
+    # 네이버 옛 주소가 닫혀(2026-12-23) 네이버 잡은 이 스위치가 켜졌을 때만 예약한다(세션 581).
+    # 여기서 묶는 id 는 config/crawl_switches.NAVER_JOB_IDS 와 같아야 한다 — tests/test_crawl_switches.py 가 대조.
+    if not NAVER_CRAWL_ENABLED:
+        logger.info("네이버 수집 꺼 둠: 네이버 잡 %d개를 예약하지 않습니다 (NAVER_CRAWL_ENABLED)", len(NAVER_JOB_IDS))
 
-    # B. 매물 수집 — 매일 01:00 / 13:00 (jitter: mibunyang 08:00 월/목 크롤링과 충돌 회피)
-    #    max_instances=1: 이전 배치가 안 끝났는데 다음 주기가 시작되는 중복 실행 차단
-    #    (cron job 들과 일관성 — 동시 크롤은 같은 IP 부하·DB 경합 유발).
-    #    ⚠ 세션 402: interval(12h) → cron 전환. APScheduler 3.11.3 IntervalTrigger 는
-    #    start_date 를 `now + interval` 로 잡으므로(소스 실측) 재시작할 때마다 다음
-    #    실행이 12시간 뒤로 밀린다 — 최근 14일 중 9일이 하루 1회만 돌았다(crawl_jobs
-    #    실측). cron 은 벽시계 기준이라 재시작 횟수와 무관하게 하루 2회가 보장된다.
-    #    01:00/13:00 에서 0~45분 뒤로(jitter — APScheduler cron jitter 는 늦추기만 한다,
-    #    2026-10-07 21일 회차 실측 전부 정각~+45분)는 release.md 시각표에서 네이버 호출 잡과 겹치지
-    #    않는다 (01:00 childcare 는 data.go.kr 호출이라 네이버 IP 부하 무관, 13:00 공백).
-    scheduler.add_job(
-        crawl_articles_batch,
-        "cron",
-        hour="1,13",
-        minute=0,
-        jitter=2700,
-        kwargs={"batch_size": CRAWL_BATCH_SIZE, "scheduler_job_id": "crawl_articles"},
-        id="crawl_articles",
-        name="단지 매물 가져오기",
-        max_instances=1,
-        misfire_grace_time=1800,
-    )
+    if NAVER_CRAWL_ENABLED:
+        # A. 단지 발견 — 주 1회 일요일 새벽 3시
+        scheduler.add_job(
+            discover_all_regions,
+            "cron",
+            day_of_week="sun",
+            hour=3,
+            kwargs={"scheduler_job_id": "discover_regions"},
+            id="discover_regions",
+            name="새 단지 찾기",
+            misfire_grace_time=3600,
+        )
 
-    # C. 상세 보강 — 30분마다 (jitter: 같은 IP 네이버 요청 분산)
-    #    max_instances=1: B 와 동일 — 30분 주기가 밀려도 중복 실행 안 함.
-    scheduler.add_job(
-        crawl_article_details,
-        "interval",
-        minutes=CRAWL_DETAIL_INTERVAL_MIN,
-        jitter=900,
-        kwargs={"batch_size": CRAWL_DETAIL_BATCH_SIZE, "scheduler_job_id": "crawl_details"},
-        id="crawl_details",
-        name="매물 상세 내용 채우기",
-        max_instances=1,
-        misfire_grace_time=900,
-    )
+        # B. 매물 수집 — 매일 01:00 / 13:00 (jitter: mibunyang 08:00 월/목 크롤링과 충돌 회피)
+        #    max_instances=1: 이전 배치가 안 끝났는데 다음 주기가 시작되는 중복 실행 차단
+        #    (cron job 들과 일관성 — 동시 크롤은 같은 IP 부하·DB 경합 유발).
+        #    ⚠ 세션 402: interval(12h) → cron 전환. APScheduler 3.11.3 IntervalTrigger 는
+        #    start_date 를 `now + interval` 로 잡으므로(소스 실측) 재시작할 때마다 다음
+        #    실행이 12시간 뒤로 밀린다 — 최근 14일 중 9일이 하루 1회만 돌았다(crawl_jobs
+        #    실측). cron 은 벽시계 기준이라 재시작 횟수와 무관하게 하루 2회가 보장된다.
+        #    01:00/13:00 에서 0~45분 뒤로(jitter — APScheduler cron jitter 는 늦추기만 한다,
+        #    2026-10-07 21일 회차 실측 전부 정각~+45분)는 release.md 시각표에서 네이버 호출 잡과 겹치지
+        #    않는다 (01:00 childcare 는 data.go.kr 호출이라 네이버 IP 부하 무관, 13:00 공백).
+        scheduler.add_job(
+            crawl_articles_batch,
+            "cron",
+            hour="1,13",
+            minute=0,
+            jitter=2700,
+            kwargs={"batch_size": CRAWL_BATCH_SIZE, "scheduler_job_id": "crawl_articles"},
+            id="crawl_articles",
+            name="단지 매물 가져오기",
+            max_instances=1,
+            misfire_grace_time=1800,
+        )
+
+        # C. 상세 보강 — 30분마다 (jitter: 같은 IP 네이버 요청 분산)
+        #    max_instances=1: B 와 동일 — 30분 주기가 밀려도 중복 실행 안 함.
+        scheduler.add_job(
+            crawl_article_details,
+            "interval",
+            minutes=CRAWL_DETAIL_INTERVAL_MIN,
+            jitter=900,
+            kwargs={"batch_size": CRAWL_DETAIL_BATCH_SIZE, "scheduler_job_id": "crawl_details"},
+            id="crawl_details",
+            name="매물 상세 내용 채우기",
+            max_instances=1,
+            misfire_grace_time=900,
+        )
 
     # C-2. 상세 백필 — 매일 00:20 / 12:20 (세션 402, PR #503 네이버 키 드리프트 대응)
     #    detail_crawled=True 인데 heating_type 등 3컬럼이 NULL 인 기존 매물(최근 30일
@@ -255,7 +264,7 @@ def create_scheduler() -> BackgroundScheduler:
     #    점이다. 00:20 은 기존 스케줄 표(release.md §3-0) 전체를 통틀어 완전히 빈 슬롯,
     #    12:20 도 마찬가지(가장 가까운 게 10:45 popular 와 1시간35분 차, 13:00 B 와 40분 차).
     #    max_instances=1: 이전 배치가 안 끝났는데 다음 회차가 겹치는 것 방지.
-    if BACKFILL_DETAIL_ENABLED:
+    if NAVER_CRAWL_ENABLED and BACKFILL_DETAIL_ENABLED:
         # 두 회차를 별도 잡으로 등록한다 — 배치 크기가 다르기 때문(위 상수 주석의 소요 시간 근거).
         # ⚠ jitter 를 두지 않는다: 소요 시간이 다음 크론과 겹치지 않게 계산한 시각이라
         #    앞뒤로 흔들리면 그 계산이 무너진다(특히 00:20 회차는 01:00 순찰과 여유가 적다).
@@ -289,17 +298,18 @@ def create_scheduler() -> BackgroundScheduler:
             _BACKFILL_DAWN_SIZE, _BACKFILL_NOON_SIZE, _BACKFILL_DAWN_SIZE + _BACKFILL_NOON_SIZE,
         )
 
-    # D. 시세 수집 — 주 1회 수요일 새벽 4시 (Phase 1)
-    scheduler.add_job(
-        collect_price_history,
-        "cron",
-        day_of_week="wed",
-        hour=4,
-        kwargs={"batch_size": CRAWL_BATCH_SIZE, "scheduler_job_id": "collect_prices"},
-        id="collect_prices",
-        name="단지 시세 기록 모으기",
-        misfire_grace_time=3600,
-    )
+    if NAVER_CRAWL_ENABLED:
+        # D. 시세 수집 — 주 1회 수요일 새벽 4시 (Phase 1)
+        scheduler.add_job(
+            collect_price_history,
+            "cron",
+            day_of_week="wed",
+            hour=4,
+            kwargs={"batch_size": CRAWL_BATCH_SIZE, "scheduler_job_id": "collect_prices"},
+            id="collect_prices",
+            name="단지 시세 기록 모으기",
+            misfire_grace_time=3600,
+        )
 
     # D-2. 시세 이력 소급 수집 — 매일 새벽 3시 30분
     #   complex_price_history 6행 미만 단지를 세대수 상위순으로 국토교통부
@@ -323,7 +333,7 @@ def create_scheduler() -> BackgroundScheduler:
     # E. 인기 단지 선제적 크롤링 — 하루 3회 (10:45, 14:45, 19:15 KST)
     #    기존 스케줄(B: 매일 01:00/13:00, C: 30분마다)과 충돌 회피
     #    2026-04-16: mibunyang 쿨다운 대응 — 기존 10:30/14:30/19:00에서 15분씩 시프트
-    if POPULAR_CRAWL_ENABLED:
+    if NAVER_CRAWL_ENABLED and POPULAR_CRAWL_ENABLED:
         for hour, minute, job_id in [(10, 45, "popular_1030"), (14, 45, "popular_1430"), (19, 15, "popular_1900")]:
             scheduler.add_job(
                 crawl_popular_complexes,
@@ -341,7 +351,7 @@ def create_scheduler() -> BackgroundScheduler:
     # K. 단지 상세 유형별 backfill — 매물유형별 독립 job
     #    APT(4.6만)·OPST(1.5만)는 interval 가속 (PR #19 매물상세 패턴 답습),
     #    소수 유형은 주 1회 07:00 cron 유지. jitter 로 같은 IP 다른 잡과 분산.
-    if COMPLEX_DETAIL_ENABLED:
+    if NAVER_CRAWL_ENABLED and COMPLEX_DETAIL_ENABLED:
         # 대량 유형 — interval (env 시간 조절, 자동 감속 throttle 자율 보호)
         scheduler.add_job(
             crawl_complex_details_batch,
@@ -732,7 +742,7 @@ def create_scheduler() -> BackgroundScheduler:
     # 2026-09-13 사고: 네이버 상세 API 응답 키가 바뀌어(heating_type 등) 에러 없이
     # 4개 필드가 6개월 넘게 0% 채움으로 방치됐다. DB 집계만(네이버 API 0)이라
     # 04:30 collect_metrics·04:50 billing_charge 사이 빈 슬롯인 04:40 에 배치한다.
-    if FIELD_DRIFT_MONITOR_ENABLED:
+    if NAVER_CRAWL_ENABLED and FIELD_DRIFT_MONITOR_ENABLED:
         from crawler.field_drift_monitor import run_field_drift_monitor
 
         scheduler.add_job(

@@ -214,7 +214,8 @@ export interface DataFreshnessItem {
   count: number;
   last_updated: string | null;
   expected_interval_seconds: number;
-  status: "green" | "yellow" | "red" | "unknown";
+  /** paused = 일부러 꺼 둔 수집(BE config/crawl_switches.py) — 정상·지연 어느 쪽으로도 세지 않는다 */
+  status: "green" | "yellow" | "red" | "unknown" | "paused";
   /** 헛바퀴 의심 여부 (작업 돌았는데 신규 행 0 또는 processed 0) */
   spinning: boolean;
   /** 마지막 수집 작업 — 정기 job 없는 종목은 null */

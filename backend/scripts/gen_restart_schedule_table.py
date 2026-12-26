@@ -34,6 +34,7 @@ BLOCK_END = "<!-- restart-schedule:end -->"
 # (라이브에서 꺼져 있는 잡도 표에는 있어야 한다: 언제 켜질지 모르고, 켜진 뒤
 #  표를 다시 고치는 것이 곧 옛 손글씨 표의 실패 방식이었다.)
 _ENABLE_TOGGLES = (
+    "NAVER_CRAWL_ENABLED",
     "POPULAR_CRAWL_ENABLED", "PUBLIC_DATA_ENABLED", "OFFICIAL_PRICE_ENABLED",
     "KAPT_ENABLED", "EMERGENCY_ENABLED", "CHILDCARE_ENABLED",
     "REGION_STATS_ENABLED", "RONE_API_KEY_SET", "COMPLEX_DETAIL_ENABLED", "COMPLEX_METRIC_ENABLED",

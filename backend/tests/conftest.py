@@ -52,6 +52,11 @@ os.environ["VWORLD_DOMAIN"] = ""
 # 여기서 못박는다(~/.claude/rules feedback_local_env_false_ci_pass 답습).
 # "꺼진 상태" 자체를 검증하는 tests/test_payment_disabled.py 는 patch.object 로 끈다.
 os.environ["PAYMENT_ENABLED"] = "true"
+# ⚠ 같은 까닭(세션 581) — 예약된 네이버 수집 스위치도 코드 기본값이 꺼짐이라, 켜 두지 않으면 네이버 잡 등록·신선도·
+# 실패 경보를 전제한 기존 시험이 통째로 깨진다. 이 컴퓨터의 예약표 스위치도 .env 에 안 흔들리게 못박는다.
+# "꺼진 상태"·"기본값이 꺼짐" 은 tests/test_crawl_switches.py 가 따로 본다.
+os.environ["NAVER_CRAWL_ENABLED"] = "true"
+os.environ["SCHEDULER_ENABLED"] = "true"
 # ⚠ 스케줄러 단일 인스턴스 파일락 비활성 (세션 341). client fixture 가
 # `with TestClient(app)` 로 lifespan 을 발동하는데, 여러 테스트가 같은
 # scripts/scheduler.lock 을 두고 경합하면 CI 병렬 실행이 flaky 해진다. false 면

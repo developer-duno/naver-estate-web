@@ -9,6 +9,8 @@
     "recorded_at" — 작업 시작 후 갱신된 행 수 (신규+업데이트, complex_price_history)
     None — 측정 불가 (외부 프로젝트 / 컬럼 없음)
 - new_rows_expected: True 면 작업 후 신규 행 0 일 때 헛바퀴 빨강 격상
+- naver_off_job_id: 네이버 수집을 꺼 둔 동안(config/crawl_switches.py) 대신 기준으로 삼을 잡. 같은 표를 채우는
+  정부 잡이 있는 카드만 적는다. 없으면 그 카드는 꺼 둔 동안 "paused"(꺼 둠)가 된다
 """
 
 FRESHNESS_ITEMS: list[dict] = [
@@ -34,6 +36,9 @@ FRESHNESS_ITEMS: list[dict] = [
         "label": "시세 이력",
         "expected_interval_seconds": 86400 * 7,
         "scheduler_job_id": "collect_prices",
+        # 정부 매매 실거래 주간 회차도 이 표에 쓴다(service_public → service_common upsert, recorded_at 갱신) —
+        # 네이버를 꺼 둬도 정부 자료가 멈추면 알려야 하므로 꺼 둠으로 두지 않는다(세션 581).
+        "naver_off_job_id": "collect_public_trades",
         "new_rows_kind": "recorded_at",
         "new_rows_expected": True,  # 시세 수집은 갱신 데이터 포인트가 있어야 정상
     },

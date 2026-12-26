@@ -61,6 +61,36 @@ describe("HealthSummary", () => {
     expect(screen.getByText(/빈손\(돌았는데 새 자료 0건\) 0/)).toBeInTheDocument();
   });
 
+  it("꺼 둔 수집은 따로 세고 정상·주의·지연·미수집에 안 섞인다 (배경도 흰색)", async () => {
+    mockGet.mockResolvedValueOnce({
+      generated_at: new Date().toISOString(),
+      items: [
+        mkItem({ key: "a", status: "green" }),
+        mkItem({ key: "b", status: "paused" }),
+        mkItem({ key: "c", status: "paused" }),
+        mkItem({ key: "d", status: "paused" }),
+      ],
+    });
+    const { container } = renderSummary();
+    await waitFor(() => {
+      expect(screen.getByText(/꺼 둠 3/)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/정상 1/)).toBeInTheDocument();
+    expect(screen.getByText(/주의 0/)).toBeInTheDocument();
+    expect(screen.getByText(/지연 0/)).toBeInTheDocument();
+    expect(screen.queryByText(/미수집/)).toBeNull();
+    expect(container.querySelector("button")?.className).toContain("bg-white");
+  });
+
+  it("꺼 둔 수집이 없으면(옛 서버 응답 포함) 꺼 둠 칸이 안 보인다", async () => {
+    mockGet.mockResolvedValueOnce({ generated_at: new Date().toISOString(), items: [mkItem({ status: "green" })] });
+    renderSummary();
+    await waitFor(() => {
+      expect(screen.getByText(/정상 1/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/꺼 둠/)).toBeNull();
+  });
+
   it("빈손 의심 종목이 1+ 이면 빨간 배경 + 강조 텍스트", async () => {
     mockGet.mockResolvedValueOnce({
       generated_at: new Date().toISOString(),

@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import and_, case, func, select, text
 
+from config.crawl_switches import paused_job_types
 from crawler.alert_format import _kst_stamp, format_issue_message, format_resolved_batch
 from crawler.plain_words import explain_error, job_words, status_words
 from db.models import CrawlJob, MonitorAlert
@@ -227,6 +228,9 @@ def detect_issues_ex(db) -> tuple[list[dict], bool, dict[str, dict]]:
     issues: list[dict] = []
     freshness_ok = True
     fresh_items: dict[str, dict] = {}
+    # 꺼 둔 수집(세션 581)의 옛 실패는 알리지 않는다 — 끄기 전 24시간 실패가 하루 더 울리지 않게.
+    # 작업 마비(아래 2)는 그대로 본다: 남은 running 행을 정리하는 신호라서.
+    paused_types = paused_job_types()
 
     # 1. 작업 실패 — 최근 24h failed job_type 별
     # 대표 에러는 아래 _latest_failure_error() 로 job_type 마다 따로 조회한다.
@@ -261,7 +265,7 @@ def detect_issues_ex(db) -> tuple[list[dict], bool, dict[str, dict]]:
     }
 
     for row in failed:
-        if row.job_type in recovered:
+        if row.job_type in recovered or row.job_type in paused_types:
             continue
         # 문턱이 2 이상인 작업(관리비 받기)만 추가로 1쿼리 — 끝난 회차 맨 위가 문턱만큼
         # 잇달아 실패가 아니면 아직 알리지 않는다(한 번 실패는 다음 회차가 받아 준다).
@@ -303,7 +307,7 @@ def detect_issues_ex(db) -> tuple[list[dict], bool, dict[str, dict]]:
     already_failed = {i["data"]["job_type"] for i in issues if i["kind"] == "crawl_failed"}
     bursts = _burst_rows(db, burst_cutoff)
     for row in bursts:
-        if row.job_type in already_failed:
+        if row.job_type in already_failed or row.job_type in paused_types:
             continue
         err = _latest_failure_error(db, row.job_type, burst_cutoff)
         issues.append({
@@ -426,7 +430,8 @@ _FRESH_STORED_HEAD = re.compile(r"^(?P<label>.+?) 자료가 새로 안 들어오
 
 def _freshness_resolved_detail(stored: str, item: dict | None) -> tuple[str, str]:
     """신선도 해소 알림 문장 — (문장, 상태) · 상태 = "resumed"(지금 값으로 새로 씀) |
-    "unknown"(지금 값이 없어 확인 못 함) | "as_is"(옛 형식이 아님 — 원문 그대로).
+    "unknown"(지금 값이 없어 확인 못 함) | "as_is"(옛 형식이 아님 — 원문 그대로) |
+    "paused"(우리가 꺼 둔 수집 — 다시 들어온 것이 아니라 감시를 그만두는 것, 세션 581).
 
     monitor_alerts.detail 에 저장된 것은 **문제가 생겼을 때** 문장("…새로 안 들어오고
     있어요 (빨강, 마지막으로 들어온 때 <그때 시각>)")이라 해소 때 그대로 보내면 앞뒤가
@@ -437,6 +442,8 @@ def _freshness_resolved_detail(stored: str, item: dict | None) -> tuple[str, str
     "다시 들어오고 있어요" 라고 안심시키지 않는다(2026-10-06 검사관 지적).
     옛 형식이 아니면 원문 그대로(발송 쪽 plainify_detail 이 이어서 다듬는다).
     """
+    if item and item.get("status") == "paused":
+        return f"{item['label']} 자료", "paused"
     if item and item.get("last_updated"):
         # ⏰ 시각은 반드시 _kst_stamp 경유 (UTC 원문 금지 — test_alert_time_kst_guard).
         return (
@@ -643,6 +650,7 @@ def run_monitor(db) -> None:
         logger.warning("[monitor] 버스트 성립 집계 실패 — 해소 문구 '창 이탈' 폴백", exc_info=True)
         burst_still_true = set()
     resolved_targets: list[tuple[MonitorAlert, str, dict]] = []
+    paused_types = paused_job_types()
     for alert in actives:
         if alert.alert_key not in current_keys:
             # 복구 알림 성공 시에만 resolved 처리 — 실패 시 다음 스캔 재시도
@@ -654,7 +662,10 @@ def run_monitor(db) -> None:
             # 계산이 성공한 다음 스캔에서 판정하도록 이번엔 건드리지 않는다.
             if not freshness_ok and kind == "freshness":
                 continue
-            if (
+            if kind in ("crawl_failed", "crawl_failed_burst") and target in paused_types:
+                # 꺼 둔 수집 — 키가 사라진 까닭은 회복이 아니라 우리가 끈 것(세션 581)
+                reason, reason_detail = "paused", ""
+            elif (
                 kind == "crawl_failed_burst"
                 and f"crawl_failed:{target}" in current_keys
                 and target in burst_still_true
@@ -683,6 +694,8 @@ def run_monitor(db) -> None:
                 # 보낼 문장만 바꾼다 — alert.detail(DB) 은 그대로 (2026-10-06).
                 detail, state = _freshness_resolved_detail(alert.detail, fresh_items.get(target))
                 resumed = state == "resumed"
+                if state == "paused":
+                    reason, reason_detail = "paused", ""
                 if state == "unknown":
                     reason, reason_detail, fresh_unknown = "unconfirmed", "", True
             resolved_targets.append((alert, kind, {

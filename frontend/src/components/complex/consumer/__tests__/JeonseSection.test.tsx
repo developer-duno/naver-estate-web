@@ -74,8 +74,8 @@ describe("JeonseSection", () => {
   });
 
   it.each([
-    [16000, "전세 가운데 값 1억 6,000만이 매매 최저 거래 1억 5,000만보다 높아요"],
-    [15000, "전세 가운데 값 1억 5,000만이 매매 최저 거래 1억 5,000만과 같아요"],
+    [16000, "전세 가운데 값 1억 6,000만이 중개 매매 최저 거래 1억 5,000만보다 높아요"],
+    [15000, "전세 가운데 값 1억 5,000만이 중개 매매 최저 거래 1억 5,000만과 같아요"],
   ])("사실 한 줄 — 가운데 값 %i · 매매 최저 1억 5,000만", (deposit_median, text) => {
     view({ area_rents: [makeRent({ deposit_median })] });
     const line = screen.getByTestId("consumer-jeonse-over");
@@ -88,13 +88,13 @@ describe("JeonseSection", () => {
 
   it("사실 한 줄 — 억 단위로 떨어지면 「1억이」", () => {
     view({ area_rents: [makeRent({ deposit_median: 10000, sale_low: 9000 })] });
-    expect(screen.getByTestId("consumer-jeonse-over").textContent).toBe("전세 가운데 값 1억이 매매 최저 거래 9,000만보다 높아요");
+    expect(screen.getByTestId("consumer-jeonse-over").textContent).toBe("전세 가운데 값 1억이 중개 매매 최저 거래 9,000만보다 높아요");
   });
 
   // 신고가 짝수 건이면 가운데 값에 반 만원이 나온다(신고는 만원 단위라 .5 뿐 · 20000.4 는 보이는 금액이 같은 경우의 안전장치)
   it.each([
-    [20000.5, 20000, "전세 가운데 값 2억 1만이 매매 최저 거래 2억보다 높아요"],
-    [20000.4, 20000, "전세 가운데 값 2억이 매매 최저 거래 2억과 같아요"],
+    [20000.5, 20000, "전세 가운데 값 2억 1만이 중개 매매 최저 거래 2억보다 높아요"],
+    [20000.4, 20000, "전세 가운데 값 2억이 중개 매매 최저 거래 2억과 같아요"],
   ])("사실 한 줄 — 가운데 값 %d 는 만원으로 반올림해 보인다", (deposit_median, sale_low, text) => {
     view({ area_rents: [makeRent({ deposit_median, sale_low })] });
     expect(screen.getByTestId("consumer-jeonse-over").textContent).toBe(text);
@@ -113,14 +113,14 @@ describe("JeonseSection", () => {
   it("단지 전체에 신규가 없으면 지역 값만 — 「이 단지는」", () => {
     view({ area_rents: [] });
     expect(box().textContent).toBe("다라구 아파트 전세가율 (2026.11)72.4%");
-    expect(note()).toBe("이 단지는 최근 6개월 신규 전세 신고가 없어 지역 값만 보여요. 출처: 한국부동산원");
+    expect(note()).toBe("이 단지로 확인된 최근 6개월 신규 전세 신고가 없어 지역 값만 보여요. 출처: 국토교통부 전월세 실거래가 · 지역 값은 한국부동산원");
     expect(screen.queryByTestId("consumer-rents")).toBeNull();
   });
 
   it("다른 면적에는 신규가 있으면 「전용 59㎡는」 · 갱신 계약은 목록에 보인다", () => {
     view({ area_rents: [makeRent({ area_m2: 84 }), RENEW_ONLY] });
     expect(note()).toBe(
-      "전용 59㎡는 최근 6개월 신규 전세 신고가 없어 지역 값만 보여요. 출처: 국토교통부 전월세 실거래가 · 지역 값은 한국부동산원",
+      "전용 59㎡로 확인된 최근 6개월 신규 전세 신고가 없어 지역 값만 보여요. 출처: 국토교통부 전월세 실거래가 · 지역 값은 한국부동산원",
     );
     expect(screen.getByTestId("consumer-rents")).toHaveTextContent("1억 4,300만갱신");
     expect(screen.getByTestId("consumer-jeonse-deposit").textContent).toBe("전용 59㎡ · 최근 6개월 신규 전세 0건");
@@ -132,7 +132,7 @@ describe("JeonseSection", () => {
     view({ area_rents: [noSale], area_prices: [] });
     expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("1억 5,500만 ~ 1억 6,800만");
     expect(box().textContent).toBe(
-      "다라구 아파트 전세가율 (2026.11)72.4%같은 면적 매매 거래가 없어 이 단지 전세가율은 계산하지 않았어요",
+      "다라구 아파트 전세가율 (2026.11)72.4%최근 6개월 같은 면적 매매 거래가 없어 이 단지 전세가율은 계산하지 않았어요",
     );
     expect(screen.queryByTestId("consumer-jeonse-over")).toBeNull();
   });
@@ -144,7 +144,7 @@ describe("JeonseSection", () => {
       area_prices: [{ area_m2: 59, trade_count: 1, price_min: null, price_max: null,
         trades: [{ price: 9000, date: "2026-11-02", floor: 3, direct: true }] }],
     });
-    expect(box()).toHaveTextContent("같은 면적 매매 거래가 직거래뿐이라 이 단지 전세가율은 계산하지 않았어요");
+    expect(box()).toHaveTextContent("최근 6개월 같은 면적 매매 거래가 직거래뿐이라 이 단지 전세가율은 계산하지 않았어요");
   });
 
   it("지역 값이 없으면 그 줄과 출처만 빠진다 · 갱신만 있고 지역 값도 없으면 「지역 값만 보여요」라 하지 않는다", () => {
@@ -154,7 +154,7 @@ describe("JeonseSection", () => {
     unmount();
     view({ area_rents: [RENEW_ONLY], region_jeonse_ratio: null });
     expect(screen.queryByTestId("consumer-jeonse-box")).toBeNull();
-    expect(note()).toBe("이 단지는 최근 6개월 신규 전세 신고가 없어요. 출처: 국토교통부 전월세 실거래가");
+    expect(note()).toBe("이 단지로 확인된 최근 6개월 신규 전세 신고가 없어요. 출처: 국토교통부 전월세 실거래가");
   });
 
   it.each<[string, Partial<Complex>]>([
@@ -184,7 +184,7 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
   const chips = () => within(group()).getAllByRole("button").map((b) => b.textContent);
   const pressed = () => within(group()).getAllByRole("button", { pressed: true }).map((b) => b.textContent);
   const pick = (name: string) => fireEvent.click(within(group()).getByRole("button", { name }));
-  const HINT = "매매 거래가 없는 면적의 전세도 볼 수 있어요";
+  const HINT = "최근 6개월 매매 거래가 없는 면적의 전세도 볼 수 있어요";
 
   it("단추 = 위에서 고른 면적 + 매매 범위 없는 면적(신규 있는 것만 · 신규 많은 순) · 누르면 그 면적으로", () => {
     view({ area_rents: RENTS });
@@ -194,7 +194,7 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
     pick("72㎡ · 신규 3건");
     expect(pressed()).toEqual(["72㎡ · 신규 3건"]);
     expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 72㎡ · 최근 6개월 신규 전세 3건");
-    expect(box()).toHaveTextContent("같은 면적 매매 거래가 없어 이 단지 전세가율은 계산하지 않았어요");
+    expect(box()).toHaveTextContent("최근 6개월 같은 면적 매매 거래가 없어 이 단지 전세가율은 계산하지 않았어요");
   });
 
   it("단추 크기·색은 위 카드 면적 칩과 같다", () => {
@@ -239,7 +239,7 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
     expect(hasJeonseCard(complex, 59)).toBe(true);
     render(<JeonseSection complex={complex} selected={59} />);
     expect(chips()).toEqual(["59㎡ · 신규 0건", "72㎡ · 신규 3건"]);
-    expect(note()).toBe("전용 59㎡는 최근 6개월 신규 전세 신고가 없어요. 출처: 국토교통부 전월세 실거래가");
+    expect(note()).toBe("전용 59㎡로 확인된 최근 6개월 신규 전세 신고가 없어요. 출처: 국토교통부 전월세 실거래가");
     pick("72㎡ · 신규 3건");
     expect(screen.getByTestId("consumer-rents")).toBeInTheDocument();
   });
@@ -247,13 +247,13 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
   it("구분이 비어 있는 신고가 그 면적에 있으면 「신규로 적힌」 — 다른 면적에만 있으면 그대로", () => {
     const unknown59 = makeRent({ ...NO_NEW, renew_count: 0, unknown_count: 1, deals: [{ deposit: 15900, date: "2026-11-22", floor: 11, kind: null }] });
     const { unmount } = view({ area_rents: [unknown59, noSale(72, 3)] });
-    expect(note()).toMatch(/^전용 59㎡는 최근 6개월 신규로 적힌 전세 신고가 없어 지역 값만 보여요\./);
+    expect(note()).toMatch(/^전용 59㎡로 확인된 최근 6개월 신규로 적힌 전세 신고가 없어 지역 값만 보여요\./);
     unmount();
     const again = view({ area_rents: [RENEW_ONLY, noSale(72, 3, { unknown_count: 5 })] });
-    expect(note()).toMatch(/^전용 59㎡는 최근 6개월 신규 전세 신고가 없어/);
+    expect(note()).toMatch(/^전용 59㎡로 확인된 최근 6개월 신규 전세 신고가 없어/);
     again.unmount();
     // 단지 전체를 말할 때는 어느 면적에든 있으면
     view({ area_rents: [RENEW_ONLY, { ...unknown59, area_m2: 84 }] });
-    expect(note()).toMatch(/^이 단지는 최근 6개월 신규로 적힌 전세 신고가 없어/);
+    expect(note()).toMatch(/^이 단지로 확인된 최근 6개월 신규로 적힌 전세 신고가 없어/);
   });
 });

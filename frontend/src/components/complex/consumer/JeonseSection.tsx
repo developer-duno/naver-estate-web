@@ -56,7 +56,7 @@ function OverLine({ median, saleLow }: { median: number; saleLow: number }) {
   const same = shown === saleLow;
   return (
     <p className="text-xs font-bold text-brand-orange-text" data-testid="consumer-jeonse-over">
-      전세 가운데 값 <span className="whitespace-nowrap">{withParticle(formatKoreanPrice(shown), "이", "가")}</span> 매매 최저 거래{" "}
+      전세 가운데 값 <span className="whitespace-nowrap">{withParticle(formatKoreanPrice(shown), "이", "가")}</span> 중개 매매 최저 거래{" "}
       <span className="whitespace-nowrap">{same ? withParticle(low, "과", "와") : `${low}보다`}</span> {same ? "같아요" : "높아요"}
     </p>
   );
@@ -165,23 +165,21 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
   // 이 단지 전세가율이 없는 까닭 — 신규가 없거나, 신규는 있는데 견줄 같은 면적 매매(중개거래)가 없거나
   const noNew = newCount === 0;
   const elsewhereNew = rents.some((r) => r.new_count > 0);
+  // 「확인된」 = 신고는 있는데 지번·이름이 달라 이 단지에 못 붙인 것이 있을 수 있다(세션 581 검사 — 표본 14시군구 신규 신고의 8.8%). 「없다」고 단정하지 않는다
   // 구분이 비어 있는 신고는 신규일 수도 있다 — 그런 신고가 있으면 「신규로 적힌」 신고가 없다고만 말한다
   const hasUnknown = (elsewhereNew ? [rent] : rents).some((r) => (r?.unknown_count ?? 0) > 0);
-  const noNewText = `${elsewhereNew ? `전용 ${area}㎡는` : "이 단지는"} 최근 6개월 ${hasUnknown ? "신규로 적힌" : "신규"} 전세 신고가 없${region ? "어 지역 값만 보여요." : "어요."}`;
+  const noNewText = `${elsewhereNew ? `전용 ${area}㎡로` : "이 단지로"} 확인된 최근 6개월 ${hasUnknown ? "신규로 적힌" : "신규"} 전세 신고가 없${region ? "어 지역 값만 보여요." : "어요."}`;
   const directOnly = (complex.area_prices?.find((a) => a.area_m2 === area)?.trades ?? []).length > 0;
-  const noSaleText = `같은 면적 매매 ${directOnly ? "거래가 직거래뿐이라" : "거래가 없어"} 이 단지 전세가율은 계산하지 않았어요`;
-  const rentShown = deals.length > 0 || !noNew;
-  const source = [
-    rentShown || !region ? RENT_SOURCE : null,
-    region ? (rentShown ? "지역 값은 한국부동산원" : "한국부동산원") : null,
-  ].filter(Boolean).join(" · ");
+  const noSaleText = `최근 6개월 같은 면적 매매 ${directOnly ? "거래가 직거래뿐이라" : "거래가 없어"} 이 단지 전세가율은 계산하지 않았어요`;
+  // 「신고가 없다」의 근거도 국토교통부 자료라 전세 신고 출처는 늘 적는다
+  const source = region ? `${RENT_SOURCE} · 지역 값은 한국부동산원` : RENT_SOURCE;
 
   return (
     <BrandCard className="p-4 sm:p-5 space-y-3" aria-labelledby="consumer-jeonse">
       <h2 id="consumer-jeonse" className="text-[15px] font-black text-brand-navy">전세는 얼마인가</h2>
       {options.length > 1 && (
         <div className="space-y-1.5">
-          {upper != null && <p className="text-xs text-brand-muted">매매 거래가 없는 면적의 전세도 볼 수 있어요</p>}
+          {upper != null && <p className="text-xs text-brand-muted">최근 6개월 매매 거래가 없는 면적의 전세도 볼 수 있어요</p>}
           <RentAreaChips options={options} area={area} rents={rents} onSelect={setPicked} />
         </div>
       )}

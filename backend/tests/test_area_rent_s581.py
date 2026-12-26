@@ -8,7 +8,7 @@ from sqlalchemy import event
 
 from db.area_price_queries import api_rent_deal, complex_area_fields, rent_rate_range
 from db.models import Complex, ComplexAreaRentStat
-from tests.test_area_price_b27 import M04, M05, M06, _add_6139
+from tests.test_area_price_b27 import M04, M05, M06, _add_6139, _month_before
 from tests.test_area_price_range_b29 import (  # noqa: F401  (_detail_route = fixture)
     _add_rent,
     _d,
@@ -58,7 +58,7 @@ def test_신규만으로_합친_목록의_가운데_값과_전세가율(db):
     assert (rent["rate_min"], rent["rate_max"], rent["sale_low"], rent["sale_count"]) == (80.0, 106.7, 15000, 3)
     assert (out["jeonse_rate_min"], out["jeonse_rate_max"], out["rep_jeonse_new_count"]) == (80.0, 106.7, 7)
     assert out["area_price_range_source"].endswith(
-        " · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고")
+        " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고")
 
 
 def test_목록은_계약일_내림차순이고_날짜_없는_신고는_뒤(db):
@@ -89,6 +89,31 @@ def test_갱신만_있는_면적은_보증금도_전세가율도_비움(db):
     assert (rent["deposit_min"], rent["deposit_max"], rent["deposit_median"], rent["rate_min"]) == (None,) * 4
     assert (out["jeonse_rate_min"], out["jeonse_rate_max"], out["rep_jeonse_new_count"]) == (None, None, 0)
     assert "전세가율" not in out["area_price_range_source"]
+
+
+def test_기준_달_신고는_넣고_한_달_앞은_뺀다(db):
+    """매매와 같은 6개월 — 기준 달을 빼면 16,000 · 한 달 앞까지 넣으면 20,000 이라 각각 FAIL."""
+    from crawler.metrics_helpers import _cutoff_month
+    from db.area_price_queries import AREA_PRICE_MONTHS
+
+    first = _cutoff_month(AREA_PRICE_MONTHS)
+    _add_6139(db, rep=59)
+    _add_rent(db, _month_before(first), 59, [_r(30000), _r(31000)])
+    _add_rent(db, first, 59, [_r(20000)])
+    _add_rent(db, M06, 59, [_r(16000)])
+    db.commit()
+    rent = complex_area_fields(db, db.get(Complex, "6139"))["area_rents"][0]
+    assert (rent["new_count"], rent["deposit_min"], rent["deposit_max"], rent["deposit_median"]) == (2, 16000, 20000, 18000)
+
+
+def test_대표_면적에만_신고가_없으면_다른_면적_값을_대표로_쓰지_않는다(db):
+    _add_6139(db, rep=84)
+    _add_sales(db)
+    _add_rent(db, M06, 59, [_r(16000, M06, 2, 3)])
+    db.commit()
+    out = complex_area_fields(db, db.get(Complex, "6139"))
+    assert (out["area_rents"][0]["area_m2"], out["area_rents"][0]["rate_min"]) == (59, 80.0)
+    assert (out["jeonse_rate_min"], out["jeonse_rate_max"], out["rep_jeonse_new_count"]) == (None, None, 0)
 
 
 def test_면적_순서는_대표_먼저_나머지는_신규_많은_순(db):

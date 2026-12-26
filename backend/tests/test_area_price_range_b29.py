@@ -447,7 +447,7 @@ def test_범위_정본_문구에_중위와_네이버_전세가_없다():
     assert all("중위" not in t and "최저~최고" in t for t in texts)
     assert area_price_range_source(59, True) == (
         "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-        " · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고"
+        " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고"
     )
     assert price_history_range_basis(59) == "최근 2년 전용 59㎡ 대 정부 실거래 최저~최고(거래는 점) · 전세는 네이버 시세"
     assert price_history_range_basis(84, "5") == "전용 84㎡ 대 정부 실거래 최저~최고 · 네이버 시세는 이 평형 값을 따로"

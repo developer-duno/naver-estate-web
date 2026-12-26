@@ -117,7 +117,7 @@ def test_출처_글자_꼬리는_전세가율이_있을_때만():
     head = "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
     assert area_price_range_source(59, False) == head
     assert area_price_range_source(59, True) == (
-        head + " · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고"
+        head + " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고"
     )
     assert area_price_source(59) == "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
     assert area_price_source(None) is None and area_price_range_source(None, True) is None
@@ -336,9 +336,11 @@ def test_실시간_상세_DB에_없는_번호는_네이버_호출_0(client, appr
 
 def test_옛값_단지_비로그인은_세_값_빼고_price_basis_None():
     src = {"complex_no": "1", "rep_area_m2": None, "price_basis": "legacy_mixed", "nearby_median_price": 18000,
-           "recent_trades_6m": 4, "legacy_range": {"lower": 1, "upper": 2, "month": "202401"}, "area_prices": []}
+           "recent_trades_6m": 4, "legacy_range": {"lower": 1, "upper": 2, "month": "202401"}, "area_prices": [],
+           "area_rents": [{"area_m2": 59}]}   # 정부 전세 신고는 옛 값 단지에서도 남는다(세션 581)
     out = strip_naver_fields(src)
-    assert out == {"complex_no": "1", "rep_area_m2": None, "price_basis": None, "area_prices": []}
+    assert out == {"complex_no": "1", "rep_area_m2": None, "price_basis": None, "area_prices": [],
+                   "area_rents": [{"area_m2": 59}]}
     assert src["nearby_median_price"] == 18000   # 원본 그대로
 
 

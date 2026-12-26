@@ -39,7 +39,7 @@ def area_price_range_source(rep_area_m2: int | None, has_jeonse_rate: bool) -> s
     )
     if not has_jeonse_rate:
         return head
-    return head + f" · 전세가율 = 정부 신고 신규 전세 최근 {AREA_PRICE_MONTHS}개월(같은 면적) ÷ 정부 실거래 최저~최고"
+    return head + f" · 전세가율 = 정부 신고 신규 전세 최근 {AREA_PRICE_MONTHS}개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고"
 
 
 def _as_list(value) -> list:

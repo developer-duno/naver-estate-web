@@ -449,7 +449,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   it("G — 출처 각주는 '정부 실거래 최저~최고(중개거래 기준)' · 중위 아님(부동산원 각주는 그대로)", async () => {
     renderPage("ids=A,B");
     const footer = await screen.findByTestId("compare-sources-footer");
-    expect(footer).toHaveTextContent("전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)");
+    expect(footer).toHaveTextContent("전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)");
     expect(footer.textContent).not.toMatch(/중위|중앙값/);
   });
 });
@@ -491,7 +491,7 @@ describe("단지 비교 — 비로그인이면 네이버 자료 행·상자 숨�
     // 이 시험 단지들은 고를 면적이 없어 실거래가 추이 카드가 없다 → '실거래가 추이' 낱말이 빠진 출처(세션 491)
     expect(footer.textContent).toBe(
       "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)" +
-        " · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)",
+        " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)",
     );
     expect(screen.getByTestId("compare-region-footnote")).toHaveTextContent("시군구 전세가율");
   });
@@ -573,7 +573,7 @@ describe("단지 비교 — 비로그인 실거래가 추이 (세션 491)", () =
   const NO_RECORD = { area_m2: null, months: [], two_year: null, basis: null };
   const SHORT_FOOTER =
     "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)" +
-    " · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)";
+    " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)";
   // 대표 면적이 있는 단지(면적 고르기 = 단지 화면 defaultArea)
   const REP: Record<string, number> = { A: 84, B: 59, C: 84 };
   const withRep = (no: string) => ({ ...makeComplex(no), rep_area_m2: REP[no] ?? 84 });

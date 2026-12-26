@@ -119,8 +119,8 @@ describe("LoanEstimateSection — 비규제 수도권의 가격별 상한(세션
   const TIERS = "15억 초과는 4억·25억 초과는 2억까지";
   const NO_PRICE = { ...base, areaPrices: [], selected: null, twoYear: null };
 
-  it("사려는 집 20억 → 약 4억 · 문구에도 상한", () => {
-    render(<LoanEstimateSection {...NO_PRICE} zone="normal" sido="경기" regionLabel="김포시" />);
+  it.each(["경기", "경기도"])("사려는 집 20억 → 약 4억 · 문구에도 상한(시도 이름 %s)", (sido) => {
+    render(<LoanEstimateSection {...NO_PRICE} zone="normal" sido={sido} regionLabel="김포시" />);
     openCalc();
     fireEvent.click(screen.getByRole("button", { name: "이 집을 사려고" }));
     type(/집값/, "200000");

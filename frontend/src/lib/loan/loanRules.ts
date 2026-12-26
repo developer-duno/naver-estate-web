@@ -11,7 +11,8 @@
  * 정본은 미분양이다 — 원본이 바뀌면 이 파일을 다시 복사하고 loanRules.test.ts 의 동일성 표를 원본으로 다시 뽑는다.
  * 2026-12-17(세션 559): LOAN_RULES_BASIS(→ 2026년 11월)·STRESS_RATE_LOCAL_UNTIL(→ 2027-06-30)과 그 주석만 미분양 가지
  *   s559/stress-until 에 맞춰 고쳤다(금융위 2026-12-10 보도자료 · 숫자 규칙은 그대로라 동일성 표는 다시 안 뽑음).
- * 2026-12-26(세션 581): calcLTV·REGULATED_LTV_CAPS 주석과 applyPriceTierCap 을 미분양 최신판(db1cf3d9 · 미분양 #890)에서 다시 옮겼다 —
+ * 2026-12-26(세션 581): calcLTV·REGULATED_LTV_CAPS 주석과 applyPriceTierCap 을 미분양 82f7d3c7 판에서 다시 옮겼다(바뀐 곳 = db1cf3d9 · #890) —
+ *   그 판의 isMetroRegion 긴 시도 이름 처리(#901)는 안 옮김: 우리는 부르는 쪽 metroSidoOf 가 줄여서 넘긴다.
  *   집값별 한도(15억 초과 4억 · 25억 초과 2억)가 비규제 수도권에도 걸린다. 동일성 표의 그 줄은 새 원본으로 뽑았다.
  * 분양 전용(ltvForPresale·경과규정·GRANDFATHER_RULES·planFunding)과 이름 판정(getZone·ZONE_MAP)은 복사하지 않는다 —
  * 2u 의 규제지역 판정은 시군구 코드로 한다(./regulation-codes.ts).

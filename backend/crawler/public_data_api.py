@@ -491,7 +491,8 @@ class PublicDataAPI:
                 break
             page_no += 1
 
-        if len(all_items) < total_count:
+        # 다음 쪽을 부른 것은 모자랐기 때문 — 그 쪽이 비면 전체 건수가 0 으로 와도 덜 받은 달이다
+        if len(all_items) < total_count or (page_no > 1 and not item_list):
             logger.warning("[%s] %d건 중 %d건만 받음 — LAWD=%s, YMD=%s",
                            cls._label, total_count, len(all_items), lawd_cd, deal_ymd)
             cls._set_failure_kind("other")

@@ -238,6 +238,8 @@ def test_둘째_쪽까지_받는다(sessions):
 
 @pytest.mark.parametrize("responses", [
     [_response(200, _page([_rent()] * 1000, 1002)), _response(200, _page([], 1002))],  # 둘째 쪽이 빔
+    [_response(200, _page([_rent()] * 1000, 1001)), _response(200, _page([], 1001))],  # 1건만 모자람
+    [_response(200, _page([_rent()] * 1000, 1002)), _response(200, _page([], 0))],     # 둘째 쪽이 비고 전체 건수도 0
     [_response(200, _page([_rent()], None))],                                          # 전체 건수가 없음
     [_response(200, _page([_rent()] * 1000, 1002)), _response(400)],                   # 둘째 쪽 실패
 ])
@@ -254,6 +256,12 @@ def test_거래가_0건인_달은_실패가_아니라_빈_달(sessions, api):
     """창구는 거래 없는 달에도 totalCount 0 을 준다(매매 실측 2026-12-27 · 울릉 47940 두 달)."""
     api._session.get.return_value = _response(200, _page([], 0))
     assert api.get_all_apt_trades("47940", M1) == []
+
+
+@pytest.mark.parametrize("api", [PublicDataAPI, PublicRentAPI])
+def test_전체_건수보다_더_온_달은_온_달(sessions, api):
+    api._session.get.return_value = _response(200, _page([_rent()] * 5, 3))
+    assert len(api.get_all_apt_trades("11350", M1)) == 5
 
 
 @pytest.mark.parametrize("api", [PublicDataAPI, PublicRentAPI])

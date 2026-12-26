@@ -360,7 +360,7 @@ def test_registry_covers_known_datagokr_endpoints():
     """
     urls = {entry["url"] for entry in PROBE_REGISTRY}
     expected = {
-        "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade",
+        "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
         "https://apis.data.go.kr/B552657/ErmctInfoInqireService/getEgytListInfoInqire",
         "https://apis.data.go.kr/1613000/AptListService4/getSidoAptList4",
         "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5",

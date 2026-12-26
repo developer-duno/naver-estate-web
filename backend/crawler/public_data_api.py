@@ -1,9 +1,9 @@
 """공공데이터포털 아파트 매매 실거래가 API 클라이언트
 
-국토교통부 아파트매매 실거래자료 API를 호출하여 실거래가 데이터를 수집한다.
+국토교통부 아파트 매매 실거래가 상세 자료 API(도로명·지번 칸이 더 있는 창구)를 호출하여 실거래가 데이터를 수집한다.
 IP 차단 우려 없이 안정적으로 시세 데이터를 보완할 수 있다.
 
-API 문서: https://www.data.go.kr/data/15057511/openapi.do
+API 문서: https://www.data.go.kr/data/15126468/openapi.do
 """
 
 import logging
@@ -17,7 +17,7 @@ from curl_cffi import requests as cffi_requests
 logger = logging.getLogger(__name__)
 
 # 공공데이터 API 기본 설정
-BASE_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade"
+BASE_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
 MAX_RETRIES = 3
 RETRY_DELAYS = [2, 5, 10]
 REQUEST_TIMEOUT = 15
@@ -100,7 +100,7 @@ class PublicDataAPI:
     _transient_retries_used = 0  # B47: 이번 회차에 잠깐 오류(코드·HTTP 5xx·요청 예외)로 더 부른 횟수
     _transient_budget_warned = False  # 이번 회차에 상한 경고를 이미 남겼나(회차마다 한 번)
     # 세션 421: 창구가 응답 헤더로 알려주는 "오늘 남은 횟수"(x-ratelimit-remaining)와 하루 한도
-    # (x-ratelimit-limit) — 200 에도 429 에도 온다(실측). 이 열쇠는 KOSPI·mibunyang 과 같이 쓰므로
+    # (x-ratelimit-limit) — 200 에도 429 에도 온다(실측). 한도는 창구마다 따로이고 이 상세 창구는 mibunyang 과 같이 쓰므로
     # 우리 쪽 일일 게이트(_check_daily_limit)만으로는 남의 사용분이 안 보인다. 헤더를 읽기만 한다(추가 호출 0).
     _rate_limit: dict | None = None
 

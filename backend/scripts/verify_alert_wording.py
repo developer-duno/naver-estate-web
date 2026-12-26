@@ -41,17 +41,10 @@ def check(name: str, message: str) -> list[str]:
     return bad
 
 
-# 정부 실거래가 창구 남은 횟수 알림(⑫)은 "이 열쇠는 KOSPI·미분양 사이트와 같이 씁니다"
-# 처럼 다른 프로젝트를 알아보게 하는 이름 하나(KOSPI)만 허용어다 — 그 밖의 영문 단어(2자
-# 이상)가 섞이면 개발자 용어가 새어나간 것(세션 421, test_public_trade_remaining.py
-# _assert_plain_alert 와 같은 기준).
-_ALLOW_EN_WORD = {"KOSPI"}
-
-
 def check_no_english_word(message: str) -> list[str]:
     """`check()` 의 스네이크케이스 검사와 별개로, 알파벳 2자 이상인 낱말 자체를 잡는다
-    (예: "API", "HTTP") — 허용어(KOSPI)는 제외."""
-    english = set(re.findall(r"[A-Za-z]{2,}", message)) - _ALLOW_EN_WORD
+    (예: "API", "HTTP"). test_public_trade_remaining.py _assert_plain_alert 와 같은 기준."""
+    english = set(re.findall(r"[A-Za-z]{2,}", message))
     return [f"영문단어:{w}" for w in sorted(english)]
 
 
@@ -235,7 +228,7 @@ def main() -> int:
 
     # ── 12. service_public._alert_if_short — 정부 실거래가 창구 남은 횟수 부족 (세션 421) ──
     #
-    # 이 열쇠는 KOSPI·mibunyang 과 같이 써서, 회차 시작 때 남은 횟수가 이번 회차 예상 호출 수보다
+    # 이 창구는 mibunyang 과 같이 써서, 회차 시작 때 남은 횟수가 이번 회차 예상 호출 수보다
     # 적으면 알린다. 숫자 셋(남은·한도·예상)이 실제로 찍히는지까지 본다 — 자리표시자가 빠지면
     # "…번뿐이에요" 만 남아 뜻이 없어진다. ⑫-1·⑫-2 는 남은 횟수가 있는 경우, ⑫-3 은 남은
     # 횟수가 정확히 0번인 경우(전용 "곧바로 멈춰요" 문구)를 렌더한다.

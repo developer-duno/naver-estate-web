@@ -81,7 +81,7 @@ PROBE_REGISTRY: list[dict] = [
     # crawler/public_data_api.py BASE_URL
     {
         "name": "국토교통부 아파트 매매 실거래가",
-        "url": "https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade",
+        "url": "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
     },
     # crawler/emergency_api.py EMERGENCY_LIST_URL
     {

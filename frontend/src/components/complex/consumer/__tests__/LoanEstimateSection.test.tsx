@@ -133,8 +133,23 @@ describe("LoanEstimateSection — 비규제 수도권의 가격별 상한(세션
     openCalc();
     fireEvent.click(screen.getByRole("button", { name: "이 집을 사려고" }));
     type(/집값/, "300000");
-    expect(result()).toContain(`담보가치의 70%, ${TIERS} · 규제지역이면 40%로 줄어요`);
+    expect(result()).toContain(`담보가치의 70%, ${TIERS}`);
     expect(result()).toContain("약 2억");
+  });
+
+  it("구역을 모를 때 「규제지역이면 더 낮아요」는 한도가 정말 줄 때만 — 수도권 15억 이상은 규제지역도 같은 한도", () => {
+    render(<LoanEstimateSection {...NO_PRICE} zone={null} sido="인천" />);
+    openCalc();
+    fireEvent.click(screen.getByRole("button", { name: "이 집을 사려고" }));
+    const target = () => screen.getByTestId("consumer-loan-target").textContent ?? "";
+    for (const [price, lower] of [["140000", true], ["150000", false], ["200000", false], ["300000", false]] as const) {
+      type(/집값/, price);
+      expect(target().includes("규제지역이면 더 낮아요"), price).toBe(lower);   // 14억 = 6억 → 5억 6,000만
+      expect(result().includes("규제지역이면 40%로 줄어요"), price).toBe(lower);
+    }
+    // 이미 가진 집 + 수도권 = 어느 구역이든 1억 상한이라 같다
+    fireEvent.click(screen.getByRole("button", { name: "이미 가진 집으로" }));
+    expect(target()).not.toContain("더 낮아요");
   });
 
   it("지방 비규제와 이미 가진 집에는 적지 않는다", () => {

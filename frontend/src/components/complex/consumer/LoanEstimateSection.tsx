@@ -87,14 +87,16 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 /**
  * 지역 규칙 글자 — 구입 모드에서 수도권·규제지역은 가격별 상한까지 적는다(보완 F7 · 비규제 수도권은 세션 581).
- * 지역 이름이 없으면 "이 단지 지역은"
+ * 지역 이름이 없으면 "이 단지 지역은" · 구역을 모르면 규제지역일 때 한도가 정말 줄 때만(lowerIfRegulated) 그렇다고 적는다.
  */
-function ruleTextOf(mode: LoanMode, zone: Props["zone"], metro: boolean, regionLabel: string | null | undefined): string {
+function ruleTextOf(
+  mode: LoanMode, zone: Props["zone"], metro: boolean, regionLabel: string | null | undefined, lowerIfRegulated: boolean,
+): string {
   const place = regionLabel || "이 단지 지역";
   const tiers = mode === "buy" && (zone === "overheated" || metro) ? ", 15억 초과는 4억·25억 초과는 2억까지" : "";
   if (zone === "overheated") return `${place}${topicParticle(place)} 규제지역 — 담보가치의 40%${tiers}`;
   if (zone === "normal") return `${place} 비규제 · 담보가치의 70%${tiers}`;
-  return `담보가치의 70%${tiers} · 규제지역이면 40%로 줄어요`;
+  return `담보가치의 70%${tiers}${lowerIfRegulated ? " · 규제지역이면 40%로 줄어요" : ""}`;
 }
 
 /**
@@ -136,17 +138,18 @@ export default function LoanEstimateSection({
     stage.kind === "manual" ? toNumber(manualPrice) ?? 0 : priceChoice === "max" ? stage.max : stage.min;
   const ratePct = toNumber(rate);
   const own = mode === "own";
-  const r = price > 0
-    ? secondLienLimit({
-        mode, price, zone, sido,
-        firstLien: toNumber(firstLien), deposit: toNumber(deposit),
-        income: toNumber(income), existingMonthly: toNumber(existing), ratePct,
-      })
-    : null;
+  const limitIn = (z: Props["zone"]) => secondLienLimit({
+    mode, price, zone: z, sido,
+    firstLien: toNumber(firstLien), deposit: toNumber(deposit),
+    income: toNumber(income), existingMonthly: toNumber(existing), ratePct,
+  });
+  const r = price > 0 ? limitIn(zone) : null;
+  // 구역을 모를 때 — 규제지역이라고 보고 다시 계산해 한도가 정말 줄 때만 「더 낮아요」라고 말한다(수도권 15억 초과는 규제지역도 같은 4억·2억)
+  const lowerIfRegulated = zone == null && r != null && limitIn("overheated").available < r.available;
   const lien = own ? toNumber(firstLien) ?? 0 : 0;
   const dep = toNumber(deposit) ?? 0;
   const metro = isMetroRegion(metroSidoOf(sido));
-  const ruleText = ruleTextOf(mode, zone, metro, regionLabel);
+  const ruleText = ruleTextOf(mode, zone, metro, regionLabel, lowerIfRegulated);
   const capApplies = livingFundCapApplies(zone, sido);
   const used = r ? Math.max(0, r.regionLimit - r.afterLiens) : 0;
   const barTotal = r ? used + r.available : 0;
@@ -158,7 +161,7 @@ export default function LoanEstimateSection({
   const target = [
     selected != null ? `전용 ${selected}㎡` : null,
     price > 0 ? `집값 ${formatKoreanPrice(price)} 기준` : null,
-    price > 0 && zone == null ? "규제지역이면 더 낮아요" : null,
+    lowerIfRegulated ? "규제지역이면 더 낮아요" : null,
   ].filter(Boolean).join(" · ");
   const calcId = `${uid}-calc`;
 

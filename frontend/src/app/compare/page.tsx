@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { getComplex, getPriceStats } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { M2_TO_PYEONG } from "@/lib/constants";
-import { complexPriceText, percentRangeText } from "@/lib/range-price";
+import { complexPriceText, jeonseRateText } from "@/lib/range-price";
 import { useSmartBack } from "@/hooks/useSmartBack";
 import { useSessionToken } from "@/hooks/useSessionToken";
 import { calcAvgPricePerPyeong } from "@/lib/compare-utils";
@@ -52,9 +52,9 @@ function formatPrice(price?: number): string {
 
 const JEONSE_ROW_LABEL = "전세가율(이 단지, 같은 면적)";
 
-/** 이 단지 전세가율 칸이 응답에 없다(비로그인 — 분자가 네이버 전세 시세, 세션 481) */
+/** 정부 전세 건수 칸이 응답에 없다(옛 서버 응답·직접 조회) — 그 전세가율은 아래 출처(정부 신고 신규 전세)와 다른 재료라 그리지 않는다(세션 581) */
 function jeonseRangeAbsent(c: Complex): boolean {
-  return c.jeonse_rate_min === undefined && c.jeonse_rate_max === undefined;
+  return c.rep_jeonse_new_count === undefined;
 }
 
 /* ── 비교 테이블 행 정의 (기본 23행, 평당가는 동적 삽입) ── */
@@ -81,7 +81,7 @@ const BASE_ROWS: { label: string; render: (c: Complex) => ReactNode }[] = [
   { label: "매물수", render: (c) => formatCount(c.article_count) },
   // 대표 면적 최저~최고(세션 479 B29 범위화) — 단지 대시보드 시세 칸과 같은 글자, (N건) = 거래 목록 길이
   { label: "대표 면적 시세", render: (c) => complexPriceText(c, true) ?? "-" },
-  { label: JEONSE_ROW_LABEL, render: (c) => percentRangeText(c.jeonse_rate_min, c.jeonse_rate_max) ?? "-" },
+  { label: JEONSE_ROW_LABEL, render: (c) => jeonseRateText(c) ?? "-" },
   // 정부 지역 값(세션 473) — 각 단지의 시군구, 부동산원 최신 달
   { label: "시군구 전세가율(부동산원)", render: (c) => c.region_jeonse_ratio != null
     ? `${c.region_jeonse_ratio}%${c.region_jeonse_period ? ` (${c.region_jeonse_period})` : ""}`
@@ -118,10 +118,14 @@ const MOBILE_TAB_LABELS: Record<MobileTab, string> = {
  * 근거: 단지 정보·평형(관리비·세대 구성) = 네이버 단지/평형 API(backend services/enricher.py),
  * 매물수·평당가·현재 평균가·층별·면적별 가격 = 살아 있는 매물 호가 집계(backend db/price_queries.py FROM articles),
  * 대표 면적 시세·가격 추이 기본선 = complex_area_trade_stats(국토교통부 실거래가 면적별, crawler/service_public.py) ·
- * 전세가율 = 네이버 전세 시세(complex_price_history B1 최신 주) ÷ 정부 실거래 최저~최고(backend db/area_price_queries.py jeonse_range).
+ * 전세가율 = 정부 전세 신고의 신규 계약(complex_area_rent_stats) ÷ 정부 실거래 최저~최고(backend db/area_price_queries.py rent_rate_range).
  */
 const COMPARE_SOURCES_FOOTER_TEXT =
-  "출처: 단지 정보·평형별 관리비·세대 구성 = 네이버부동산 단지 정보 · 매물수·평당가·현재 평균가·층별·면적별 가격 = 네이버부동산 매물 호가 집계(실거래가 아님) · 대표 면적 시세·가격 추이 기본선 = 국토교통부 실거래가(공공데이터포털) · 전세가율 = 네이버부동산 전세 시세 ÷ 정부 실거래 최저~최고(중개거래 기준)";
+  "출처: 단지 정보·평형별 관리비·세대 구성 = 네이버부동산 단지 정보 · 매물수·평당가·현재 평균가·층별·면적별 가격 = 네이버부동산 매물 호가 집계(실거래가 아님) · 대표 면적 시세·가격 추이 기본선 = 국토교통부 실거래가(공공데이터포털)";
+
+// 이 단지 전세가율 행을 그릴 때만 위·아래 각주 끝에 붙는다 — 로그인·비로그인 같은 글자(정부 자료, 세션 581)
+const COMPARE_JEONSE_SOURCE_TEXT =
+  " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)";
 
 /*
  * 비로그인 손님 화면(세션 490) — 백엔드가 비로그인 응답에서 네이버 재료 칸을 빼고(public_fields.for_viewer)
@@ -169,7 +173,7 @@ function CompareContent() {
   );
   const failedIds = ids.filter((_, i) => queries[i]?.isError);
   const hasAnyError = failedIds.length > 0;
-  // 받은 단지 전부 이 단지 전세가율 칸이 없으면 그 행을 숨긴다(H — 칸 없음과 값 없음 "-" 구분). memo 키가 아니라 응답에서 바로
+  // 받은 단지 전부 정부 전세 건수 칸이 없으면 이 단지 전세가율 행을 숨긴다(H — 칸 없음과 값 없음 "-" 구분). memo 키가 아니라 응답에서 바로
   const loadedComplexes = queries.map((q) => q.data).filter(Boolean) as Complex[];
   const jeonseHidden = loadedComplexes.length > 0 && loadedComplexes.every(jeonseRangeAbsent);
   // 비로그인으로 확정(토큰 해석 끝 + 토큰 없음) — 네이버 자료 행·차트·상세 상자를 그리지 않는다(세션 490)
@@ -247,7 +251,7 @@ function CompareContent() {
     };
     // 평당가는 "건폐율" 행 다음(= 매물수 앞)에 삽입. BASE_ROWS 순서가 바뀌어도
     // 위치가 따라가도록 라벨로 찾는다. 못 찾으면(라벨 변경 등) 기존 위치 17로 폴백.
-    // 이 단지 전세가율 칸이 모든 단지 응답에 없으면(비로그인) 그 행을 그리지 않는다 — 시군구(부동산원) 행만 남는다
+    // 정부 전세 건수 칸이 모든 단지 응답에 없으면(옛 서버) 이 단지 전세가율 행을 그리지 않는다 — 시군구(부동산원) 행만 남는다
     // 비로그인으로 확정이면 네이버 자료 행(평당가 포함)을 그리지 않는다(세션 490)
     const rows = BASE_ROWS.filter((r) => !(jeonseHidden && r.label === JEONSE_ROW_LABEL))
       .filter((r) => !(publicView && NAVER_ROW_LABELS.has(r.label)));
@@ -490,6 +494,7 @@ function CompareContent() {
         {publicView
           ? publicTrendShown ? COMPARE_SOURCES_FOOTER_PUBLIC_TEXT : COMPARE_SOURCES_FOOTER_PUBLIC_NO_TREND_TEXT
           : COMPARE_SOURCES_FOOTER_TEXT}
+        {!jeonseHidden && COMPARE_JEONSE_SOURCE_TEXT}
       </p>
       <p className="mt-1 text-xs leading-relaxed text-gray-500" data-testid="compare-region-footnote">
         {COMPARE_REGION_FOOTNOTE_TEXT}

@@ -63,7 +63,7 @@ export async function getComplexesByRegion(sido: string, sigungu?: string, dong?
 export async function getComplex(complexNo: string) {
   if (!isBackendAvailable()) return direct.getComplexDirect(complexNo);
   try {
-    // 로그인이면 토큰을 실어 전체 응답(매물 수·필터 옵션·전세가율)을 받는다 — 비로그인은 BE 가 걷어냄(세션 481)
+    // 로그인이면 토큰을 실어 전체 응답(매물 수·필터 옵션)을 받는다 — 비로그인은 BE 가 걷어냄(세션 481)
     return await fetchApi<Complex>(`/api/complexes/${encodeURIComponent(complexNo)}`, { headers: await optionalAuthHeaders() });
   } catch (err) {
     // 401/403 = 로그인·권한 확정 답변 — 직접 조회로 뭉개면 정지 계정이 잠금 안내 대신 오류 화면을 본다

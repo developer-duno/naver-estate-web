@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import {
   areaRangeSummary,
   countSuffix,
+  jeonseRateText,
   legacyRangeTexts,
   percentRangeText,
   repChipText,
@@ -99,6 +100,14 @@ describe("전세가율 범위(B·C)", () => {
     expect(percentRangeText(75, 75)).toBe("75%");
     expect(percentRangeText(null, null)).toBeNull();
     expect(percentRangeText(undefined, undefined)).toBeNull();
+    expect(percentRangeText(80, 106.7, " ~ ")).toBe("80% ~ 106.7%");
+  });
+
+  it("비교표·매물 상세 글자 — 신규 건수 꼬리 · 건수 칸 없는 옛 응답은 꼬리 없이 · 값 없으면 비움(세션 581)", () => {
+    const c = { complex_no: "1", complex_name: "가" };
+    expect(jeonseRateText({ ...c, jeonse_rate_min: 63.6, jeonse_rate_max: 75, rep_jeonse_new_count: 7 })).toBe("63.6%~75% (신규 7건)");
+    expect(jeonseRateText({ ...c, jeonse_rate_min: 63.6, jeonse_rate_max: 75 })).toBe("63.6%~75%");
+    expect(jeonseRateText({ ...c, jeonse_rate_min: null, jeonse_rate_max: null, rep_jeonse_new_count: 3 })).toBeNull();
   });
 });
 

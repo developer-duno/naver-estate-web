@@ -12,16 +12,17 @@ from db.models import Article, Complex
 from tests.test_area_price_range_b29 import (  # noqa: F401 — _detail_route 는 usefixtures 로 쓰인다
     M06,
     _add_6139,
-    _add_naver,
+    _add_rent,
     _add_trade_rows,
     _detail_route,
+    _r,
 )
 
 
 def _seed(db):
     _add_6139(db, rep=59)
     _add_trade_rows(db, direct_m05=True)   # 18,000 이 직거래 → 59 범위 15,700~17,200
-    _add_naver(db, "B1", "2", f"{M06}12", 12000)
+    _add_rent(db, M06, 59, [_r(12000, M06, 12)])
     db.commit()
 
 
@@ -50,11 +51,12 @@ def test_매물상세_옛칸_없고_범위칸_있음(db):
 
 
 @pytest.mark.usefixtures("_detail_route")
-def test_단지상세_비로그인_범위_전세가율도_걷어냄(client, db):
+def test_단지상세_비로그인도_범위_전세가율이_보인다(client, db):
+    """세션 581: 분자가 정부 전세 신고로 바뀌어 비로그인에도 나간다(사장님 결정 「모든 손님에게 공개」)."""
     _seed(db)
     body = client.get("/api/complexes/6139").json()
     assert "jeonse_rate" not in body
-    assert "jeonse_rate_min" not in body and "jeonse_rate_max" not in body   # 네이버 재료 — 걷어내기 유지
+    assert (body["jeonse_rate_min"], body["jeonse_rate_max"]) == (69.8, 76.4)
     assert (body["area_prices"][0]["price_min"], body["area_prices"][0]["price_max"]) == (15700, 17200)
 
 

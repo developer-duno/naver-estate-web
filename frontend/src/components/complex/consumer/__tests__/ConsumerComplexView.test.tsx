@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import ConsumerComplexView, { CONSUMER_SOURCE_LINE, defaultArea } from "../ConsumerComplexView";
-import { END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, makeComplex, makeHistory, makeTrend } from "./fixtures";
+import { END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/complex/6139" }));
 
@@ -91,6 +91,45 @@ describe("ConsumerComplexView", () => {
     for (const k of kids) if (k !== loanCol) expect(k.className).not.toContain("col-start-2");
     expect(loanCol).not.toContainElement(screen.getByTestId("aside-slot"));
     expect(grid.contains(screen.getByTestId("footer-slot"))).toBe(false);
+  });
+
+  it("전세 카드가 있으면 최근 거래 바로 아래 · 왼쪽 행과 대출 판 걸침이 하나씩 늘어난다(세션 581)", async () => {
+    renderView(makeComplex({ ...REGION, area_rents: [makeRent()] }));
+    await screen.findByTestId("consumer-region-sentence");
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["최근 거래", "전세는 얼마인가", "2년 동안 어떻게 변했나", "이 집을 담보로", "주변은 어떤가"]);
+    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(6,auto)_1fr]");
+    expect(screen.getByTestId("consumer-loan-col").className).toContain("lg:row-start-1 lg:row-span-7");
+  });
+
+  it("전세 카드는 최근 거래 카드에서 고른 면적을 따라 바뀐다(세션 581)", async () => {
+    const r84 = makeRent({ area_m2: 84, new_count: 2, deposit_min: 20000, deposit_max: 21000, rate_min: 89.1, rate_max: 93.2, deals: [] });
+    renderView(makeComplex({ ...REGION, area_rents: [makeRent(), r84] }));
+    await screen.findByTestId("consumer-region-sentence");
+    expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 59㎡ · 최근 6개월 신규 전세 7건");
+    fireEvent.click(screen.getAllByRole("button", { name: /^84㎡/ })[0]);
+    expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 84㎡ · 최근 6개월 신규 전세 2건2억 ~ 2억 1,000만");
+    expect(screen.getByTestId("consumer-jeonse-box")).toHaveTextContent("89.1% ~ 93.2%");
+  });
+
+  it("전세 카드 안에서 면적을 바꾸면 전세 카드만 바뀐다 — 최근 거래·대출 판·격자는 그대로(세션 581 보완)", async () => {
+    const r72 = makeRent({ area_m2: 72, new_count: 3, rate_min: null, rate_max: null, sale_low: null, sale_count: 0 });
+    renderView(makeComplex({ area_rents: [r72], region_jeonse_ratio: null })); // 59㎡ 는 전세 신고 없음
+    await screen.findByText("노란 띠 = 59㎡ 최근 6개월 거래 범위");
+    const loan = screen.getByTestId("consumer-loan-target").textContent;
+    fireEvent.click(screen.getByRole("button", { name: "72㎡ · 신규 3건" }));
+    expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 72㎡");
+    expect(screen.getByText("노란 띠 = 59㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
+    expect(screen.getByTestId("consumer-loan-target").textContent).toBe(loan);
+    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(6,auto)_1fr]");
+    expect(api.getPublicPriceHistory).not.toHaveBeenCalledWith("6139", 72);
+  });
+
+  it("옛 서버 응답(전세 칸 없음)이면 매매 범위가 없는 단지도 전세 카드 없이 그대로(세션 581 보완)", async () => {
+    renderView(makeComplex({ ...REGION, area_prices: [], rep_area_m2: null }));
+    await screen.findByTestId("consumer-no-range");
+    expect(screen.queryByText("전세는 얼마인가")).toBeNull();
+    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(5,auto)_1fr]");
   });
 
   it("면적을 바꾸면 S1·요약·B1 이 같이 바뀐다", async () => {

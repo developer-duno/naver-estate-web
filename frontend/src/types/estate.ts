@@ -19,6 +19,34 @@ export interface AreaTrade {
   direct: boolean;
 }
 
+/** 정부 전세 신고 하나(API 꼴, 세션 581) — 보증금 만원 · 계약일 "YYYY-MM-DD" · kind null = 신고에 신규·갱신 구분 없음 */
+export interface RentDeal {
+  deposit: number;
+  date: string | null;
+  floor: number | null;
+  kind: "신규" | "갱신" | null;
+}
+
+/** 면적 묶음 하나의 최근 6개월 정부 전세 신고(세션 581) — 보증금·전세가율은 신규 계약만, 갱신·구분 없음은 건수와 목록에만 */
+export interface AreaRent {
+  area_m2: number;
+  new_count: number;
+  renew_count: number;
+  unknown_count: number;
+  deposit_min: number | null;
+  deposit_max: number | null;
+  /** 신규 보증금의 가운데 값 — 전세가율 분자(짝수 건이면 두 값의 평균) */
+  deposit_median: number | null;
+  /** 가운데 값 ÷ 같은 면적 매매 최고 ~ ÷ 최저 (%) — 100 을 넘을 수 있다 */
+  rate_min: number | null;
+  rate_max: number | null;
+  /** 견준 매매 최저(만원) · 견준 매매 거래 수(직거래 제외) */
+  sale_low: number | null;
+  sale_count: number;
+  /** 계약일 내림차순(날짜 없는 신고는 뒤) */
+  deals: RentDeal[];
+}
+
 /** 단지 정보 */
 export interface Complex {
   complex_no: string;
@@ -73,9 +101,13 @@ export interface Complex {
   area_price_range_source?: string | null;
   /** 시세 세 값이 무엇인가 — "rep_area" 대표 면적 값 · "legacy_mixed" 면적 섞인 옛 값(최근 6개월 거래 없음) · null 없음 */
   price_basis?: "rep_area" | "legacy_mixed" | null;
-  /** 대표 면적 전세가율 범위(전세÷최고 ~ 전세÷최저 %, 세션 479 B29) — 비로그인 응답엔 칸 자체가 없다(네이버 재료) */
+  /** 면적별 정부 전세 신고(대표 면적 먼저, 세션 581) — 단지 상세·비교 응답에만, 옛 서버 응답엔 칸 없음 */
+  area_rents?: AreaRent[];
+  /** 대표 면적 전세가율 범위(신규 전세 가운데 값 ÷ 매매 최고 ~ ÷ 최저 %) — 정부 신고라 비로그인에도 나온다(세션 581) */
   jeonse_rate_min?: number | null;
   jeonse_rate_max?: number | null;
+  /** 대표 면적의 최근 6개월 신규 전세 신고 건수(세션 581) — 대표 면적이 없으면 null, 옛 서버 응답엔 칸 없음 */
+  rep_jeonse_new_count?: number | null;
   /** 옛 값 단지의 마지막 정부 섞인 줄 범위(month "YYYYMM", 세션 479 B29) — 없으면 null · 비로그인 옛 값 단지는 칸 없음 */
   legacy_range?: { lower: number | null; upper: number | null; month: string } | null;
   filter_options?: FilterOptions;

@@ -163,7 +163,8 @@ def _calc_jeonse_ratio_range(a, area_ranges: dict[int, tuple[int, int] | None] |
     """개별 전세가율 범위: (보증금 ÷ 같은 면적 묶음 최고, 보증금 ÷ 최저) × 100 (세션 479 B29).
 
     분모 = 그 매물 면적 묶음의 최근 6개월 정부 실거래 최저~최고(직거래 제외, area_ranges). 보증금이 최저 이상이면
-    None(단지 전세가율과 같은 방어선 — db/area_price_queries.jeonse_range). 엑셀(routers/articles.py)도 이 함수.
+    None(db/area_price_queries.jeonse_range) — 보증금이 네이버 매물 값이라, 정부 신고로 내는 단지 전세가율(100% 넘어도 보임,
+    세션 581)과 달리 숨긴다. 엑셀(routers/articles.py)도 이 함수.
     """
     from crawler.area_group import area_group_of
     from db.area_price_queries import jeonse_range

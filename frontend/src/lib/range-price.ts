@@ -54,11 +54,18 @@ export function tradeLineText(t: AreaTrade): string {
   return [date, t.floor != null ? `${t.floor}층` : null, formatKoreanPrice(t.price)].filter(Boolean).join(" · ");
 }
 
-/** 전세가율 범위 — "72%~80%" · 같으면 한 값 · 둘 다 없으면 null(비움) */
-export function percentRangeText(min: number | null | undefined, max: number | null | undefined): string | null {
+/** 전세가율 범위 — "72%~80%"(sep 로 물결 모양을 바꾼다) · 같으면 한 값 · 둘 다 없으면 null(비움) */
+export function percentRangeText(min: number | null | undefined, max: number | null | undefined, sep = "~"): string | null {
   if (min == null && max == null) return null;
   if (min == null || max == null || min === max) return `${(min ?? max)!}%`;
-  return `${min}%~${max}%`;
+  return `${min}%${sep}${max}%`;
+}
+
+/** 비교표·매물 상세 단지 카드의 이 단지 전세가율 — "63.6%~75% (신규 7건)" · 건수 칸이 없는 옛 응답은 꼬리 없이 (세션 581) */
+export function jeonseRateText(c: Complex): string | null {
+  const rate = percentRangeText(c.jeonse_rate_min, c.jeonse_rate_max);
+  if (rate == null || c.rep_jeonse_new_count == null) return rate;
+  return `${rate} (신규 ${c.rep_jeonse_new_count}건)`;
 }
 
 /**

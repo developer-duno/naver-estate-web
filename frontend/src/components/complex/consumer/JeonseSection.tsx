@@ -55,7 +55,7 @@ function OverLine({ median, saleLow }: { median: number; saleLow: number }) {
   const low = formatKoreanPrice(saleLow);
   const same = shown === saleLow;
   return (
-    <p className="text-xs font-bold text-brand-orange-text" data-testid="consumer-jeonse-over">
+    <p className="break-keep text-xs font-bold text-brand-orange-text" data-testid="consumer-jeonse-over">
       전세 가운데 값 <span className="whitespace-nowrap">{withParticle(formatKoreanPrice(shown), "이", "가")}</span> 중개 매매 최저 거래{" "}
       <span className="whitespace-nowrap">{same ? withParticle(low, "과", "와") : `${low}보다`}</span> {same ? "같아요" : "높아요"}
     </p>
@@ -213,13 +213,13 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
                   <p className="text-[22px] font-black leading-tight text-brand-navy">{region.value}</p>
                 </>
               )}
-              {!noNew && <p className="text-xs text-brand-muted">{noSaleText}</p>}
+              {!noNew && <p className="break-keep text-xs text-brand-muted">{noSaleText}</p>}
             </>
           )}
         </div>
       )}
       {deals.length > 0 && <RentDealTable key={area} deals={deals} />}
-      <p className="text-xs text-brand-muted" data-testid="consumer-jeonse-note">
+      <p className="break-keep text-xs text-brand-muted" data-testid="consumer-jeonse-note">
         {noNew ? noNewText : "전세가율은 신규 계약만으로 계산해요. 갱신 계약은 목록에만 보여요."} 출처: {source}
       </p>
     </BrandCard>

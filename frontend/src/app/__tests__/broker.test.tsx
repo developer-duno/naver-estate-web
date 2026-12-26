@@ -27,11 +27,13 @@ describe("/broker 페이지", () => {
   it("다가오는 날짜 — 자료의 항목마다 날짜·제목·출처 링크(새 탭 · noopener)", () => {
     render(<BrokerHubPage />);
     const card = screen.getByRole("region", { name: "다가오는 날짜" });
-    const items = within(card).getAllByRole("listitem");
+    const items = Array.from(card.querySelectorAll<HTMLElement>(":scope > ul > li"));
     expect(items).toHaveLength(UPCOMING_DATES.length);
     UPCOMING_DATES.forEach((d, i) => {
       expect(items[i].querySelector("time")?.getAttribute("dateTime")).toBe(d.date);
       expect(items[i]).toHaveTextContent(d.title);
+      // 공고문에서 옮긴 내용은 한 줄에 하나씩(없으면 목록도 없다)
+      expect(within(items[i]).queryAllByRole("listitem").map((li) => li.textContent)).toEqual(d.facts ?? []);
       const a = within(items[i]).getByRole("link", { name: new RegExp(`출처: ${d.sourceLabel.replace(/[()]/g, "\\$&")}`) });
       expect(a).toHaveAttribute("href", d.sourceUrl);
       expect(a).toHaveAttribute("target", "_blank");

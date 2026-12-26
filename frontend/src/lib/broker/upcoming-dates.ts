@@ -12,6 +12,8 @@ export type UpcomingDate = {
   title: string;
   /** 한 줄 설명 */
   note: string;
+  /** 공고문에 적힌 내용(있을 때만 · 한 줄에 하나) — 원문을 직접 읽고 적는다 */
+  facts?: string[];
   /** 출처 기관·문서 이름 */
   sourceLabel: string;
   /** 원문을 볼 수 있는 공식 주소(https) */
@@ -22,13 +24,19 @@ export type UpcomingDate = {
 
 export const UPCOMING_DATES: UpcomingDate[] = [
   {
-    date: "2026-12-31",
+    date: "2027-06-30",
     title: "서울 25개 구·경기 12곳 토지거래허가구역 지정기간 끝 (국토교통부 공고분)",
     note:
-      "아파트(일부 연립·다세대 포함) 대상 · 경기 12곳 = 광명, 과천, 의왕, 하남, 수원 장안·팔달·영통, 성남 분당·수정·중원, 용인 수지, 안양 동안 · 연장 여부는 국토교통부 발표로 확인",
-    sourceLabel: "국토교통부공고 제2025-1219호(강동구청 누리집 게시)",
-    sourceUrl: "https://www.gangdong.go.kr/web/newportal/bbs/b_068/151789",
-    checkedAt: "2026-11-16",
+      "2026년 12월 31일에서 6개월 연장 · 더 연장할지는 국토교통부 발표로 확인",
+    facts: [
+      "지정기간: 2027년 1월 1일 ~ 2027년 6월 30일",
+      "지역: 서울 25개 구 · 경기 12곳(광명, 과천, 의왕, 하남, 수원 장안·팔달·영통, 성남 분당·수정·중원, 용인 수지, 안양 동안)",
+      "허가 대상 주택: 아파트 · 공고 붙임 2에 적힌 16개 단지의 연립·다세대주택",
+      "허가 대상 토지면적: 주거지역 6㎡ 초과 · 상업·공업지역 15㎡ 초과 · 녹지지역 20㎡ 초과",
+    ],
+    sourceLabel: "국토교통부공고 제2026-1691호(2026-12-24)",
+    sourceUrl: "https://www.molit.go.kr/USR/BORD0201/m_69/DTL.jsp?id=N01_B&mode=view&idx=270963",
+    checkedAt: "2026-12-27",
   },
   {
     date: "2027-12-31",

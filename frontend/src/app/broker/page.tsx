@@ -73,6 +73,13 @@ export default function BrokerHubPage() {
                   </p>
                   <p className="mt-0.5 text-base font-bold leading-snug text-brand-navy">{d.title}</p>
                   <p className="mt-1 text-sm text-brand-muted leading-relaxed">{d.note}</p>
+                  {d.facts && (
+                    <ul className="mt-1 list-disc pl-5 text-sm text-brand-muted leading-relaxed">
+                      {d.facts.map((f) => (
+                        <li key={f}>{f}</li>
+                      ))}
+                    </ul>
+                  )}
                   <p className="mt-1 text-xs text-brand-muted">
                     <a
                       href={d.sourceUrl}

@@ -5,6 +5,7 @@
  */
 import type {
   AreaPrice,
+  AreaRent,
   Complex,
   KaptInfo,
   NeighborhoodInfo,
@@ -40,6 +41,32 @@ export function makeComplex(overrides: Partial<Complex> = {}): Complex {
     ...overrides,
   };
 }
+
+/** 59㎡ 정부 전세 신고(세션 581) — 신규 7 · 갱신 3 · 구분 없음 1(일부러 서로 다른 건수) · 목록은 BE 처럼 계약일 내림차순 */
+export function makeRent(overrides: Partial<AreaRent> = {}): AreaRent {
+  return {
+    area_m2: 59, new_count: 7, renew_count: 3, unknown_count: 1,
+    deposit_min: 15500, deposit_max: 16800, deposit_median: 16000,
+    rate_min: 80, rate_max: 106.7, sale_low: 15000, sale_count: 9,
+    deals: [
+      { deposit: 16200, date: "2026-12-15", floor: 6, kind: "신규" },
+      { deposit: 14300, date: "2026-12-03", floor: 2, kind: "갱신" },
+      { deposit: 15900, date: "2026-11-22", floor: 11, kind: null },
+      { deposit: 16500, date: "2026-11-09", floor: null, kind: "신규" },
+      { deposit: 16800, date: "2026-10-30", floor: 8, kind: "신규" },
+      { deposit: 16000, date: "2026-10-21", floor: 9, kind: "신규" },
+      { deposit: 14100, date: "2026-10-02", floor: 3, kind: "갱신" },
+      { deposit: 15500, date: "2026-09-14", floor: 4, kind: "신규" },
+      { deposit: 15800, date: "2026-09-01", floor: 5, kind: "신규" },
+      { deposit: 14000, date: "2026-08-08", floor: 7, kind: "갱신" },
+      { deposit: 15700, date: null, floor: 1, kind: "신규" },
+    ],
+    ...overrides,
+  };
+}
+
+/** 부동산원 시군구 값 — 카드의 지역 줄 재료 */
+export const REGION = { region_name: "다라구", region_jeonse_ratio: 72.4, region_jeonse_period: "2026.11" };
 
 export function makeHistory(area = 59): PublicPriceHistory {
   return {

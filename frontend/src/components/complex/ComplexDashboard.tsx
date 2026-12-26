@@ -125,8 +125,9 @@ export default function ComplexDashboard({
   const repArea = rep != null ? complex.area_prices?.find((ap) => ap.area_m2 === rep) : undefined;
   const repHouseholds = repArea?.households;
   const repSummary = areaRangeSummary(repArea);
-  // 이 단지 전세가율은 분자가 네이버 전세 시세라 비로그인 응답엔 칸 자체가 없다(세션 481) — 없거나 비면 지역 값만
+  // 이 단지 전세가율 = 정부 신고 신규 전세(세션 581) — 신규나 같은 면적 매매가 없어 비면 지역 값만. 건수 칸은 옛 서버 응답엔 없다
   const jeonseText = percentRangeText(complex.jeonse_rate_min, complex.jeonse_rate_max);
+  const jeonseCountText = complex.rep_jeonse_new_count != null ? ` · 신규 전세 ${complex.rep_jeonse_new_count}건` : "";
   // 옛 값 단지(대표 면적 없음) — 마지막 정부 섞인 줄의 범위 + 그 달 작은 줄(사장님 결정 ㄱ, 전세가율은 비움)
   const isLegacy = complex.price_basis === "legacy_mixed";
   const legacyTexts = isLegacy ? legacyRangeTexts(complex.legacy_range) : null;
@@ -137,7 +138,7 @@ export default function ComplexDashboard({
         chip: repChipText(repSummary),
         primary: repPrimaryText(repSummary),
         secondary: otherAreaText(rep, complex.area_prices ?? []) || undefined,
-        extra: jeonseText != null ? `전세가율(${rep}㎡) ${jeonseText}${regionJeonseText}` : regionOnlyText,
+        extra: jeonseText != null ? `전세가율(${rep}㎡) ${jeonseText}${jeonseCountText}${regionJeonseText}` : regionOnlyText,
         note: complex.area_price_range_source
           ? `이 단지: ${complex.area_price_range_source}${regionSourceText ? ` · ${regionSourceText}` : ""}`
           : (regionSourceText ?? undefined),

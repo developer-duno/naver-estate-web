@@ -75,10 +75,10 @@ const PYEONG_6139: PyeongDetail[] = [
 
 /** 옛 화면(중위)용 출처 — 화면은 더 이상 읽지 않는다(세션 489 PR b2 G) */
 const OLD_SOURCE =
-  "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리 · 전세가율 = 네이버 전세 시세(같은 면적) ÷ 정부 실거래 중위";
+  "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리";
 /** 범위 화면 출처(BE area_price_range_source 정본 글자) */
 const SOURCE =
-  "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리 · 전세가율 = 네이버 전세 시세(같은 면적, 최신 주) ÷ 정부 실거래 최저~최고";
+  "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리 · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고";
 
 /** 6139 59㎡ 라이브 API 실측(10-31 06:5x) — 거래일 내림차순 */
 const T59: AreaTrade[] = [
@@ -130,19 +130,19 @@ describe("ComplexDashboard 시세 칸 — A안 (세션 474 B27)", () => {
 
   it("A1·B·G — 최저 ~ 최고 · 칩 N = 거래 목록 길이 · 다른 면적 범위 · 전세가율 범위 · 새 출처 글자 (세션 489 B29)", () => {
     // 옛 응답 칸(B29 #807 로 사라짐) — 남아 와도 화면에 안 나오는지 가드 — jeonse_rate 61
-    renderDashboard({ ...C6139, jeonse_rate: 61, jeonse_rate_min: 72, jeonse_rate_max: 80 } as Complex);
+    renderDashboard({ ...C6139, jeonse_rate: 61, jeonse_rate_min: 72, jeonse_rate_max: 80, rep_jeonse_new_count: 7 } as Complex);
     const box = priceBox();
     expect(box).toHaveTextContent("시세 · 전용 59㎡(116세대)");
     expect(box).toHaveTextContent("1억 5,700만 ~ 1억 8,000만");
     expect(box).not.toHaveTextContent("1억 7,200만"); // 중위(nearby_median_price)는 안 읽는다
     expect(screen.getByTestId("box-chip-prices")).toHaveTextContent("최근 6개월 3건"); // 잡 값 9 가 아니라 목록 3
     expect(box).toHaveTextContent("84㎡ 2억 2,000만 (1건) · 42㎡ —");
-    expect(screen.getByTestId("box-extra-prices")).toHaveTextContent("전세가율(59㎡) 72%~80% · 대전 유성구 아파트 71.2%");
+    expect(screen.getByTestId("box-extra-prices")).toHaveTextContent("전세가율(59㎡) 72%~80% · 신규 전세 7건 · 대전 유성구 아파트 71.2%");
     expect(box).not.toHaveTextContent("61%"); // 옛 한 값 전세가율은 안 읽는다
     expect(screen.getByTestId("box-note-prices")).toHaveTextContent(
       `이 단지: ${SOURCE} · 지역: 한국부동산원 전국주택가격동향조사(2026.09)`,
     );
-    expect(box).not.toHaveTextContent(OLD_SOURCE);
+    expect(box).not.toHaveTextContent(`${OLD_SOURCE} ·`);
     expect(box.textContent).not.toMatch(/중위|중앙값/);
     expect(box).not.toHaveTextContent("매물 평균");
   });
@@ -211,7 +211,7 @@ describe("ComplexDashboard 시세 칸 — A안 (세션 474 B27)", () => {
     expect(screen.getByTestId("box-extra-prices")).toHaveTextContent("전세가율(59㎡) 75% · 대전 유성구 아파트 71.2%");
   });
 
-  it("H — 비로그인 응답(전세가율 칸 없음)이면 이 단지 전세가율 글자 없이 지역 값만 (세션 481)", () => {
+  it("H — 전세가율 칸이 없는 응답이면 이 단지 전세가율 글자 없이 지역 값만 (세션 481)", () => {
     renderDashboard(C6139);
     const extra = screen.getByTestId("box-extra-prices");
     expect(extra).toHaveTextContent("대전 유성구 아파트 전세가율 71.2%");
@@ -356,7 +356,7 @@ describe("InfoCards 라벨 (세션 474 B27)", () => {
       <InfoCards
         article={{ article_no: "A1", complex_no: "6139", trade_type_name: "전세", article_jeonse_ratio: 68.2,
           article_jeonse_ratio_min: 66.7, article_jeonse_ratio_max: 76.4 } as Article}
-        complex={{ ...C6139, jeonse_rate: 61, jeonse_rate_min: 72, jeonse_rate_max: 80 } as Complex}
+        complex={{ ...C6139, jeonse_rate: 61, jeonse_rate_min: 72, jeonse_rate_max: 80, rep_jeonse_new_count: 7 } as Complex}
       />,
     );
     expect(screen.getByText("대표 면적 시세(59㎡)")).toBeInTheDocument();
@@ -364,7 +364,7 @@ describe("InfoCards 라벨 (세션 474 B27)", () => {
     expect(screen.getByText("1억 5,700만 ~ 1억 8,000만 (3건)")).toBeInTheDocument();
     expect(screen.queryByText("1억 7,200만")).toBeNull();
     expect(screen.getByText("전세가율(이 단지, 같은 면적)")).toBeInTheDocument();
-    expect(screen.getByText("72%~80%")).toBeInTheDocument();
+    expect(screen.getByText("72%~80% (신규 7건)")).toBeInTheDocument();
     expect(screen.getByText("전세가율(매물, 같은 면적 기준)")).toBeInTheDocument();
     expect(screen.getByText("66.7%~76.4%")).toBeInTheDocument();   // C — 보증금 ÷ 최고 ~ 최저
     expect(screen.queryByText(/68\.2|61%/)).toBeNull();

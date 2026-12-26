@@ -54,6 +54,7 @@ function makeComplex(no: string) {
     // 이 단지 전세가율 범위(세션 479 B29) — 퍼센트 그대로
     jeonse_rate_min: 64.2 as number | null | undefined,
     jeonse_rate_max: 67.7 as number | null | undefined,
+    rep_jeonse_new_count: 7 as number | null | undefined, // 정부 전세 신고 신규 건수(세션 581)
   };
 }
 
@@ -140,7 +141,7 @@ describe("단지 비교 — 에러 분기", () => {
     // 세션 489 범위화 뒤: makeComplex jeonse_rate_min/max 64.2·67.7 → "64.2%~67.7%" 그대로, "6770%" 절대 금지.
     renderPage("ids=A,B");
     await waitFor(() => {
-      expect(screen.getAllByText("64.2%~67.7%").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText("64.2%~67.7% (신규 7건)").length).toBeGreaterThanOrEqual(1);
     });
     expect(screen.queryByText("6770%")).toBeNull();
   });
@@ -160,7 +161,7 @@ describe("단지 비교 — 에러 분기", () => {
     // 평당가가 건폐율 다음에 오는지 행 라벨 순서로 가드. (데스크톱 테이블 좌측 라벨 th)
     renderPage("ids=A,B");
     await waitFor(() => {
-      expect(screen.getAllByText("64.2%~67.7%").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText("64.2%~67.7% (신규 7건)").length).toBeGreaterThanOrEqual(1);
     });
     // 데스크톱 테이블 행의 좌측 라벨(첫 셀) 텍스트를 순서대로 수집
     const labelCells = Array.from(
@@ -174,7 +175,7 @@ describe("단지 비교 — 에러 분기", () => {
   it("비교 표에 '최근 6개월 거래' 줄이 없고 매물수 줄은 남는다 (세션 429 — 시세 기록 줄 수를 거래로 보이던 것)", async () => {
     renderPage("ids=A,B");
     await waitFor(() => {
-      expect(screen.getAllByText("64.2%~67.7%").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText("64.2%~67.7% (신규 7건)").length).toBeGreaterThanOrEqual(1);
     });
     const labelCells = Array.from(
       document.querySelectorAll("table tbody tr th:first-child, table tbody tr td:first-child"),
@@ -363,7 +364,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
         no === "A"
           // 옛 응답 칸(B29 #807 로 사라짐) — 남아 와도 화면에 안 나오는지 가드 — A 중위 17200 · 두 단지 jeonse_rate 61
           ? { ...makeComplex(no), rep_area_m2: 59, nearby_median_price: 17200, recent_trades_6m: 9, jeonse_rate: 61,
-              jeonse_rate_min: 72, jeonse_rate_max: 80,
+              jeonse_rate_min: 72, jeonse_rate_max: 80, rep_jeonse_new_count: 3,
               area_prices: [{ area_m2: 59, price_median: 17200, trade_count: 3, price_min: 15700, price_max: 18000,
                 trades: [trade(15700, "2026-06-26", 4), trade(17200, "2026-06-05", 8), trade(18000, "2026-05-05", 7)] }] }
           : { ...makeComplex(no), rep_area_m2: 84, nearby_median_price: 51000, recent_trades_6m: 12, jeonse_rate: 61,
@@ -377,7 +378,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
       expect(screen.getAllByText("59㎡ 1억 5,700만 ~ 1억 8,000만 (3건)").length).toBeGreaterThanOrEqual(1);
     });
     expect(screen.getAllByText("84㎡ 5억 1,000만 (2건)").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("72%~80%").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("72%~80% (신규 3건)").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("1억 7,200만")).toBeNull();
     expect(screen.queryByText(/\(9건\)|\(12건\)/)).toBeNull(); // 잡 값 recent_trades_6m 은 안 쓴다
     expect(screen.queryByText("61%")).toBeNull();
@@ -415,13 +416,11 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
     expect(screen.queryByText("1억 5,000만")).toBeNull();
   });
 
-  it("H — 비로그인(전세가율 칸 없음)이면 '이 단지' 전세가율 행을 그리지 않고 시군구 행만 · 값 null 이면 '-'", async () => {
+  it("H — 정부 전세 건수 칸이 없는 옛 서버 응답이면 '이 단지' 전세가율 행도 그 출처도 그리지 않고 시군구 행만 (세션 581)", async () => {
     vi.mocked(api.getComplex).mockImplementation((no: string) => {
-      // 비로그인 응답 = 네이버 재료 칸이 아예 없다(BE public_fields.strip_naver_fields)
+      // 새 화면 + 아직 재시작 안 한 서버 — 옛 전세가율(네이버 전세)이 와도 「정부 신고」 출처를 붙여 보이면 안 된다
       const c: Partial<ReturnType<typeof makeComplex>> = { ...makeComplex(no) };
-      delete c.jeonse_rate;
-      delete c.jeonse_rate_min;
-      delete c.jeonse_rate_max;
+      delete c.rep_jeonse_new_count;
       return Promise.resolve({ ...c, complex_no: no, complex_name: `단지${no}`, region_jeonse_ratio: 79.4, region_jeonse_period: "2026.01" });
     });
     renderPage("ids=A,B");
@@ -429,10 +428,12 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
       expect(screen.getAllByText("시군구 전세가율(부동산원)").length).toBeGreaterThanOrEqual(1);
     });
     expect(screen.queryByText("전세가율(이 단지, 같은 면적)")).toBeNull();
+    expect(screen.queryByText(/64\.2%/)).toBeNull();
+    expect(screen.getByTestId("compare-sources-footer")).not.toHaveTextContent("전세가율");
     expect(document.body.textContent).not.toMatch(/불러오지|못 불러/);
   });
 
-  it("H — 로그인 응답인데 값이 null 이면 행은 있고 칸은 '-'", async () => {
+  it("H — 칸은 있는데 값이 null 이면 행은 있고 칸은 '-'", async () => {
     vi.mocked(api.getComplex).mockImplementation((no: string) =>
       Promise.resolve({ ...makeComplex(no), jeonse_rate_min: null, jeonse_rate_max: null }),
     );
@@ -448,7 +449,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   it("G — 출처 각주는 '정부 실거래 최저~최고(중개거래 기준)' · 중위 아님(부동산원 각주는 그대로)", async () => {
     renderPage("ids=A,B");
     const footer = await screen.findByTestId("compare-sources-footer");
-    expect(footer).toHaveTextContent("전세가율 = 네이버부동산 전세 시세 ÷ 정부 실거래 최저~최고(중개거래 기준)");
+    expect(footer).toHaveTextContent("전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)");
     expect(footer.textContent).not.toMatch(/중위|중앙값/);
   });
 });
@@ -475,6 +476,9 @@ describe("단지 비교 — 비로그인이면 네이버 자료 행·상자 숨�
     expect(labels).toContain("주소");
     expect(labels).toContain("건폐율");
     expect(labels).toContain("대표 면적 시세");
+    // 이 단지 전세가율은 정부 신고라 비로그인에도 보인다(사장님 결정 「모든 손님에게 공개」, 세션 581)
+    expect(labels).toContain("전세가율(이 단지, 같은 면적)");
+    expect(screen.getAllByText("64.2%~67.7% (신규 7건)").length).toBeGreaterThanOrEqual(1);
     for (const l of NAVER_LABELS) expect(labels).not.toContain(l);
     // 휴대폰 탭(시설)에도 네이버 행이 없다 — 데스크톱 표엔 이미 없으니 화면 전체에서 0
     await userEvent.click(screen.getByRole("tab", { name: "시설" }));
@@ -486,7 +490,8 @@ describe("단지 비교 — 비로그인이면 네이버 자료 행·상자 숨�
     expect(footer.textContent).not.toMatch(/네이버/);
     // 이 시험 단지들은 고를 면적이 없어 실거래가 추이 카드가 없다 → '실거래가 추이' 낱말이 빠진 출처(세션 491)
     expect(footer.textContent).toBe(
-      "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)",
+      "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)" +
+        " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)",
     );
     expect(screen.getByTestId("compare-region-footnote")).toHaveTextContent("시군구 전세가율");
   });
@@ -567,7 +572,8 @@ describe("단지 비교 — 비로그인 실거래가 추이 (세션 491)", () =
   }
   const NO_RECORD = { area_m2: null, months: [], two_year: null, basis: null };
   const SHORT_FOOTER =
-    "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)";
+    "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)" +
+    " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)";
   // 대표 면적이 있는 단지(면적 고르기 = 단지 화면 defaultArea)
   const REP: Record<string, number> = { A: 84, B: 59, C: 84 };
   const withRep = (no: string) => ({ ...makeComplex(no), rep_area_m2: REP[no] ?? 84 });

@@ -238,26 +238,40 @@ def test_둘째_쪽까지_받는다(sessions):
 
 @pytest.mark.parametrize("responses", [
     [_response(200, _page([_rent()] * 1000, 1002)), _response(200, _page([], 1002))],  # 둘째 쪽이 빔
+    [_response(200, _page([_rent()] * 1000, 1001)), _response(200, _page([], 1001))],  # 1건만 모자람
+    [_response(200, _page([_rent()] * 1000, 1002)), _response(200, _page([], 0))],     # 둘째 쪽이 비고 전체 건수도 0
     [_response(200, _page([_rent()], None))],                                          # 전체 건수가 없음
     [_response(200, _page([_rent()] * 1000, 1002)), _response(400)],                   # 둘째 쪽 실패
 ])
-def test_덜_받은_달은_빈_달도_온_달도_아니고_실패(sessions, responses):
-    _, rent = sessions
-    rent.get.side_effect = [*responses, *[responses[-1]] * 5]
-    assert PublicRentAPI.get_all_apt_trades("11350", M1) is None
-    assert PublicRentAPI.last_failure_kind() == "other"
+@pytest.mark.parametrize("api", [PublicDataAPI, PublicRentAPI])  # 매매도 같은 막이(B78)
+def test_덜_받은_달은_빈_달도_온_달도_아니고_실패(sessions, api, responses):
+    api._session.get.side_effect = [*responses, *[responses[-1]] * 5]
+    assert api.get_all_apt_trades("11350", M1) is None
+    assert api.last_failure_kind() == "other"
+    assert ("11350", M1) not in api._trade_cache  # 덜 받은 달을 들고 있지 않는다
 
 
-def test_전체_건수가_null_이면_그_달만_실패하고_매매는_그대로(sessions):
-    trade, rent = sessions
+@pytest.mark.parametrize("api", [PublicDataAPI, PublicRentAPI])
+def test_거래가_0건인_달은_실패가_아니라_빈_달(sessions, api):
+    """창구는 거래 없는 달에도 totalCount 0 을 준다(매매 실측 2026-12-27 · 울릉 47940 두 달)."""
+    api._session.get.return_value = _response(200, _page([], 0))
+    assert api.get_all_apt_trades("47940", M1) == []
+
+
+@pytest.mark.parametrize("api", [PublicDataAPI, PublicRentAPI])
+def test_전체_건수보다_더_온_달은_온_달(sessions, api):
+    api._session.get.return_value = _response(200, _page([_rent()] * 5, 3))
+    assert len(api.get_all_apt_trades("11350", M1)) == 5
+
+
+@pytest.mark.parametrize("api", [PublicDataAPI, PublicRentAPI])
+def test_전체_건수가_null_이면_예외가_아니라_그_달만_실패(sessions, api):
     payload = _page([_rent()], 1)
     payload["response"]["body"]["totalCount"] = None
-    rent.get.return_value = trade.get.return_value = _response(200, payload)
+    api._session.get.return_value = _response(200, payload)
 
-    assert PublicRentAPI.get_all_apt_trades("11350", M1) is None
-    assert PublicRentAPI.last_failure_kind() == "other"
-    with pytest.raises(TypeError):  # 매매는 손대지 않았다 — 예전처럼 예외가 난다
-        PublicDataAPI.get_all_apt_trades("11350", M1)
+    assert api.get_all_apt_trades("11350", M1) is None
+    assert api.last_failure_kind() == "other"
 
 
 def test_새_창구는_매매의_남은_횟수와_실패_종류를_물려받지_않는다():

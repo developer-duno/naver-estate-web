@@ -95,7 +95,6 @@ class PublicDataAPI:
     _label = "정부 실거래가"  # 로그 머리
     _quota_name = "data_go_kr"  # 우리 쪽 하루 호출 수를 세는 통(quota_db api_name)
     _keep_months = True  # 받은 달을 회차 동안 들고 있나(소급이 같은 시군구를 여러 번 물어서)
-    _whole_month_only = False  # 창구가 말한 건수보다 덜 받은 달을 실패로 치나
 
     _lock = threading.Lock()
     _last_request_time = 0.0
@@ -453,7 +452,8 @@ class PublicDataAPI:
 
         Returns:
             거래 건별 dict 리스트. 정상 응답인데 거래가 없는 달은 [] (캐시함).
-            어느 페이지든 호출이 실패하면 None — **캐시하지 않는다**(세션 420: 429 로
+            어느 페이지든 호출이 실패하거나, 창구가 말한 전체 건수보다 덜 받았거나, 전체 건수가
+            없으면 None(덜 받은 달을 온 달로 저장하지 않는다 · B78) — **캐시하지 않는다**(세션 420: 429 로
             실패한 달을 [] 로 캐시·반환해 "빈 달"로 위장하던 결함. 실패 종류는
             last_failure_kind() 로 확인).
         """
@@ -472,11 +472,11 @@ class PublicDataAPI:
                 return None  # 실패 — 모은 일부를 캐시하지 않는다(반쪽 달 위장 방지)
 
             body = (data.get("response") or {}).get("body") or {}
-            if cls._whole_month_only and body.get("totalCount") is None:
+            if body.get("totalCount") is None:
                 logger.warning("[%s] 응답에 전체 건수가 없음 — LAWD=%s, YMD=%s", cls._label, lawd_cd, deal_ymd)
                 cls._set_failure_kind("other")
                 return None
-            total_count = int(body.get("totalCount", 0))
+            total_count = int(body["totalCount"])
             items_wrapper = body.get("items") or {}
 
             # items가 없거나 빈 경우
@@ -491,7 +491,8 @@ class PublicDataAPI:
                 break
             page_no += 1
 
-        if cls._whole_month_only and len(all_items) < total_count:
+        # 다음 쪽을 부른 것은 모자랐기 때문 — 그 쪽이 비면 전체 건수가 0 으로 와도 덜 받은 달이다
+        if len(all_items) < total_count or (page_no > 1 and not item_list):
             logger.warning("[%s] %d건 중 %d건만 받음 — LAWD=%s, YMD=%s",
                            cls._label, total_count, len(all_items), lawd_cd, deal_ymd)
             cls._set_failure_kind("other")
@@ -533,5 +534,3 @@ class PublicRentAPI(PublicDataAPI):
     _quota_name = "rtms_rent"
     # 한 회차에 같은 달을 두 번 묻지 않는다 — 전국 6달(어림 54만~94만 건)을 끝까지 들고 있을 까닭이 없다
     _keep_months = False
-    # 한 달이 1,000건을 넘는 시군구가 많아 둘째 쪽이 잦다 — 덜 받은 달을 온 달로 저장하지 않는다
-    _whole_month_only = True

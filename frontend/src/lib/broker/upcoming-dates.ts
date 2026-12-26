@@ -22,13 +22,13 @@ export type UpcomingDate = {
 
 export const UPCOMING_DATES: UpcomingDate[] = [
   {
-    date: "2026-12-31",
+    date: "2027-06-30",
     title: "서울 25개 구·경기 12곳 토지거래허가구역 지정기간 끝 (국토교통부 공고분)",
     note:
-      "아파트(일부 연립·다세대 포함) 대상 · 경기 12곳 = 광명, 과천, 의왕, 하남, 수원 장안·팔달·영통, 성남 분당·수정·중원, 용인 수지, 안양 동안 · 연장 여부는 국토교통부 발표로 확인",
-    sourceLabel: "국토교통부공고 제2025-1219호(강동구청 누리집 게시)",
-    sourceUrl: "https://www.gangdong.go.kr/web/newportal/bbs/b_068/151789",
-    checkedAt: "2026-11-16",
+      "2026년 12월 31일에서 6개월 연장 · 아파트(일부 연립·다세대 포함) 대상 · 경기 12곳 = 광명, 과천, 의왕, 하남, 수원 장안·팔달·영통, 성남 분당·수정·중원, 용인 수지, 안양 동안 · 더 연장할지는 국토교통부 발표로 확인",
+    sourceLabel: "국토교통부 발표(2026-12-18)",
+    sourceUrl: "https://www.korea.kr/news/policyNewsView.do?newsId=148978329",
+    checkedAt: "2026-12-27",
   },
   {
     date: "2027-12-31",

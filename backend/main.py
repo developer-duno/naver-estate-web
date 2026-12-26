@@ -22,6 +22,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
 
 from auth.rate_limiter import RateLimitMiddleware
+from config.crawl_switches import scheduler_enabled
 from config.payment_flags import require_payment_enabled
 from config.site_urls import OLD_SITE_URLS, SITE_URL
 from routers import (
@@ -106,13 +107,20 @@ async def lifespan(app: FastAPI):
     """앱 시작/종료 시 실행"""
     logger.info("FastAPI 서버 시작")
 
+    # 같은 DB 를 보는 다른 컴퓨터가 일감을 맡고 있으면(SCHEDULER_ENABLED=false, 세션 581) 예약표·자물쇠는 물론
+    # 부팅 정리도 하지 않는다 — 그 컴퓨터에서 지금 도는 일을 "멈춘 일"로 보고 취소해 버리기 때문.
+    run_scheduler = scheduler_enabled()
+    if not run_scheduler:
+        logger.info("이 컴퓨터에서는 자동 일감을 켜지 않습니다 (SCHEDULER_ENABLED=false) — 화면·API 는 정상")
+
     # 재시작 시 유령 running job 정리 (운영자 안전도 신호등 재발 방지)
-    try:
-        swept = _sweep_stale_running_jobs()
-        if swept:
-            logger.info("시작 시 stale running crawl_jobs %d개 정리", swept)
-    except Exception as e:
-        logger.warning("stale sweep 예외: %s", e)
+    if run_scheduler:
+        try:
+            swept = _sweep_stale_running_jobs()
+            if swept:
+                logger.info("시작 시 stale running crawl_jobs %d개 정리", swept)
+        except Exception as e:
+            logger.warning("stale sweep 예외: %s", e)
 
     # JWKS 도달 자가진단 — ES256 로컬 검증이 실제로 가능한지 부팅 로그로 남긴다.
     # (모듈 import 시점이 아니라 여기서 부르는 이유는 deps._check_jwks_reachable docstring 참조)
@@ -128,21 +136,22 @@ async def lifespan(app: FastAPI):
     # 락 못 잡으면(다른 backend 가 이미 보유) 스케줄러만 스킵, health/API 는 정상.
     scheduler = None
     lock = None
-    try:
-        from crawler.job_error_listener import register_job_listener
-        from crawler.scheduler import create_scheduler
-        from crawler.scheduler_lock import acquire_scheduler_lock
+    if run_scheduler:
+        try:
+            from crawler.job_error_listener import register_job_listener
+            from crawler.scheduler import create_scheduler
+            from crawler.scheduler_lock import acquire_scheduler_lock
 
-        lock = acquire_scheduler_lock()
-        if lock is None:
-            logger.warning("스케줄러 락 미획득 — 스케줄러 시작 스킵. health/API 는 정상 응답")
-        else:
-            scheduler = create_scheduler()
-            register_job_listener(scheduler)  # 잡 예외/misfire 최후 안전망 (텔레그램 알림)
-            scheduler.start()
-            logger.info("크롤러 스케줄러 시작됨 (락 보유)")
-    except Exception as e:
-        logger.warning("크롤러 스케줄러 시작 실패 (DB 미연결?): %s", e)
+            lock = acquire_scheduler_lock()
+            if lock is None:
+                logger.warning("스케줄러 락 미획득 — 스케줄러 시작 스킵. health/API 는 정상 응답")
+            else:
+                scheduler = create_scheduler()
+                register_job_listener(scheduler)  # 잡 예외/misfire 최후 안전망 (텔레그램 알림)
+                scheduler.start()
+                logger.info("크롤러 스케줄러 시작됨 (락 보유)")
+        except Exception as e:
+            logger.warning("크롤러 스케줄러 시작 실패 (DB 미연결?): %s", e)
 
     yield
 

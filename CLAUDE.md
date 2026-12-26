@@ -35,7 +35,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 
 **핵심**: 사전 크롤링이 아닌 **실시간 크롤링** — 사용자 검색 시 네이버 API 호출 → DB upsert → 결과 반환
 
-> ⚠ **2026-12-23 17시대부터 네이버 옛 주소(`new.land.naver.com`)가 404 라 네이버 자료는 새로 안 들어온다** — 네이버 잡이 「연속 5개」로 멈춰 `failed` 인 것은 주소가 닫혀 있는 동안만 정상이다(#943 · `.claude/rules/error-propagation.md` 5번). 그 문장은 429·401·403·네트워크 오류와 같아 원인을 못 가르므로 `curl -s -o /dev/null -w "%{http_code}" https://new.land.naver.com/api/complexes/13543` 이 404 일 때만 그렇게 본다 — 다른 값이거나 네이버를 안 쓰는 잡이면 평소대로 원인을 찾는다. 새 사이트(`fin.land.naver.com`)의 자료 창구 `/front-api/v1/` 은 robots 금지라 부르지 않는다. 대체 방향(정부 자료 + 정식 제휴)은 사장님 결정 전 — 정본 = 메모리 `project_naver_replacement_plan_2026-12-23.md`.
+> ⚠ **2026-12-23 17시대부터 네이버 옛 주소(`new.land.naver.com`)가 404 라 네이버 자료는 새로 안 들어온다** — 세션 581 부터 예약된 네이버 잡 15개는 스위치 `NAVER_CRAWL_ENABLED`(코드 기본 꺼짐)로 **예약하지 않는다**: 관리자 예약표는 「꺼짐」, 네이버에만 기대는 신선도 카드는 「꺼 둠」, 그 경보는 멈춘다(목록 = `backend/config/crawl_switches.py`). 다시 켜기 = `backend/.env` 에 `NAVER_CRAWL_ENABLED=true` + 재시작. 저장된 자료·손님이 누르는 실시간 길·관리자 수동 버튼은 그대로라, 그 길이나 다시 켠 뒤의 네이버 잡이 「연속 5개」로 멈춰 `failed` 인 것은 주소가 닫혀 있는 동안만 정상이다(#943 · `.claude/rules/error-propagation.md` 5번). 그 문장은 429·401·403·네트워크 오류와 같아 원인을 못 가르므로 `curl -s -o /dev/null -w "%{http_code}" https://new.land.naver.com/api/complexes/13543` 이 404 일 때만 그렇게 본다 — 다른 값이거나 네이버를 안 쓰는 잡이면 평소대로 원인을 찾는다. 새 사이트(`fin.land.naver.com`)의 자료 창구 `/front-api/v1/` 은 robots 금지라 부르지 않는다. 대체 방향(정부 자료 + 정식 제휴)은 사장님 결정 전 — 정본 = 메모리 `project_naver_replacement_plan_2026-12-23.md`.
 
 ## 데이터 흐름
 
@@ -58,6 +58,8 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `NEXT_PUBLIC_NAVER_SITE_VERIFICATION` (서치 콘솔 인증)
 
 ### 백엔드 전용 (backend/.env)
+- `NAVER_CRAWL_ENABLED`(기본 **false**) — 예약된 네이버 수집 15개 전체 스위치. 개별 스위치(`POPULAR_CRAWL_ENABLED`·`BACKFILL_DETAIL_ENABLED` 등)와 **둘 다** 켜져야 등록된다 (세션 581, 네이버 옛 주소 닫힘)
+- `SCHEDULER_ENABLED`(기본 **true**) — `false` 면 이 컴퓨터는 화면·API 만 답하고 예약 일감·부팅 때 멈춘 작업 정리·스케줄러 자물쇠를 전부 건너뛴다. 같은 DB 를 보는 두 컴퓨터(집 서버 → 맥 이사)가 같은 일을 겹쳐 하지 않게 할 때 쓴다 (세션 581)
 - `EMERGENCY_ENABLED`, `CHILDCARE_ENABLED`, `REGION_STATS_ENABLED`(기본 true) — 수집 토글 (옛 `CRIME_STATS_ENABLED` 는 세션 473 에 범죄 점수 잡과 함께 삭제)
 - `RONE_API_KEY` — 한국부동산원 R-ONE 열린 API 인증키(동네 공식 통계 받기, 월 3콜). 비어 있으면 그 잡을 등록하지 않는다
 - `CHILDCARE_DETAIL_API_KEY` — cpmsapi030 운영키

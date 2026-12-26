@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from config.crawl_switches import NAVER_JOB_IDS, naver_crawl_enabled, scheduler_enabled
 from crawler.api_version_monitor import PROBE_REGISTRY
 from crawler.plain_words import JOB_WORDS, explain_stored_error
 from db.models import CrawlJob
@@ -251,6 +252,9 @@ def get_scheduler_status(
         .scalar() or 0
     )
 
+    # 전체 스위치 두 개(세션 581) — 등록 조건과 같은 함수·같은 목록을 본다(config/crawl_switches.py).
+    scheduler_on, naver_on = scheduler_enabled(), naver_crawl_enabled()
+
     jobs = []
     for job_id, meta in SCHEDULER_JOB_META.items():
         # 환경변수로 활성화 여부 판단
@@ -264,6 +268,7 @@ def get_scheduler_status(
             enabled = enabled and os.getenv(extra_key, extra_default).lower() == "true"
         if meta.get("env_present"):
             enabled = enabled and bool(os.getenv(meta["env_present"], "").strip())
+        enabled = enabled and scheduler_on and (naver_on or job_id not in NAVER_JOB_IDS)
 
         # 마지막 실행 정보
         last = latest_map.get(job_id)

@@ -509,6 +509,7 @@ _STATUS_WORDS: dict[str, str] = {
     "yellow": "조금 늦음",
     "green": "정상",
     "unknown": "알 수 없음",
+    "paused": "꺼 둠",
 }
 
 

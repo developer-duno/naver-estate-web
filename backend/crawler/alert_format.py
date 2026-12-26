@@ -86,6 +86,7 @@ _EVENT_HEADER = {
 _RESOLVED_HEADER = {
     "swept": ("⚠️", "알림 종료"),
     "unconfirmed": ("ℹ️", "알림 종료"),
+    "paused": ("ℹ️", "알림 종료"),
 }
 
 
@@ -264,6 +265,10 @@ def _resolved_line(detail: str, data: dict) -> str:
     # — DB 무변경이라 되돌리기가 안전하고, 옛 22건도 전부 우리말로 나간다.
     detail = plainify_detail(detail)
     reason = data.get("reason")
+    if reason == "paused":
+        # 우리가 꺼 둔 수집(세션 581) — "다시 들어온다"·"회복" 으로 읽히면 거짓이다. 작업·신선도 경보가 같은 문장을 쓴다.
+        name = f"{_esc(job_words(data['job_type']))} 작업" if data.get("job_type") else detail
+        return f"ℹ️ {name} — 네이버 주소가 닫혀 이 수집을 꺼 두었어요. 앞으로 이 자료는 알리지 않아요."
     if data.get("job_type"):
         # 작업 경보(crawl_failed·crawl_failed_burst·crawl_stale) — "상태 먼저, 문제는 뒤에"
         # (2026-10-06 사장님 결정). 저장 문장 "<작업> 작업 2건 실패 — <원인>" 을 그대로
@@ -338,6 +343,8 @@ def format_resolved_batch(items: list[dict], *, header_ctx: dict) -> str:
     reasons = {str(item.get("reason") or "") for item in items}
     mixed = bool(reasons - {"", "recovered"})
     emoji, label = ("⚠️", "알림 종료") if mixed else _EVENT_HEADER["resolved"]
+    if reasons == {"paused"}:  # 전부 우리가 꺼 둔 것이면 경고가 아니라 안내
+        emoji, label = _RESOLVED_HEADER["paused"]
 
     count = header_ctx.get("active_count", 0)
     now = header_ctx.get("now")
@@ -360,7 +367,7 @@ def format_issue_message(kind: str, data: dict, *, event: str, header_ctx: dict)
     kind: "crawl_failed" | "crawl_failed_burst" | "crawl_stale" | "freshness"
     event: "new" | "recur" | "ongoing" | "resolved"
     header_ctx: {"active_count": int, "now": datetime}
-    resolved 이벤트는 data 에 reason("recovered"|"swept"|"unconfirmed")·reason_detail 을
+    resolved 이벤트는 data 에 reason("recovered"|"swept"|"unconfirmed"|"paused")·reason_detail 을
     선택적으로 받아 문구를 가른다 (미지정 시 기존 문구 유지).
     """
     if event == "resolved":

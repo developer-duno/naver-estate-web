@@ -64,6 +64,11 @@ export default function HealthSummary({ token }: Props) {
       {c.unknown > 0 && (
         <span className="text-gray-500 mr-3">미수집 {c.unknown}</span>
       )}
+      {c.paused > 0 && (
+        <span className="text-gray-500 mr-3" title="꺼 둠 = 일부러 멈춘 수집 (고장이 아니에요)">
+          꺼 둠 {c.paused}
+        </span>
+      )}
       <span className="text-xs text-gray-400 ml-auto">상세 보기 ↓</span>
     </button>
   );

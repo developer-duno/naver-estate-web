@@ -92,6 +92,12 @@ describe("secondLienLimit — 이 집을 사려고(buy)", () => {
     expect(r.available).toBe(40000);
   });
 
+  it("수도권 비규제 20억 — 15억 초과 4억, 지방 20억은 70% 그대로", () => {
+    expect(secondLienLimit({ mode: "buy", price: 200000, zone: "normal", sido: "경기도" }).regionLimit).toBe(40000);
+    expect(secondLienLimit({ mode: "buy", price: 200000, zone: null, sido: "인천광역시" }).regionLimit).toBe(40000);
+    expect(secondLienLimit({ mode: "buy", price: 200000, zone: "normal", sido: "부산광역시" }).regionLimit).toBe(140000);
+  });
+
   it("수도권 비규제 — 경기도 표기도 6억 캡", () => {
     expect(secondLienLimit({ mode: "buy", price: 100000, zone: "normal", sido: "경기도" }).regionLimit).toBe(60000);
   });

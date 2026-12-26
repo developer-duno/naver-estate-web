@@ -115,6 +115,64 @@ describe("LoanEstimateSection — 이 집을 사려고", () => {
   });
 });
 
+describe("LoanEstimateSection — 비규제 수도권의 가격별 상한(세션 581)", () => {
+  const TIERS = "15억 초과는 4억·25억 초과는 2억까지";
+  const NO_PRICE = { ...base, areaPrices: [], selected: null, twoYear: null };
+
+  it.each(["경기", "경기도"])("사려는 집 20억 → 약 4억 · 문구에도 상한(시도 이름 %s)", (sido) => {
+    render(<LoanEstimateSection {...NO_PRICE} zone="normal" sido={sido} regionLabel="김포시" />);
+    openCalc();
+    fireEvent.click(screen.getByRole("button", { name: "이 집을 사려고" }));
+    type(/집값/, "200000");
+    expect(result()).toContain(`김포시 비규제 · 담보가치의 70%, ${TIERS} · 수도권 최대 6억`);
+    expect(result()).toContain("약 4억");
+  });
+
+  it("구역을 모르는 수도권도 같은 상한을 적는다", () => {
+    render(<LoanEstimateSection {...NO_PRICE} zone={null} sido="인천" />);
+    openCalc();
+    fireEvent.click(screen.getByRole("button", { name: "이 집을 사려고" }));
+    type(/집값/, "300000");
+    expect(result()).toContain(`담보가치의 70%, ${TIERS}`);
+    expect(result()).toContain("약 2억");
+  });
+
+  it("구역을 모를 때 「규제지역이면 더 낮아요」는 한도가 정말 줄 때만 — 수도권 15억 이상은 규제지역도 같은 한도", () => {
+    render(<LoanEstimateSection {...NO_PRICE} zone={null} sido="인천" />);
+    openCalc();
+    fireEvent.click(screen.getByRole("button", { name: "이 집을 사려고" }));
+    const target = () => screen.getByTestId("consumer-loan-target").textContent ?? "";
+    for (const [price, lower] of [["140000", true], ["150000", false], ["200000", false], ["300000", false]] as const) {
+      type(/집값/, price);
+      expect(target().includes("규제지역이면 더 낮아요"), price).toBe(lower);   // 14억 = 6억 → 5억 6,000만
+      expect(result().includes("규제지역이면 40%로 줄어요"), price).toBe(lower);
+    }
+    // 소득 기준이 더 작아 큰 줄이 그 값이면 규제지역이어도 같다 — 큰 줄엔 안 적고, 담보 기준 규칙 글에는 남는다
+    type(/집값/, "140000");
+    type(/연소득/, "1000");
+    type(/금리/, "4");
+    expect(target()).not.toContain("더 낮아요");
+    expect(result()).toContain("규제지역이면 40%로 줄어요");
+    type(/연소득/, "");
+    // 이미 가진 집 + 수도권 = 어느 구역이든 1억 상한이라 같다
+    type(/집값/, "200000");
+    fireEvent.click(screen.getByRole("button", { name: "이미 가진 집으로" }));
+    expect(target()).not.toContain("더 낮아요");
+  });
+
+  it("지방 비규제와 이미 가진 집에는 적지 않는다", () => {
+    const { rerender } = render(<LoanEstimateSection {...NO_PRICE} zone="normal" sido="부산" regionLabel="해운대구" />);
+    openCalc();
+    type(/집값/, "200000");
+    fireEvent.click(screen.getByRole("button", { name: "이 집을 사려고" }));
+    expect(result()).not.toContain(TIERS);
+    expect(result()).toContain("약 14억");
+    rerender(<LoanEstimateSection {...NO_PRICE} zone="normal" sido="경기" regionLabel="여주시" />);
+    fireEvent.click(screen.getByRole("button", { name: "이미 가진 집으로" }));
+    expect(result()).not.toContain(TIERS);
+  });
+});
+
 describe("LoanEstimateSection — 집값 단계(결정 12)", () => {
   it("6개월 범위가 없으면 2년 범위 칩 — '최근 2년' 라벨", () => {
     render(<LoanEstimateSection {...base} areaPrices={NO_RANGE} twoYear={{ min: 14700, max: 20000 }} />);

@@ -13,10 +13,10 @@ const OLD_NAME = /2u ?부동산|2u 쪽/gi;
 const LONE_2U = /2u(?!\.pe\.kr)/i;
 const TEXT_FILE = /\.(tsx?|mdx?|css|svg|txt|json|html|xml)$/;
 
-/** 옛 이름이 남아야 하는 곳과 그 개수 — 약관 제1조 1 · 방침 개정 예고 1 + 개정 이력 1 */
+/** 옛 이름이 남아야 하는 곳과 그 개수 — 약관 제1조 1 · 방침 개정 이력 1 */
 const ALLOWED: Record<string, number> = {
   "src/app/terms/page.tsx": 1,
-  "src/app/privacy/page.tsx": 2,
+  "src/app/privacy/page.tsx": 1,
 };
 
 /** 이름이 꼭 있어야 하는 곳 — 사라지거나 파일을 못 읽으면 여기서 잡힌다 */
@@ -39,7 +39,7 @@ const files = ["src", "public"].flatMap((dir) =>
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
 describe("서비스 이름", () => {
-  it("옛 이름은 약관 제1조·방침 개정 예고와 이력에만 있다", () => {
+  it("옛 이름은 약관 제1조와 방침 개정 이력에만 있다", () => {
     const found = Object.fromEntries(
       files.map((f) => [f, read(f).match(OLD_NAME)?.length ?? 0] as const).filter(([, n]) => n > 0),
     );

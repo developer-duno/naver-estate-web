@@ -76,6 +76,27 @@ describe("DataFreshnessCard 컴포넌트", () => {
     expect(screen.getByText("173,964")).toBeInTheDocument();
   });
 
+  it("꺼 둔 수집은 회색 점 + 「꺼 둠」 배지 — 신규 0건이어도 빨간 글씨가 아니다", async () => {
+    mockGet.mockResolvedValueOnce({
+      generated_at: new Date().toISOString(),
+      items: [baseItem({ key: "articles", label: "매물", count: 1, last_updated: new Date().toISOString(), status: "paused", new_rows: 0,
+        last_job: { started_at: new Date().toISOString(), completed_at: new Date().toISOString(), processed_items: 5, total_items: 5 } })],
+    });
+    renderCard();
+    const dot = await screen.findByLabelText("꺼 둠");
+    expect(dot.className).toContain("bg-gray-300");
+    expect(screen.getByText("꺼 둠")).toBeInTheDocument();
+    expect(screen.getByText(/꺼 둠 = 일부러 멈춘 수집/)).toBeInTheDocument();
+    expect(screen.getByText(/^신규 0건$/).className).not.toContain("text-red-600");
+  });
+
+  it("꺼 둔 수집이 없으면 배지·안내 글이 안 보인다", async () => {
+    mockGet.mockResolvedValueOnce(baseFixture());
+    renderCard();
+    await screen.findByText("매물");
+    expect(screen.queryByText(/꺼 둠/)).toBeNull();
+  });
+
   it("status 별 dot 색이 매핑된다 (green/yellow/red/unknown)", async () => {
     mockGet.mockResolvedValueOnce(baseFixture());
     const { container } = renderCard();

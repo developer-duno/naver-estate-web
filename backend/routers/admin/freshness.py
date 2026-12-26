@@ -5,7 +5,7 @@
   - last_updated: DB 행에 박힌 마지막 갱신 시각
   - last_job: 마지막 수집 작업 시각·처리 건수 (crawl_jobs)
   - new_rows: last_job.started_at 이후 새로 들어온 행 수 (가능한 종목만)
-  - status: green/yellow/red/unknown + 헛바퀴면 red 격상
+  - status: green/yellow/red/unknown + 헛바퀴면 red 격상 · paused = 일부러 꺼 둔 수집(세션 581, 경보 대상 아님)
 """
 
 import logging
@@ -16,6 +16,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
+from config.crawl_switches import NAVER_JOB_IDS, naver_crawl_enabled
 from config.legal_rates import BOK_BASE_RATE, BOK_BASE_RATE_DATE, legal_rent_conversion_cap
 from db.mb_models import MBTrade, OfficetelPresaleSchedule, RentalScheduleOfficial, UnsoldHistory
 from db.models import Article, Complex, ComplexOfficialPrice, ComplexPriceHistory, CrawlJob, RegionStats
@@ -313,12 +314,18 @@ def compute_freshness(db: Session) -> dict:
         ).one(),
     }
 
+    naver_on = naver_crawl_enabled()
     items = []
     for meta in FRESHNESS_ITEMS:
         key = meta["key"]
         last_raw, count = raw[key]
         last_updated = _to_utc(last_raw)
         sched_id = meta.get("scheduler_job_id")
+        # 네이버 수집을 꺼 둔 동안 — 같은 표를 채우는 정부 잡이 있으면 그 잡으로 재고, 없으면 "꺼 둠"
+        paused = False
+        if not naver_on and sched_id in NAVER_JOB_IDS:
+            sched_id = meta.get("naver_off_job_id", sched_id)
+            paused = sched_id in NAVER_JOB_IDS
 
         # 작업 메타 (해당 종목에 정기 job 있는 경우만)
         job = _last_job(db, _CARD_SCHEDULER_IDS.get(sched_id, sched_id)) if sched_id else None
@@ -354,6 +361,8 @@ def compute_freshness(db: Session) -> dict:
             # N0 측정 가능 + 작업 후 신규 행 0 + 종목 특성상 신규가 기대되는 경우
             if new_rows is not None and new_rows == 0 and meta.get("new_rows_expected", False):
                 spinning = True
+        if paused:
+            status, spinning = "paused", False
         if spinning and status in ("green", "yellow"):
             status = "red"
 

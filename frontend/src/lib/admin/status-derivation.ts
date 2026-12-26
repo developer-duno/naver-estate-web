@@ -5,11 +5,12 @@ export interface Counts {
   yellow: number;
   red: number;
   unknown: number;
+  paused: number;
   spinning: number;
 }
 
 export function tally(items: DataFreshnessItem[]): Counts {
-  const c: Counts = { green: 0, yellow: 0, red: 0, unknown: 0, spinning: 0 };
+  const c: Counts = { green: 0, yellow: 0, red: 0, unknown: 0, paused: 0, spinning: 0 };
   for (const it of items) {
     c[it.status] += 1;
     if (it.spinning) c.spinning += 1;
@@ -17,7 +18,7 @@ export function tally(items: DataFreshnessItem[]): Counts {
   return c;
 }
 
-const PRIORITY = { red: 4, yellow: 3, green: 2, unknown: 1 } as const;
+const PRIORITY = { red: 4, yellow: 3, green: 2, unknown: 1, paused: 0 } as const;
 
 export function worstStatus(items: DataFreshnessItem[] | undefined): string {
   if (!items?.length) return "unknown";

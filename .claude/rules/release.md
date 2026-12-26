@@ -121,7 +121,7 @@ date "+%F(%a) %H:%M"
 손으로 고치지 말 것 — `tests/test_restart_schedule_table.py` 가 코드와의 드리프트를 막는다.
 갱신 = `cd backend && python scripts/gen_restart_schedule_table.py --write ../.claude/rules/release.md`
 interval 잡(시각 `—` 행)의 주기는 **코드 기본값**이다 — 라이브 `.env` 가 덮을 수 있고(`crawler_monitor`: 코드 30분·라이브 10분) jitter 도 붙으므로
-5분 판정은 위 재시작 게이트가 라이브 값으로 한다(표의 주기를 손으로 대조하지 않는다). 표는 토글을 전부 켠 상태로 만들어 라이브에서 꺼진 잡(`billing_charge` 등)도 보인다 — "언제든 돌 수 있는 잡 전부"가 기준.
+5분 판정은 위 재시작 게이트가 라이브 값으로 한다(표의 주기를 손으로 대조하지 않는다). 표는 토글을 전부 켠 상태로 만들어 라이브에서 꺼진 잡(`billing_charge`, 세션 581 부터 네이버 잡 15개 — `NAVER_CRAWL_ENABLED` 기본 꺼짐 — 등)도 보인다 — "언제든 돌 수 있는 잡 전부"가 기준.
 (상세: .claude/rules-detail/release.md §시각표 생성기 이력)
 
 <!-- restart-schedule:start -->

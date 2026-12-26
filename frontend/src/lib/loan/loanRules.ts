@@ -11,6 +11,8 @@
  * 정본은 미분양이다 — 원본이 바뀌면 이 파일을 다시 복사하고 loanRules.test.ts 의 동일성 표를 원본으로 다시 뽑는다.
  * 2026-12-17(세션 559): LOAN_RULES_BASIS(→ 2026년 11월)·STRESS_RATE_LOCAL_UNTIL(→ 2027-06-30)과 그 주석만 미분양 가지
  *   s559/stress-until 에 맞춰 고쳤다(금융위 2026-12-10 보도자료 · 숫자 규칙은 그대로라 동일성 표는 다시 안 뽑음).
+ * 2026-12-26(세션 581): calcLTV·REGULATED_LTV_CAPS 주석과 applyPriceTierCap 을 미분양 최신판(db1cf3d9 · 미분양 #890)에서 다시 옮겼다 —
+ *   집값별 한도(15억 초과 4억 · 25억 초과 2억)가 비규제 수도권에도 걸린다. 동일성 표의 그 줄은 새 원본으로 뽑았다.
  * 분양 전용(ltvForPresale·경과규정·GRANDFATHER_RULES·planFunding)과 이름 판정(getZone·ZONE_MAP)은 복사하지 않는다 —
  * 2u 의 규제지역 판정은 시군구 코드로 한다(./regulation-codes.ts).
  * 맨 아래 「2u 추가」 절은 미분양 정본에 없는 2u 전용 상수다 — 다시 복사할 때 그 절은 남긴다.
@@ -32,7 +34,10 @@ export const METRO_REGIONS: readonly string[] = ["서울", "경기", "인천"];
 // 규제지역 LTV 비율 (무주택자 기준, 10·15 대책)
 export const REGULATED_LTV_RATE = 0.4;
 
-// 규제지역 주택가격별 대출한도 캡 (만원 단위). 비싼 구간부터 검사한다.
+// 수도권·규제지역 주택가격별 대출한도 캡 (만원 단위 · 10·15 대책 — 이름은 옛 「규제지역 전용」 때 그대로). 비싼 구간부터 검사한다.
+// 원문: 정책브리핑 2025-10-17 "수도권·규제지역에 적용되는 주택구입목적 주담대의 대출 한도(6억 원)를 주택가격(시가) 수준에 따라 차등 적용"
+//   https://www.korea.kr/multi/visualNewsView.do?newsId=148951581 · 비규제 수도권이 그 6억 한도를 받는 곳임은 금융위 10·15 FAQ 4번 표
+//   "非규제지역(수도권) … 최대한도 6억원" https://fsc.go.kr/po020201/85466
 export const REGULATED_LTV_CAPS: ReadonlyArray<{ overPrice: number; cap: number }> = [
   { overPrice: 250000, cap: 20000 }, // 25억 초과 → 2억
   { overPrice: 150000, cap: 40000 }, // 15억 초과 → 4억
@@ -48,23 +53,24 @@ export function isMetroRegion(region?: string | null): boolean {
  * LTV 대출한도 계산 (만원 단위, **무주택자 기준** — 실제 한도는 소득·신용·기존 대출에 따라
  * 더 낮아질 수 있으니 금융기관 확인이 필요하다).
  *
- * - 비규제지역: 70% (금융위 10·15 대책 FAQ)
- * - 규제지역: 40% 단일 비율. 단 집값이 비싸면 금액 자체에 뚜껑이 씌워진다
- *   (15억 초과 4억 / 25억 초과 2억). 2025 「10·15 대책」.
- * - 수도권(서울·경기·인천)은 위 결과에 다시 최대 6억(`METRO_LOAN_CAP`) — 2025-06-28 시행.
+ * - 비규제지역: 70% · 규제지역: 40% (금융위 10·15 대책 FAQ)
+ * - 수도권(서울·경기·인천)·규제지역은 집값이 비싸면 금액 자체에 뚜껑이 씌워진다(15억 초과 4억 / 25억 초과 2억) —
+ *   비규제 수도권도 대상이다(근거 = `REGULATED_LTV_CAPS` 주석).
+ * - 수도권은 그 위에 다시 최대 6억(`METRO_LOAN_CAP`) — 2025-06-28 시행(= 「15억 이하 6억」).
  *   그래서 시도(`region`)를 꼭 받는다. 지방 비규제는 금액 한도가 없다.
  */
 export function calcLTV(price: number | null | undefined, zone: Zone, region: string | null | undefined): number {
   const p = price ?? 0;
-  let loan: number;
-  if (zone === "normal") {
-    loan = Math.round(p * NORMAL_LTV);
-  } else {
-    const base = Math.round(p * REGULATED_LTV_RATE);
-    const capped = REGULATED_LTV_CAPS.find((c) => p > c.overPrice);
-    loan = capped ? Math.min(base, capped.cap) : base;
-  }
-  return isMetroRegion(region) ? Math.min(loan, METRO_LOAN_CAP) : loan;
+  const metro = isMetroRegion(region);
+  let loan = Math.round(p * (zone === "normal" ? NORMAL_LTV : REGULATED_LTV_RATE));
+  if (zone !== "normal" || metro) loan = applyPriceTierCap(loan, p);
+  return metro ? Math.min(loan, METRO_LOAN_CAP) : loan;
+}
+
+/** 집값 구간별 금액 한도(`REGULATED_LTV_CAPS` — 15억 초과 4억 / 25억 초과 2억)를 씌운다. 수도권·규제지역 주담대에만 쓴다. */
+export function applyPriceTierCap(loan: number, price: number): number {
+  const capped = REGULATED_LTV_CAPS.find((c) => price > c.overPrice);
+  return capped ? Math.min(loan, capped.cap) : loan;
 }
 
 // ── src/constants/loanRules.ts ───────────────────────────────────────────────

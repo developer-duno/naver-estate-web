@@ -4,6 +4,7 @@
  * 기대값 출처: 2026-10-26 F:/mibunyang @ 415729ee(main 0722cf97) 의 원본 파일
  *   src/constants/regulations.ts(calcLTV) · src/constants/loanRules.ts(stressAddFor) ·
  *   src/lib/fundingPlan.ts(maxPrincipalForAnnualPayment) · src/lib/loanRates.ts(calcMonthlyPayment)
+ * (비규제 수도권 15억·25억 줄과 지방 대조 줄은 2026-12-26 @ 82f7d3c7 의 regulations.ts 로 다시 뽑음 — 세션 581)
  * 를 node(타입 지우기)로 불러 그대로 실행한 결과 — 손계산 아님. 원본이 바뀌면 이 표를 원본으로 다시 뽑는다.
  */
 import { describe, expect, it } from "vitest";
@@ -35,6 +36,12 @@ const CALC_LTV: [number, Zone, string | null, number][] = [
   [160000, "overheated", "부산", 40000],
   [150000, "overheated", "경기", 60000],   // 정확히 15억 = 캡 아님(초과만) → 40% 6억
   [0, "normal", null, 0],
+  [150000, "normal", "경기", 60000],       // 비규제 수도권 정확히 15억 → 6억
+  [150001, "normal", "인천", 40000],       // 15억 초과 → 4억
+  [200000, "normal", "경기", 40000],       // 비규제 수도권 20억 → 4억(옛 계산 6억)
+  [250000, "normal", "경기", 40000],       // 정확히 25억 = 아직 4억
+  [250001, "normal", "경기", 20000],       // 25억 초과 → 2억
+  [300000, "normal", "부산", 210000],      // 지방 비규제는 뚜껑 없음
 ];
 const STRESS: [Zone, string | null, number][] = [
   ["normal", "대전", 0.75],
@@ -53,7 +60,7 @@ const MONTHLY: [number, number, number, number][] = [
   [0, 4, 30, 0],
 ];
 
-describe("미분양 정본 복사본 동일성 20건", () => {
+describe("미분양 정본 복사본 동일성 26건", () => {
   it.each(CALC_LTV)("calcLTV(%d, %s, %s) = %d", (price, zone, region, want) => {
     expect(calcLTV(price, zone, region)).toBe(want);
   });
@@ -66,8 +73,8 @@ describe("미분양 정본 복사본 동일성 20건", () => {
   it.each(MONTHLY)("calcMonthlyPayment(%d, %d, %d) = %d", (p, rate, years, want) => {
     expect(calcMonthlyPayment(p, rate, years)).toBe(want);
   });
-  it("표 크기 = 20건", () => {
-    expect(CALC_LTV.length + STRESS.length + MAX_PRINCIPAL.length + MONTHLY.length).toBe(20);
+  it("표 크기 = 26건", () => {
+    expect(CALC_LTV.length + STRESS.length + MAX_PRINCIPAL.length + MONTHLY.length).toBe(26);
   });
 });
 

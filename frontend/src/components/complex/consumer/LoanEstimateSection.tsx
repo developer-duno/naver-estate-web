@@ -85,15 +85,16 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   );
 }
 
-/** 지역 규칙 글자 — 구입 모드의 규제지역은 가격별 상한까지 적는다(보완 F7). 지역 이름이 없으면 "이 단지 지역은" */
-function ruleTextOf(mode: LoanMode, zone: Props["zone"], regionLabel: string | null | undefined): string {
+/**
+ * 지역 규칙 글자 — 구입 모드에서 수도권·규제지역은 가격별 상한까지 적는다(보완 F7 · 비규제 수도권은 세션 581).
+ * 지역 이름이 없으면 "이 단지 지역은"
+ */
+function ruleTextOf(mode: LoanMode, zone: Props["zone"], metro: boolean, regionLabel: string | null | undefined): string {
   const place = regionLabel || "이 단지 지역";
-  if (zone === "overheated") {
-    const head = `${place}${topicParticle(place)} 규제지역 — 담보가치의 40%`;
-    return mode === "buy" ? `${head}, 15억 초과는 4억·25억 초과는 2억까지` : head;
-  }
-  if (zone === "normal") return `${place} 비규제 · 담보가치의 70%`;
-  return "담보가치의 70% · 규제지역이면 40%로 줄어요";
+  const tiers = mode === "buy" && (zone === "overheated" || metro) ? ", 15억 초과는 4억·25억 초과는 2억까지" : "";
+  if (zone === "overheated") return `${place}${topicParticle(place)} 규제지역 — 담보가치의 40%${tiers}`;
+  if (zone === "normal") return `${place} 비규제 · 담보가치의 70%${tiers}`;
+  return `담보가치의 70%${tiers} · 규제지역이면 40%로 줄어요`;
 }
 
 /**
@@ -144,8 +145,8 @@ export default function LoanEstimateSection({
     : null;
   const lien = own ? toNumber(firstLien) ?? 0 : 0;
   const dep = toNumber(deposit) ?? 0;
-  const ruleText = ruleTextOf(mode, zone, regionLabel);
   const metro = isMetroRegion(metroSidoOf(sido));
+  const ruleText = ruleTextOf(mode, zone, metro, regionLabel);
   const capApplies = livingFundCapApplies(zone, sido);
   const used = r ? Math.max(0, r.regionLimit - r.afterLiens) : 0;
   const barTotal = r ? used + r.available : 0;

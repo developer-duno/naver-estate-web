@@ -242,6 +242,17 @@ def compute_freshness(db: Session) -> dict:
         "rental_presale": db.execute(
             select(func.max(RentalScheduleOfficial.fetched_at), func.count(RentalScheduleOfficial.id))
         ).one(),
+        # 세션 581: 정부 전세 신고 — 표(V077)가 아니라 작업 기록으로 잰다(적용 전에도 카드 전체가 안 깨지게).
+        # 저장 0건으로 끝난 회차는 세지 않는다 — 창구가 빈 응답만 줘도 completed 라, 세면 카드가 계속 초록이다.
+        "public_rents": db.execute(
+            select(
+                func.max(CrawlJob.completed_at),
+                func.coalesce(func.max(CrawlJob.processed_items), 0),
+            ).where(
+                (CrawlJob.scheduler_job_id == "collect_public_rents") & (CrawlJob.status == "completed")
+                & (CrawlJob.processed_items > 0),
+            )
+        ).one(),
         "official_price": (op_max, op_count),
         # 세션 359: 매물 상세 보강(crawl_details) — "몇 시간이고 0건만 처리해도
         # completed 로 조용히 끝나는" 사각지대 사례. articles 카드는 crawl_articles

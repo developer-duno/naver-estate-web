@@ -392,6 +392,27 @@ class ComplexAreaTradeStat(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class ComplexAreaRentStat(Base):
+    """면적별 정부 전세 신고(국토부 아파트 전월세 중 월세 0) — 단지·계약 달·전용면적 정수 ㎡ 묶음 한 줄 (V077, 세션 581).
+
+    적재 = crawler/service_public_rent.py(주간). 신규와 갱신을 따로 센다 — 갱신은 옛 보증금이 섞여 지금 시세보다 낮다.
+    deposits_new = 신규 보증금 목록(만원, 오름차순) · deals = 신고 하나하나
+    {"p": 보증금 만원, "d": "YYYY-MM-DD"|None, "f": 층|None, "t": "신규"|"갱신"|None}, 계약일 오름차순.
+    """
+
+    __tablename__ = "complex_area_rent_stats"
+
+    complex_no: Mapped[str] = mapped_column(String(20), primary_key=True)
+    base_month: Mapped[str] = mapped_column(String(6), primary_key=True)
+    area_m2: Mapped[int] = mapped_column(Integer, primary_key=True)
+    new_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    renew_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    unknown_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    deposits_new: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    deals: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class ArticlePriceHistory(Base):
     __tablename__ = "article_price_history"
 

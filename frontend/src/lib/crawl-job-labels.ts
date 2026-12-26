@@ -49,6 +49,10 @@ export const CRAWL_JOB_LABELS: Record<string, { label: string; desc: string }> =
     label: "정부 실거래가 받기",
     desc: "국토교통부 공공데이터로 실제 거래된 가격 가져옴",
   },
+  public_rent_data: {
+    label: "정부 전세 신고 받기",
+    desc: "국토교통부에 신고된 아파트 전세 보증금을 단지·면적별로 받아 둠 (매주 일요일 05:00)",
+  },
   bulk_recrawl: {
     label: "여러 단지 한꺼번에 다시 받기",
     desc: "관리자가 직접 눌러 여러 단지를 한 번에 다시 수집",

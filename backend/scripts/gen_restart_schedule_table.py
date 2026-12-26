@@ -62,6 +62,7 @@ _ID_TO_JOB_TYPE = {
     "complex_detail_ABYG": "complex_detail_ABYG",
     "complex_detail_OBYG": "complex_detail_OBYG",
     "collect_public_trades": "public_trade_data",
+    "collect_public_rents": "public_rent_data",
     "collect_officetel_presale": "officetel_presale",
     "collect_rental_presale": "rental_presale",
     "official_price": "official_price",

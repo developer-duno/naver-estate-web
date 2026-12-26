@@ -10,6 +10,7 @@ describe("crawl-job-labels", () => {
     expect(jobTypeLabel("complex_articles")).toBe("단지 매물 가져오기");
     expect(jobTypeLabel("price_history")).toBe("단지 시세 기록 모으기");
     expect(jobTypeLabel("public_trade_data")).toBe("정부 실거래가 받기");
+    expect(jobTypeLabel("public_rent_data")).toBe("정부 전세 신고 받기");
   });
 
   it("미등록 코드는 입력 그대로 반환 (안전한 fallback)", () => {
@@ -22,10 +23,10 @@ describe("crawl-job-labels", () => {
     expect(jobTypeDesc("unknown_type")).toBe("");
   });
 
-  it("BE 의 11개 job_type 모두 매핑 등록됨", () => {
+  it("BE 의 12개 job_type 모두 매핑 등록됨", () => {
     const expected = [
       "complex_articles", "complex_list", "popular_crawl", "article_detail",
-      "price_history", "public_trade_data", "bulk_recrawl",
+      "price_history", "public_trade_data", "public_rent_data", "bulk_recrawl",
       "air_quality", "emergency", "childcare", "region_stats",
     ];
     for (const code of expected) {

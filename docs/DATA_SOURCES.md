@@ -48,6 +48,7 @@ articles 약 150만 행 988MB · trades 약 105만 행 · complex_price_history 
 |---|---|---|
 | `discover_regions` · `crawl_articles` · `crawl_details` · `popular_*` · `complex_detail_*` · `collect_prices` | `new.land.naver.com` | articles · complexes · complex_price_history |
 | `backfill_price` · `collect_public_trades` | `apis.data.go.kr/1613000` (국토부 아파트 매매 실거래가 상세 RTMSDataSvcAptTradeDev) | complex_price_history |
+| `collect_public_rents` | `apis.data.go.kr/1613000` (국토부 아파트 전월세 실거래가 RTMSDataSvcAptRent) | complex_area_rent_stats |
 | `kapt_match` | `apis.data.go.kr/1613000` (AptListService4, AptBasisInfoServiceV5) | kapt_complex_map |
 | `kapt_costs` | `apis.data.go.kr/1613000` (AptCmnuseManageCostServiceV3, AptIndvdlzManageCostServiceV3) | kapt_management_costs |
 | (대기질 3년 평균) | 미분양 소유 공유 표 `air_station_annual`(에어코리아 최종확정 측정자료 기반, 연 1회 미분양이 갱신) — 2u 는 읽기만(세션604) | — |

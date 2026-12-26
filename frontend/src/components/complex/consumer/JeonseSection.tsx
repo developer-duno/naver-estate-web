@@ -5,18 +5,29 @@ import type { AreaRent, Complex, RentDeal } from "@/types";
 import BrandCard from "@/components/brand/BrandCard";
 import { formatKoreanPrice } from "@/lib/format";
 import { percentRangeText } from "@/lib/range-price";
-import { dateDot, isOfficetel, priceRangeText, withParticle } from "./consumer-format";
+import { dateDot, hasRange, isOfficetel, priceRangeText, withParticle } from "./consumer-format";
 
 /** 계약 목록 처음에 보이는 줄 수 — 나머지는 「계약 N건 모두 보기」로 펼친다 */
 export const RENTS_PREVIEW = 4;
 
 const RENT_SOURCE = "국토교통부 전월세 실거래가";
 
-/** 고른 면적의 전세 재료 — 면적을 못 고른 단지(매매 자료 없음)는 응답 첫 면적 */
-function pickRent(complex: Complex, selected: number | null): { area: number | null; rent: AreaRent | undefined } {
+/**
+ * 카드가 다루는 면적 — 위 「최근 거래」 칩은 매매 범위가 없는 면적을 못 누르므로, 그 면적의 신규 전세는 이 카드 안 단추로 고른다.
+ * upper = 위에서 고른 면적(매매 범위가 있을 때만) · options = 단추 후보([upper] + 매매 범위 없는 면적을 신규 많은 순)
+ * base = 처음 면적(후보 첫째 → 신고가 있는 첫 면적 → 위 선택).
+ */
+function rentAreas(complex: Complex, selected: number | null) {
   const rents = complex.area_rents ?? [];
-  const area = selected ?? rents[0]?.area_m2 ?? null;
-  return { area, rent: rents.find((r) => r.area_m2 === area) };
+  const ranged = new Set((complex.area_prices ?? []).filter(hasRange).map((a) => a.area_m2));
+  const upper = selected != null && ranged.has(selected) ? selected : null;
+  const noSale = rents
+    .filter((r) => r.new_count > 0 && !ranged.has(r.area_m2))
+    .sort((a, b) => b.new_count - a.new_count)
+    .map((r) => r.area_m2);
+  const options = upper != null ? [upper, ...noSale] : noSale;
+  const base = options[0] ?? (rents.find((r) => r.deals.length > 0) ?? rents[0])?.area_m2 ?? selected;
+  return { upper, options, base };
 }
 
 function hasRegion(complex: Complex): boolean {
@@ -24,23 +35,28 @@ function hasRegion(complex: Complex): boolean {
 }
 
 /**
- * 전세 카드를 그리나 — 옛 서버 응답(area_rents 칸 없음)·오피스텔·보여 줄 것이 없는 면적이면 안 그린다.
- * 격자 행 수가 카드 유무에 따라 달라 부모(ConsumerComplexView)도 이 판정을 쓴다.
+ * 전세 카드를 그리나 — 옛 서버 응답(area_rents 칸 없음)·오피스텔·보여 줄 것이 없는 단지면 안 그린다.
+ * 격자 행 수가 카드 유무에 따라 달라 부모(ConsumerComplexView)도 이 판정을 쓴다 — 카드 안에서 고른 면적은 보지 않는다
+ * (안에서 면적을 바꿔도 카드가 사라지거나 부모와 판정이 갈리지 않게).
  */
 export function hasJeonseCard(complex: Complex, selected: number | null): boolean {
   if (complex.area_rents === undefined || isOfficetel(complex)) return false;
-  const { rent } = pickRent(complex, selected);
-  return hasRegion(complex) || (rent != null && (rent.new_count > 0 || rent.deals.length > 0));
+  const { options, base } = rentAreas(complex, selected);
+  return hasRegion(complex) || complex.area_rents.some(
+    (r) => (r.area_m2 === base || options.includes(r.area_m2)) && (r.new_count > 0 || r.deals.length > 0),
+  );
 }
 
-/** 전세 가운데 값이 매매 최저 이상일 때 사실 한 줄(사장님 결정 「다」) — 낮으면 없음. 금액은 줄 가운데서 끊기지 않게 묶는다 */
+/** 전세 가운데 값이 매매 최저 이상일 때 사실 한 줄(사장님 결정 「다」) — 낮으면 없음. 금액은 줄 가운데서 끊기지 않게 묶는다.
+ *  신고가 짝수 건이면 가운데 값에 반 만원이 나온다 — 높고 낮음은 원래 값으로 보고, 글자와 「같아요」는 만원으로 반올림한 값으로. */
 function OverLine({ median, saleLow }: { median: number; saleLow: number }) {
   if (median < saleLow) return null;
+  const shown = Math.round(median);
   const low = formatKoreanPrice(saleLow);
-  const same = median === saleLow;
+  const same = shown === saleLow;
   return (
     <p className="text-xs font-bold text-brand-orange-text" data-testid="consumer-jeonse-over">
-      전세 가운데 값 <span className="whitespace-nowrap">{withParticle(formatKoreanPrice(median), "이", "가")}</span> 매매 최저 거래{" "}
+      전세 가운데 값 <span className="whitespace-nowrap">{withParticle(formatKoreanPrice(shown), "이", "가")}</span> 매매 최저 거래{" "}
       <span className="whitespace-nowrap">{same ? withParticle(low, "과", "와") : `${low}보다`}</span> {same ? "같아요" : "높아요"}
     </p>
   );
@@ -50,6 +66,31 @@ const KIND_CLASS = {
   신규: "rounded bg-brand-navy px-1.5 py-0.5 text-white",
   갱신: "rounded bg-brand-line-soft px-1.5 py-0.5 text-brand-navy",
 } as const;
+
+/** 이 카드 안에서만 쓰는 면적 단추 — 크기·색은 위 카드 AreaChips(PriceRangeSection)와 같게 */
+function RentAreaChips({ options, area, rents, onSelect }: {
+  options: number[]; area: number | null; rents: AreaRent[]; onSelect: (area: number) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="전세 면적 고르기">
+      {options.map((m2) => (
+        <button
+          key={m2}
+          type="button"
+          aria-pressed={m2 === area}
+          onClick={() => onSelect(m2)}
+          className={`h-8 px-3 rounded-full border text-xs transition-colors ${
+            m2 === area
+              ? "bg-brand-navy text-white border-brand-navy"
+              : "bg-white text-brand-navy border-brand-line hover:border-brand-navy-line"
+          }`}
+        >
+          {m2}㎡ · 신규 {rents.find((r) => r.area_m2 === m2)?.new_count ?? 0}건
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** 계약 목록 — 부모가 면적을 key 로 준다(면적이 바뀌면 접힌 채로 다시 시작) */
 function RentDealTable({ deals }: { deals: RentDeal[] }) {
@@ -97,13 +138,24 @@ function RentDealTable({ deals }: { deals: RentDeal[] }) {
 }
 
 /**
- * 전세는 얼마인가(세션 581) — 정부 전세 신고 최근 6개월. 위 「최근 거래」 카드에서 고른 면적을 따라 바뀐다.
+ * 전세는 얼마인가(세션 581) — 정부 전세 신고 최근 6개월. 위 「최근 거래」 카드에서 고른 면적을 따라 바뀌고,
+ * 매매 거래가 없어 위에서 못 누르는 면적은 이 카드 안 단추로 고른다(이 카드만 바뀐다).
  * 보증금 범위·전세가율은 신규 계약만(BE area_rents) · 갱신과 구분 없음은 목록에만 보인다.
  * 신규가 없으면 이 단지 전세가율 없이 시군구 값만 보여 주고 까닭을 적는다(네이버 전세로 메우지 않는다).
  */
 export default function JeonseSection({ complex, selected }: { complex: Complex; selected: number | null }) {
+  // 카드 안에서 고른 면적 — 위 선택이 바뀌는 순간 지운다(PriceRangeSection seenSelected 와 같은 방식: A→안에서 C→위에서 B→A 면 A)
+  const [picked, setPicked] = useState<number | null>(null);
+  const [seenSelected, setSeenSelected] = useState(selected);
+  if (seenSelected !== selected) {
+    setSeenSelected(selected);
+    setPicked(null);
+  }
   if (!hasJeonseCard(complex, selected)) return null;
-  const { area, rent } = pickRent(complex, selected);
+  const rents = complex.area_rents ?? [];
+  const { upper, options, base } = rentAreas(complex, selected);
+  const area = picked != null && options.includes(picked) ? picked : base;
+  const rent = rents.find((r) => r.area_m2 === area);
   const deals = rent?.deals ?? [];
   const newCount = rent?.new_count ?? 0;
   const rateText = percentRangeText(rent?.rate_min, rent?.rate_max, " ~ ");
@@ -112,18 +164,27 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
 
   // 이 단지 전세가율이 없는 까닭 — 신규가 없거나, 신규는 있는데 견줄 같은 면적 매매(중개거래)가 없거나
   const noNew = newCount === 0;
-  const elsewhereNew = (complex.area_rents ?? []).some((r) => r.new_count > 0);
-  const noNewText = `${elsewhereNew ? `전용 ${area}㎡는` : "이 단지는"} 최근 6개월 신규 전세 신고가 없${region ? "어 지역 값만 보여요." : "어요."}`;
+  const elsewhereNew = rents.some((r) => r.new_count > 0);
+  // 구분이 비어 있는 신고는 신규일 수도 있다 — 그런 신고가 있으면 「신규로 적힌」 신고가 없다고만 말한다
+  const hasUnknown = (elsewhereNew ? [rent] : rents).some((r) => (r?.unknown_count ?? 0) > 0);
+  const noNewText = `${elsewhereNew ? `전용 ${area}㎡는` : "이 단지는"} 최근 6개월 ${hasUnknown ? "신규로 적힌" : "신규"} 전세 신고가 없${region ? "어 지역 값만 보여요." : "어요."}`;
   const directOnly = (complex.area_prices?.find((a) => a.area_m2 === area)?.trades ?? []).length > 0;
   const noSaleText = `같은 면적 매매 ${directOnly ? "거래가 직거래뿐이라" : "거래가 없어"} 이 단지 전세가율은 계산하지 않았어요`;
+  const rentShown = deals.length > 0 || !noNew;
   const source = [
-    deals.length > 0 || !noNew ? RENT_SOURCE : null,
-    region ? (deals.length > 0 || !noNew ? "지역 값은 한국부동산원" : "한국부동산원") : null,
+    rentShown || !region ? RENT_SOURCE : null,
+    region ? (rentShown ? "지역 값은 한국부동산원" : "한국부동산원") : null,
   ].filter(Boolean).join(" · ");
 
   return (
     <BrandCard className="p-4 sm:p-5 space-y-3" aria-labelledby="consumer-jeonse">
       <h2 id="consumer-jeonse" className="text-[15px] font-black text-brand-navy">전세는 얼마인가</h2>
+      {options.length > 1 && (
+        <div className="space-y-1.5">
+          {upper != null && <p className="text-xs text-brand-muted">매매 거래가 없는 면적의 전세도 볼 수 있어요</p>}
+          <RentAreaChips options={options} area={area} rents={rents} onSelect={setPicked} />
+        </div>
+      )}
       {rent && (
         <div data-testid="consumer-jeonse-deposit">
           <p className="text-xs text-brand-muted">전용 {area}㎡ · 최근 6개월 신규 전세 {newCount}건</p>

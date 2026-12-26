@@ -17,6 +17,10 @@ const RENEW_ONLY = makeRent({
   ...NO_NEW, renew_count: 1, unknown_count: 0, deals: [{ deposit: 14300, date: "2026-11-22", floor: 2, kind: "갱신" }],
 });
 
+/** 거래 목록이 있는 59㎡ 매매(중개 한 건) — 「중개 매매」라는 말은 이때만 붙는다 */
+const TRADED: Complex["area_prices"] = [{ area_m2: 59, trade_count: 1, price_min: 15000, price_max: 15000,
+  trades: [{ price: 15000, date: "2026-11-02", floor: 3, direct: false }] }];
+
 function view(overrides: Partial<Complex>, selected: number | null = 59) {
   return render(<JeonseSection complex={makeComplex({ ...REGION, ...overrides })} selected={selected} />);
 }
@@ -77,7 +81,7 @@ describe("JeonseSection", () => {
     [16000, "전세 가운데 값 1억 6,000만이 중개 매매 최저 거래 1억 5,000만보다 높아요"],
     [15000, "전세 가운데 값 1억 5,000만이 중개 매매 최저 거래 1억 5,000만과 같아요"],
   ])("사실 한 줄 — 가운데 값 %i · 매매 최저 1억 5,000만", (deposit_median, text) => {
-    view({ area_rents: [makeRent({ deposit_median })] });
+    view({ area_prices: TRADED, area_rents: [makeRent({ deposit_median })] });
     const line = screen.getByTestId("consumer-jeonse-over");
     expect(line.textContent).toBe(text);
     expect(line).toHaveClass("text-brand-orange-text");
@@ -87,7 +91,7 @@ describe("JeonseSection", () => {
   });
 
   it("사실 한 줄 — 억 단위로 떨어지면 「1억이」", () => {
-    view({ area_rents: [makeRent({ deposit_median: 10000, sale_low: 9000 })] });
+    view({ area_prices: TRADED, area_rents: [makeRent({ deposit_median: 10000, sale_low: 9000 })] });
     expect(screen.getByTestId("consumer-jeonse-over").textContent).toBe("전세 가운데 값 1억이 중개 매매 최저 거래 9,000만보다 높아요");
   });
 
@@ -96,8 +100,18 @@ describe("JeonseSection", () => {
     [20000.5, 20000, "전세 가운데 값 2억 1만이 중개 매매 최저 거래 2억보다 높아요"],
     [20000.4, 20000, "전세 가운데 값 2억이 중개 매매 최저 거래 2억과 같아요"],
   ])("사실 한 줄 — 가운데 값 %d 는 만원으로 반올림해 보인다", (deposit_median, sale_low, text) => {
-    view({ area_rents: [makeRent({ deposit_median, sale_low })] });
+    view({ area_prices: TRADED, area_rents: [makeRent({ deposit_median, sale_low })] });
     expect(screen.getByTestId("consumer-jeonse-over").textContent).toBe(text);
+  });
+
+  it("거래 목록이 있으면 「중개 매매」, 비면 직거래가 섞였을 수 있어 「매매」라고만 한다", () => {
+    const area_rents = [makeRent({ deposit_median: 16000 })];
+    const { unmount } = view({ area_prices: TRADED, area_rents });
+    expect(within(box()).getByText("전세가율 · 중개 매매 9건과 비교")).toBeInTheDocument();
+    unmount();
+    view({ area_rents });
+    expect(within(box()).getByText("전세가율 · 매매 9건과 비교")).toBeInTheDocument();
+    expect(screen.getByTestId("consumer-jeonse-over").textContent).toBe("전세 가운데 값 1억 6,000만이 매매 최저 거래 1억 5,000만보다 높아요");
   });
 
   it("사실 한 줄 — 반올림하면 같아도 원래 값이 최저보다 낮으면 줄 없음", () => {
@@ -184,7 +198,7 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
   const chips = () => within(group()).getAllByRole("button").map((b) => b.textContent);
   const pressed = () => within(group()).getAllByRole("button", { pressed: true }).map((b) => b.textContent);
   const pick = (name: string) => fireEvent.click(within(group()).getByRole("button", { name }));
-  const HINT = "최근 6개월 매매 거래가 없는 면적의 전세도 볼 수 있어요";
+  const HINT = "최근 6개월 중개 매매가 없는 면적의 전세도 볼 수 있어요";
 
   it("단추 = 위에서 고른 면적 + 매매 범위 없는 면적(신규 있는 것만 · 신규 많은 순) · 누르면 그 면적으로", () => {
     view({ area_rents: RENTS });
@@ -195,6 +209,15 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
     expect(pressed()).toEqual(["72㎡ · 신규 3건"]);
     expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 72㎡ · 최근 6개월 신규 전세 3건");
     expect(box()).toHaveTextContent("최근 6개월 같은 면적 매매 거래가 없어 이 단지 전세가율은 계산하지 않았어요");
+  });
+
+  it("직거래뿐인 면적도 단추로 고를 수 있고, 작은 글자와 상자 글이 서로 어긋나지 않는다", () => {
+    const direct72 = { area_m2: 72, trade_count: 1, price_min: null, price_max: null,
+      trades: [{ price: 9000, date: "2026-11-02", floor: 3, direct: true }] };
+    view({ area_prices: [...PRICES, direct72], area_rents: RENTS });
+    expect(screen.getByText(HINT)).toBeInTheDocument();
+    pick("72㎡ · 신규 3건");
+    expect(box()).toHaveTextContent("최근 6개월 같은 면적 매매 거래가 직거래뿐이라 이 단지 전세가율은 계산하지 않았어요");
   });
 
   it("단추 크기·색은 위 카드 면적 칩과 같다", () => {

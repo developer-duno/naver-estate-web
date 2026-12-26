@@ -92,7 +92,7 @@ def test_갱신만_있는_면적은_보증금도_전세가율도_비움(db):
 
 
 def test_기준_달_신고는_넣고_한_달_앞은_뺀다(db):
-    """매매와 같은 6개월 — 기준 달을 빼면 16,000 · 한 달 앞까지 넣으면 20,000 이라 각각 FAIL."""
+    """매매와 같은 6개월 — 기준 달을 빼면 16,000 · 한 달 앞까지 넣으면 25,000 이라 각각 FAIL."""
     from crawler.metrics_helpers import _cutoff_month
     from db.area_price_queries import AREA_PRICE_MONTHS
 

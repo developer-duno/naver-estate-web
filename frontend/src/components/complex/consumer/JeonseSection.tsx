@@ -48,15 +48,16 @@ export function hasJeonseCard(complex: Complex, selected: number | null): boolea
 }
 
 /** 전세 가운데 값이 매매 최저 이상일 때 사실 한 줄(사장님 결정 「다」) — 낮으면 없음. 금액은 줄 가운데서 끊기지 않게 묶는다.
+ *  「중개」는 거래 목록이 있을 때만 붙인다 — 목록이 비면 직거래가 섞였을 수 있다(consumer-format tradeCountText 와 같은 규칙).
  *  신고가 짝수 건이면 가운데 값에 반 만원이 나온다 — 높고 낮음은 원래 값으로 보고, 글자와 「같아요」는 만원으로 반올림한 값으로. */
-function OverLine({ median, saleLow }: { median: number; saleLow: number }) {
+function OverLine({ median, saleLow, brokered }: { median: number; saleLow: number; brokered: boolean }) {
   if (median < saleLow) return null;
   const shown = Math.round(median);
   const low = formatKoreanPrice(saleLow);
   const same = shown === saleLow;
   return (
     <p className="break-keep text-xs font-bold text-brand-orange-text" data-testid="consumer-jeonse-over">
-      전세 가운데 값 <span className="whitespace-nowrap">{withParticle(formatKoreanPrice(shown), "이", "가")}</span> 중개 매매 최저 거래{" "}
+      전세 가운데 값 <span className="whitespace-nowrap">{withParticle(formatKoreanPrice(shown), "이", "가")}</span> {brokered ? "중개 매매" : "매매"} 최저 거래{" "}
       <span className="whitespace-nowrap">{same ? withParticle(low, "과", "와") : `${low}보다`}</span> {same ? "같아요" : "높아요"}
     </p>
   );
@@ -169,8 +170,8 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
   // 구분이 비어 있는 신고는 신규일 수도 있다 — 그런 신고가 있으면 「신규로 적힌」 신고가 없다고만 말한다
   const hasUnknown = (elsewhereNew ? [rent] : rents).some((r) => (r?.unknown_count ?? 0) > 0);
   const noNewText = `${elsewhereNew ? `전용 ${area}㎡로` : "이 단지로"} 확인된 최근 6개월 ${hasUnknown ? "신규로 적힌" : "신규"} 전세 신고가 없${region ? "어 지역 값만 보여요." : "어요."}`;
-  const directOnly = (complex.area_prices?.find((a) => a.area_m2 === area)?.trades ?? []).length > 0;
-  const noSaleText = `최근 6개월 같은 면적 매매 ${directOnly ? "거래가 직거래뿐이라" : "거래가 없어"} 이 단지 전세가율은 계산하지 않았어요`;
+  const hasTrades = (complex.area_prices?.find((a) => a.area_m2 === area)?.trades ?? []).length > 0;
+  const noSaleText = `최근 6개월 같은 면적 매매 ${hasTrades ? "거래가 직거래뿐이라" : "거래가 없어"} 이 단지 전세가율은 계산하지 않았어요`;
   // 「신고가 없다」의 근거도 국토교통부 자료라 전세 신고 출처는 늘 적는다
   const source = region ? `${RENT_SOURCE} · 지역 값은 한국부동산원` : RENT_SOURCE;
 
@@ -179,7 +180,7 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
       <h2 id="consumer-jeonse" className="text-[15px] font-black text-brand-navy">전세는 얼마인가</h2>
       {options.length > 1 && (
         <div className="space-y-1.5">
-          {upper != null && <p className="text-xs text-brand-muted">최근 6개월 매매 거래가 없는 면적의 전세도 볼 수 있어요</p>}
+          {upper != null && <p className="text-xs text-brand-muted">최근 6개월 중개 매매가 없는 면적의 전세도 볼 수 있어요</p>}
           <RentAreaChips options={options} area={area} rents={rents} onSelect={setPicked} />
         </div>
       )}
@@ -198,10 +199,10 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
         <div className="bg-brand-bg rounded-[10px] p-2.5 space-y-0.5" data-testid="consumer-jeonse-box">
           {rent && rateText ? (
             <>
-              <p className="text-xs text-brand-muted">전세가율 · 매매 {rent.sale_count}건과 비교</p>
+              <p className="text-xs text-brand-muted">전세가율 · {hasTrades ? "중개 매매" : "매매"} {rent.sale_count}건과 비교</p>
               <p className="text-[22px] font-black leading-tight text-brand-navy">{rateText}</p>
               {rent.deposit_median != null && rent.sale_low != null && (
-                <OverLine median={rent.deposit_median} saleLow={rent.sale_low} />
+                <OverLine median={rent.deposit_median} saleLow={rent.sale_low} brokered={hasTrades} />
               )}
               {region && <p className="text-xs text-brand-muted">{region.name} {region.value}{period}</p>}
             </>

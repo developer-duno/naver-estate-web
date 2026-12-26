@@ -58,6 +58,7 @@ _JOB_LABEL_FALLBACK = {
     "complex_detail_APT": "아파트 단지 정보 채우기",
     "complex_detail_OPST": "오피스텔 단지 정보 채우기",
     "collect_public_trades": "정부 실거래가 받기",
+    "collect_public_rents": "정부 전세 신고 받기",
     "collect_officetel_presale": "오피스텔 청약 공고 받기",
     "collect_rental_presale": "민간임대 청약 공고 받기",
     "official_price": "정부 공시가격 받기",

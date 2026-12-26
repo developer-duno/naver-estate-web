@@ -45,6 +45,8 @@ CANCELLED_MARK = "O"
 BUILT_YEAR_GAP = 2
 # 우리 도로명 주소의 끝 "도로명 번호" — 뒤에 괄호·같은 번호가 되풀이된 꼴("효령로 327 (서초동) 327")도 읽는다
 _ROAD_ADDRESS = re.compile(r"(?:^|\s)(\S*[로길])\s+([0-9]+(?:-[0-9]+)?)(?:\s+\([^()]*\))?(?:\s+\2)?$")
+# 전월세 응답의 roadnm 은 번호까지 붙어 온다("동일로227길 86" · "세화로 12-3")
+_ROAD_NUMBER_TAIL = re.compile(r"\s+[0-9]+(?:-[0-9]+)?$")
 _PARENS = re.compile(r"\([^()]*\)")
 _COMMON_WORDS = re.compile(r"아파트|주상복합|도시형")
 _DONG_SUFFIX = re.compile(r"(?:동(?:[0-9]+가)?|읍|면|[0-9]+가)$")
@@ -96,6 +98,16 @@ def road_key_of_trade(trade: dict) -> RoadKey | None:
     if not name or not main or sub is None or safe_int(trade.get("roadNmbCd")) == 1:
         return None
     return name, main, sub
+
+
+def road_key_of_rent(rent: dict) -> RoadKey | None:
+    """전월세 신고 → 매매와 같은 열쇠. 칸 이름이 전부 소문자이고 도로명 끝에 번호가 붙어 있는 것만 다르다."""
+    return road_key_of_trade({
+        "roadNm": _ROAD_NUMBER_TAIL.sub("", str(rent.get("roadnm") or "").strip()),
+        "roadNmBonbun": rent.get("roadnmbonbun"),
+        "roadNmBubun": rent.get("roadnmbubun"),
+        "roadNmbCd": rent.get("roadnmbcd"),
+    })
 
 
 def built_year(value) -> int | None:
@@ -251,6 +263,12 @@ class SigunguMatcher:
             trade.get("aptNm") or trade.get("아파트"),
             road_key_of_trade(trade),
             built_year(trade.get("buildYear")),
+        )
+
+    def match_rent(self, rent: dict) -> tuple[str | None, str]:
+        """전월세 신고 하나 → match_trade 와 같은 답(막는 규칙도 같다). 도로명 칸 이름만 다르게 읽는다."""
+        return self._match_how(
+            rent.get("umdNm"), rent.get("aptNm"), road_key_of_rent(rent), built_year(rent.get("buildYear")),
         )
 
     def _match_how(

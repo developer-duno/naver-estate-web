@@ -52,6 +52,7 @@ JOB_WORDS: dict[str, str] = {
     "price_history": "단지 시세 기록 모으기",
     "price_backfill": "옛 시세 채워 넣기",
     "public_trade_data": "정부 실거래가 받기",
+    "public_rent_data": "정부 전세 신고 받기",
     "complex_metric": "단지 가치 점수 계산",
     "official_price": "정부 공시가격 받기",
     # 청약
@@ -122,8 +123,9 @@ _ERROR_RULES: list[tuple[re.Pattern, str | Callable[[str], str]]] = [
     # 아래 규칙·고정 문장이 받는다(원문 보존이 영문 누출 통로가 되지 않게).
     # 머리 두 가지 = "정부 실거래가 창구…"(중단·부분 실패·소급 단지/배치 문구 전부) ·
     # "N개 시군구는 못 받음…"(부분 실패인데 completed 로 끝난 회차).
+    # 전세 신고 받기(세션 581)는 같은 문장에서 머리만 "정부 전세 신고…" 다(표가 아직 없을 때 사유 포함).
     (
-        re.compile(r"^(?:정부 실거래가 창구|\d+개 시군구는 못 받음)[^A-Za-z|]*$"),
+        re.compile(r"^(?:정부 실거래가 창구|정부 전세 신고|\d+개 시군구는 못 받음)[^A-Za-z|]*$"),
         lambda text: text,
     ),
     # ── 우리 관리비 단지 연결하기(kapt_match) 문구 — 원문 그대로 (세션 426 검사관) ──

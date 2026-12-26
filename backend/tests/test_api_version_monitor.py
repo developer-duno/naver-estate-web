@@ -382,11 +382,11 @@ def test_registry_urls_match_actual_collector_modules():
     "정상"이라 보고하고 실제 수집기는 죽는다 — 감시가 오히려 안심을 파는 최악의 경우.
     """
     from crawler.emergency_api import EMERGENCY_BEDS_URL, EMERGENCY_LIST_URL
-    from crawler.public_data_api import BASE_URL
+    from crawler.public_data_api import BASE_URL, RENT_URL
 
     urls = {entry["url"] for entry in PROBE_REGISTRY}
     for actual in (
-        BASE_URL, EMERGENCY_LIST_URL, EMERGENCY_BEDS_URL,
+        BASE_URL, RENT_URL, EMERGENCY_LIST_URL, EMERGENCY_BEDS_URL,
     ):
         assert actual in urls, (
             f"수집기 모듈이 쓰는 {actual} 이 PROBE_REGISTRY 에 없다 — "
@@ -603,16 +603,17 @@ def test_probe_failure_before_job_recorded_still_raises():
         probe_api_versions()
 
 
-def test_registry_covers_all_ten_endpoints():
-    """감시 대상 총 10종 (apis.data.go.kr 7 + odcloud 3) — 누락 시 사각지대.
+def test_registry_covers_all_eleven_endpoints():
+    """감시 대상 총 11종 (apis.data.go.kr 8 + odcloud 3) — 누락 시 사각지대.
 
     세션 417: 응급실 실시간 가용병상 op 추가(병상 수를 이 op 에서만 받는다) 12 → 13.
     에어코리아 2종(근접 측정소·실시간 대기질)은 실시간 수집 폐지(#675)로 호출처가 없어 뺐다 13 → 11.
     세션 473: 경찰청 범죄통계(odcloud 3074462)는 범죄 점수 잡을 내려 호출처가 없어 뺐다 11 → 10.
+    세션 581: 정부 전세 신고 받기가 쓰는 아파트 전월세 창구를 더했다 10 → 11.
     """
     urls = {entry["url"] for entry in PROBE_REGISTRY}
     assert len(PROBE_REGISTRY) == len(urls), "레지스트리에 중복 URL 이 있다"
-    assert len(PROBE_REGISTRY) == 10, f"감시 대상이 10종이 아님: {len(PROBE_REGISTRY)}"
+    assert len(PROBE_REGISTRY) == 11, f"감시 대상이 11종이 아님: {len(PROBE_REGISTRY)}"
     assert sum(1 for e in PROBE_REGISTRY if e.get("flavor") == FLAVOR_ODCLOUD) == 3
 
 

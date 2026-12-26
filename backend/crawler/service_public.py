@@ -6,6 +6,8 @@ E. 국토교통부 아파트 매매 실거래가 API → complex_price_history �
 import logging
 import os
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from crawler.public_trade_match import (  # _strip_n_danji = 옛 시험 import 보존
@@ -208,7 +210,15 @@ def _cleanup_sigungu_stale_area_rows(
 PUBLIC_TRADE_ABORT_AFTER_SIGUNGU = 5
 BACKFILL_ABORT_AFTER_COMPLEXES = 3
 
-_QUOTA_WORDS = "정부 실거래가 창구가 하루 요청 한도 초과라고 답해"
+_TRADE_LABEL = "정부 실거래가"
+_SHARED_WITH = "미분양 사이트"  # 이 창구의 하루 한도를 같이 쓰는 곳(알림·로그 문구)
+
+
+def _quota_words(label: str) -> str:
+    return f"{label} 창구가 하루 요청 한도 초과라고 답해"
+
+
+_QUOTA_WORDS = _quota_words(_TRADE_LABEL)
 
 # 창구 남은 횟수 알림의 여유분 — 1,000건 넘는 달은 여러 쪽으로 나뉘어 예상(시군구×달)보다
 # 많이 쓴다. 남은 횟수가 "예상 + 여유"보다 적으면 알린다(사장님 결정 2026-09-27, 주간 문턱 7,072).
@@ -236,7 +246,10 @@ def _fmt_remaining(rl: dict | None) -> str:
     return f"{rl['remaining']:,}/{rl['limit']:,}"
 
 
-def _alert_if_short(job_type: str, rl: dict, expected: int, upper_bound: bool) -> None:
+def _alert_if_short(
+    job_type: str, rl: dict, expected: int, upper_bound: bool, label: str = _TRADE_LABEL,
+    shared_with: str = _SHARED_WITH,
+) -> None:
     """창구 남은 횟수가 이번 회차 예상 호출 수 + 여유(_REMAINING_MARGIN)보다 적으면
     경고 로그 + 텔레그램 1건 (세션 421, 여유는 세션 422)."""
     from crawler.plain_words import job_words
@@ -248,27 +261,27 @@ def _alert_if_short(job_type: str, rl: dict, expected: int, upper_bound: bool) -
         limit_part = f"(하루 한도 {limit:,}번)" if limit else ""
         if remaining == 0:
             text = (
-                f"[서버 알림] 정부 실거래가 창구의 오늘 남은 횟수가 0번이라 "
+                f"[서버 알림] {label} 창구의 오늘 남은 횟수가 0번이라 "
                 f"이번 회차({job_words(job_type)})는 곧바로 멈춰요{limit_part}. "
-                "이 창구는 미분양 사이트와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
+                f"이 창구는 {shared_with}와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
             )
         else:
             need = "최대 약" if upper_bound else "약"
             text = (
-                f"[서버 알림] 정부 실거래가 창구의 오늘 남은 횟수가 {remaining:,}번뿐이에요{limit_part}. "
+                f"[서버 알림] {label} 창구의 오늘 남은 횟수가 {remaining:,}번뿐이에요{limit_part}. "
                 f"이번 회차({job_words(job_type)})는 {need} {expected:,}번이 필요해 도중에 멈출 수 있어요. "
-                "이 창구는 미분양 사이트와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
+                f"이 창구는 {shared_with}와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
             )
         logger.warning(
-            "[정부 실거래가] 창구 남은 횟수 부족: %s, 이번 회차 예상 %s%s번 (여유 %s 포함 문턱 %s번)",
-            _fmt_remaining(rl), "최대 " if upper_bound else "", f"{expected:,}",
+            "[%s] 창구 남은 횟수 부족: %s, 이번 회차 예상 %s%s번 (여유 %s 포함 문턱 %s번)",
+            label, _fmt_remaining(rl), "최대 " if upper_bound else "", f"{expected:,}",
             f"{_REMAINING_MARGIN:,}", f"{threshold:,}",
         )
         try:
             from services.telegram import send_telegram
             send_telegram(text)
         except Exception as e:  # 알림 실패로 수집을 멈추지 않는다
-            logger.warning("[정부 실거래가] 남은 횟수 알림 발송 실패: %s", type(e).__name__)
+            logger.warning("[%s] 남은 횟수 알림 발송 실패: %s", label, type(e).__name__)
 
 
 class _RemainingWatch:
@@ -279,8 +292,12 @@ class _RemainingWatch:
     관리자 화면 사유 칸이라 넣지 않는다.
     """
 
-    def __init__(self, api, job_type: str, upper_bound: bool):
+    def __init__(
+        self, api, job_type: str, upper_bound: bool, label: str = _TRADE_LABEL, shared_with: str = _SHARED_WITH,
+    ):
         self._api = api
+        self._label = label
+        self._shared_with = shared_with
         self._job_type = job_type
         self._upper_bound = upper_bound
         self._started_at = datetime.now(timezone.utc)
@@ -302,15 +319,68 @@ class _RemainingWatch:
             return
         self.start = rl
         if self.expected is not None:
-            _alert_if_short(self._job_type, rl, self.expected, self._upper_bound)
+            _alert_if_short(
+                self._job_type, rl, self.expected, self._upper_bound, self._label, self._shared_with,
+            )
 
     def log_end(self) -> None:
         from crawler.plain_words import job_words
 
         logger.info(
-            "[%s] 창구 남은 횟수: 시작 %s → 끝 %s (이 창구는 미분양 사이트와 같이 씁니다)",
-            job_words(self._job_type), _fmt_remaining(self.start), _fmt_remaining(self._fresh()),
+            "[%s] 창구 남은 횟수: 시작 %s → 끝 %s (이 창구는 %s와 같이 씁니다)",
+            job_words(self._job_type), _fmt_remaining(self.start), _fmt_remaining(self._fresh()), self._shared_with,
         )
+
+
+@dataclass(frozen=True)
+class WeeklyKind:
+    """매매 주간 수집과 전세 주간 수집이 서로 다른 것만 모은 것 (세션 581).
+
+    나머지 — 재개·실패 세기·연속 실패 중단·정리하는 조건·체크포인트·마감 문구 — 는 _collect_weekly 하나가 같이 쓴다.
+    save_month·cleanup·summary 의 Counter 는 이번 회차에 센 수(잡마다 이름은 자유)다.
+    """
+
+    job_type: str
+    label: str      # 로그 머리·사유 문구("정부 실거래가")
+    run_name: str   # 회차 로그("공공데이터 수집")
+    months: int
+    api: type       # PublicDataAPI 또는 그 하위 클래스
+    save_month: Callable  # (db, matcher, deal_ymd, items, counts) → 저장한 줄 수
+    cleanup: Callable     # (db, sigungu_cd, complex_nos, months, started_at, counts) → None
+    summary: Callable[[Counter], str]  # 정리·저장 수 한 줄(끝 로그)
+    blocked: Callable | None = None  # (db) → 창구를 부르기 전에 멈출 까닭 또는 None
+    shared_with: str = _SHARED_WITH  # 이 창구의 하루 한도를 같이 쓰는 곳
+
+
+def _save_trade_month(db, matcher, deal_ymd: str, trades: list[dict], counts: Counter) -> int:
+    written = 0
+    # 단지별로 모은 가격 → 월별 min/max/avg 1줄(여러 국토부 이름이 한 단지로 모이면 합친다)
+    for complex_no, prices in matcher.aggregate(trades).items():
+        _upsert_price_history(
+            db,
+            complex_no=complex_no,
+            trade_type="A1",
+            area_no=None,
+            price_upper=max(prices),
+            price_lower=min(prices),
+            price_avg=round(sum(prices) / len(prices)),
+            base_month=deal_ymd,
+        )
+        written += 1
+    # 세션 474 B27: 같은 거래를 전용면적 묶음(정수 ㎡)별로 한 번 더 묶어 면적별 표에 저장(옛 줄은 그대로)
+    # 세션 479 B29: 거래 하나하나(가격·거래일·층·거래방식)도 같이 싣는다
+    for complex_no, by_area in matcher.aggregate_trades_by_area(trades).items():
+        for area_m2, area_trades in by_area.items():
+            _upsert_area_stats(
+                db, complex_no, deal_ymd, area_m2, [t["p"] for t in area_trades], trades=area_trades,
+            )
+    return written
+
+
+def _cleanup_trade(db, sigungu_cd: str, complex_nos: list[str], months: list[str], started_at, counts: Counter) -> None:
+    counts["stale"] += _cleanup_sigungu_stale_rows(db, sigungu_cd, complex_nos, months, started_at)
+    # 면적별 줄도 같은 단지·같은 달·같은 시각 기준으로(세션 474 B27)
+    counts["area_stale"] += _cleanup_sigungu_stale_area_rows(db, sigungu_cd, complex_nos, months, started_at)
 
 
 def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | None = None):
@@ -319,15 +389,36 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
     국토교통부 API에서 시군구별 실거래가를 가져와 기존 단지에 매칭 후 저장.
     IP 차단 우려 없이 네이버 시세 데이터를 보완한다.
     """
+    # lazy import — import chain 실패 방지
+    from crawler.public_data_api import PublicDataAPI
+
+    _collect_weekly(
+        WeeklyKind(
+            job_type="public_trade_data",
+            label=_TRADE_LABEL,
+            run_name="공공데이터 수집",
+            months=24,  # 최근 24개월 (차트 분별력 확보, 일일 한도 10,000회 충분)
+            api=PublicDataAPI,
+            save_month=_save_trade_month,
+            cleanup=_cleanup_trade,
+            summary=lambda c: f"이번에 짝이 안 된 옛 줄 {c['stale']}개 정리 · 면적별 옛 줄 {c['area_stale']}개 정리",
+        ),
+        batch_size, scheduler_job_id,
+    )
+
+
+def _collect_weekly(kind: WeeklyKind, batch_size: int, scheduler_job_id: str | None) -> None:
+    """시군구 × 최근 달을 창구에서 받아 단지에 붙여 저장하는 주간 회차 하나 (매매·전세 공용)."""
+    label = kind.label
     api_key = os.getenv("PUBLIC_DATA_API_KEY")
     if not api_key:
-        logger.info("정부 실거래가 열쇠가 설정돼 있지 않아 건너뜀 — 공공데이터 수집")
+        logger.info("%s 열쇠가 설정돼 있지 않아 건너뜀 — %s", label, kind.run_name)
         if scheduler_job_id:
             db = SessionLocal()
             job = CrawlJob(
-                job_type="public_trade_data", scheduler_job_id=scheduler_job_id,
+                job_type=kind.job_type, scheduler_job_id=scheduler_job_id,
                 status="cancelled", started_at=utcnow(), completed_at=utcnow(),
-                error_message="정부 실거래가 열쇠가 설정돼 있지 않아 건너뜀",
+                error_message=f"{label} 열쇠가 설정돼 있지 않아 건너뜀",
             )
             db.add(job)
             db.commit()
@@ -335,11 +426,11 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
         return
 
     # lazy import — import chain 실패 방지
-    from crawler.public_data_api import PublicDataAPI
     from crawler.public_trade_match import SigunguMatcher
 
-    PublicDataAPI.clear_trade_cache()  # 지난 회차(소급 포함)가 받아 둔 달을 재사용하지 않는다(세션 422)
-    PublicDataAPI.reset_transient_retry_budget()  # 잠깐 오류 재시도 몫도 회차마다 새로(B47)
+    api = kind.api
+    api.clear_trade_cache()  # 지난 회차(소급 포함)가 받아 둔 달을 재사용하지 않는다(세션 422)
+    api.reset_transient_retry_budget()  # 잠깐 오류 재시도 몫도 회차마다 새로(B47)
     db = SessionLocal()
 
     # 재개(resume) — 직전 실행이 중단(failed/cancelled)됐다면 그 체크포인트를 이어받는다.
@@ -362,7 +453,7 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
     recent_stopped_jobs = (
         db.query(CrawlJob)
         .filter(
-            CrawlJob.job_type == "public_trade_data",
+            CrawlJob.job_type == kind.job_type,
             CrawlJob.status.in_(["failed", "cancelled"]),
             CrawlJob.started_at >= resume_cutoff,
         )
@@ -374,11 +465,13 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
         prev_state = _checkpoint.load(db, prev_job.id)
         if prev_state and prev_state.get("done_codes"):
             done_codes = set(prev_state["done_codes"])
-            logger.info("공공데이터 수집 재개: 이전 job %d 에서 %d개 시군구 완료분 이어받음", prev_job.id, len(done_codes))
+            logger.info(
+                "%s 재개: 이전 job %d 에서 %d개 시군구 완료분 이어받음", kind.run_name, prev_job.id, len(done_codes),
+            )
             break
 
     job = CrawlJob(
-        job_type="public_trade_data", scheduler_job_id=scheduler_job_id, status="running", started_at=utcnow()
+        job_type=kind.job_type, scheduler_job_id=scheduler_job_id, status="running", started_at=utcnow()
     )
     # 옛 줄 정리 기준 시각(UTC aware) — commit 뒤 ORM 재조회 없이 그대로 쓴다(세션 469)
     run_started_at = job.started_at
@@ -387,14 +480,23 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
     job_id = job.id  # except 에서 깨진 세션의 ORM 속성 접근 피하기 위해 미리 확보
     # upper_bound=False: 주간은 (시군구, 달) 조합이 겹치지 않아 캐시로 줄 몫이 없고, 여러 쪽 달은
     # 더 쓰므로 예상은 상한이 아니라 하한 쪽이다 — "약" 표현, 초과분은 여유 1,000 이 덮는다(세션 422)
-    watch = _RemainingWatch(PublicDataAPI, "public_trade_data", upper_bound=False)
+    watch = _RemainingWatch(api, kind.job_type, upper_bound=False, label=label, shared_with=kind.shared_with)
 
     try:
-        # 수집 대상 월: 최근 24개월 (차트 분별력 확보, 일일 한도 10,000회 충분)
+        blocked_by = kind.blocked(db) if kind.blocked else None
+        if blocked_by:
+            job.status = "failed"
+            job.error_message = blocked_by
+            job.completed_at = utcnow()
+            db.commit()
+            logger.warning("%s 시작 못 함: %s", kind.run_name, blocked_by)
+            return
+
+        # 수집 대상 월: 최근 kind.months 개월
         # 세션 421: 30일 간격 계산이 2월(28일)을 건너뛰던 결함 수정 — 달력 달 기준.
         from datetime import date
         today = date.today()
-        months = _recent_months(today, 24)
+        months = _recent_months(today, kind.months)
 
         # DB에서 고유 시군구코드 추출 (cortar_no 앞 5자리)
         from sqlalchemy import func
@@ -412,18 +514,17 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
         remaining_codes = [c for c in sigungu_codes if c not in done_codes]
         if done_codes:
             logger.info(
-                "공공데이터 수집 시작: %d개 시군구 중 %d개 남음 (재개, %d개월)",
-                len(sigungu_codes), len(remaining_codes), len(months),
+                "%s 시작: %d개 시군구 중 %d개 남음 (재개, %d개월)",
+                kind.run_name, len(sigungu_codes), len(remaining_codes), len(months),
             )
         else:
-            logger.info("공공데이터 수집 시작: %d개 시군구 x %d개월", len(sigungu_codes), len(months))
+            logger.info("%s 시작: %d개 시군구 x %d개월", kind.run_name, len(sigungu_codes), len(months))
         # 이번 회차가 요청할 (시군구, 월) 조합 수 — 체크포인트로 끝난 시군구는 뺀 실제 반복 대상
         watch.expected = len(remaining_codes) * len(months)
 
         processed = 0
         matched = 0
-        stale_deleted = 0       # 이번에 짝이 안 된 옛 정부 줄을 지운 수(세션 469)
-        area_stale_deleted = 0  # 이번에 안 쓰인 면적별 줄을 지운 수(세션 474 F7)
+        counts: Counter[str] = Counter()  # 정리한 옛 줄 수 등 잡마다 따로 세는 것(끝 로그용, 세션 469·474 F7·581)
         match_counts: Counter[str] = Counter()  # 거래가 어떻게 붙었나(이름·도로명·서로 다름·못 붙임, 세션 581)
         area_unreadable = 0     # 짝은 됐는데 전용면적을 못 읽어 면적별 표에서 뺀 거래 수(세션 474 F7)
         ok_sigungu = 0         # 이번 회차에 끝까지 받은 시군구 수
@@ -447,7 +548,7 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
             # 공시가격(V-WORLD)은 여전히 옛 코드라 to_vworld_cortar 로 번역한다 — 이 경로와 다르다.
             fetch_failed = False
             for deal_ymd in months:
-                trades = PublicDataAPI.get_all_apt_trades(sigungu_cd, deal_ymd)
+                trades = api.get_all_apt_trades(sigungu_cd, deal_ymd)
                 watch.observe()
                 if trades is None:
                     # 호출 실패 ≠ 거래 없는 달. 남은 달은 시도하지 않고 이 시군구를 실패로 센다.
@@ -457,62 +558,37 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
                     continue  # 정상 응답인데 거래가 없는 달 — 옛 줄도 그대로 둔다
                 traded_months.append(deal_ymd)
 
-                # 단지별로 모은 가격 → 월별 min/max/avg 1줄(여러 국토부 이름이 한 단지로 모이면 합친다)
-                for complex_no, prices in matcher.aggregate(trades).items():
-                    _upsert_price_history(
-                        db,
-                        complex_no=complex_no,
-                        trade_type="A1",
-                        area_no=None,
-                        price_upper=max(prices),
-                        price_lower=min(prices),
-                        price_avg=round(sum(prices) / len(prices)),
-                        base_month=deal_ymd,
-                    )
-                    matched += 1
-                    sigungu_written += 1
-                # 세션 474 B27: 같은 거래를 전용면적 묶음(정수 ㎡)별로 한 번 더 묶어 면적별 표에 저장(옛 줄은 그대로)
-                # 세션 479 B29: 거래 하나하나(가격·거래일·층·거래방식)도 같이 싣는다
-                for complex_no, by_area in matcher.aggregate_trades_by_area(trades).items():
-                    for area_m2, area_trades in by_area.items():
-                        _upsert_area_stats(
-                            db, complex_no, deal_ymd, area_m2, [t["p"] for t in area_trades], trades=area_trades,
-                        )
-
+                written = kind.save_month(db, matcher, deal_ymd, trades, counts)
+                matched += written
+                sigungu_written += written
                 processed += len(trades)
 
             area_unreadable += matcher.area_unreadable  # 이 시군구 matcher 누적(세션 474 F7)
             match_counts += matcher.match_counts
             if fetch_failed:
                 # done_codes 에 넣지 않는다 — 다음 회차(재개 포함)가 이 시군구를 다시 받는다.
-                kind = PublicDataAPI.last_failure_kind() or "other"
-                any_quota = any_quota or kind == "quota"
+                failure = api.last_failure_kind() or "other"
+                any_quota = any_quota or failure == "quota"
                 failed_sigungu += 1
                 consecutive_failed += 1
                 logger.warning(
-                    "공공데이터 수집: 시군구 %s 호출 실패(%s) — 연속 %d개",
-                    sigungu_cd, kind, consecutive_failed,
+                    "%s: 시군구 %s 호출 실패(%s) — 연속 %d개",
+                    kind.run_name, sigungu_cd, failure, consecutive_failed,
                 )
                 if consecutive_failed >= PUBLIC_TRADE_ABORT_AFTER_SIGUNGU:
-                    aborted_kind = kind
+                    aborted_kind = failure
                     break
                 continue
 
-            # 세션 469: 24달을 모두 받았으니 이번에 다시 안 쓰인 옛 정부 줄을 지운다 — 거래가 온 달만,
+            # 세션 469: 달을 모두 받았으니 이번에 다시 안 쓰인 옛 정부 줄을 지운다 — 거래가 온 달만,
             # 짝이 될 수 있는 단지(+오피스텔)만, 지울 줄이 보유의 절반을 넘으면 건너뜀. 이 시군구에서
             # 한 줄도 못 붙였으면 이름 규칙이 통째로 어긋난 날일 수 있어 차트를 비우지 않는다.
             if sigungu_written > 0:
-                stale_deleted += _cleanup_sigungu_stale_rows(
-                    db, sigungu_cd, matcher.cleanup_complex_nos, traded_months, run_started_at,
-                )
-                # 면적별 줄도 같은 단지·같은 달·같은 시각 기준으로(세션 474 B27)
-                area_stale_deleted += _cleanup_sigungu_stale_area_rows(
-                    db, sigungu_cd, matcher.cleanup_complex_nos, traded_months, run_started_at,
-                )
+                kind.cleanup(db, sigungu_cd, matcher.cleanup_complex_nos, traded_months, run_started_at, counts)
             else:
                 # 거래가 왔고 짝이 될 단지도 있는데 0줄이면 이상 신호(WARNING), 그 밖(거래 0·후보 0)은 평범(INFO)
                 level = logging.WARNING if traded_months and matcher.has_apt_candidates else logging.INFO
-                logger.log(level, "[정부 실거래가] 시군구 %s 는 이번에 붙인 줄이 없어 옛 줄을 정리하지 않음", sigungu_cd)
+                logger.log(level, f"[{label}] 시군구 %s 는 이번에 붙인 줄이 없어 옛 줄을 정리하지 않음", sigungu_cd)
             consecutive_failed = 0
             ok_sigungu += 1
             done_codes.add(sigungu_cd)
@@ -523,16 +599,13 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
             if _checkpoint.should_save(i + 1):
                 db.commit()
                 _checkpoint.save(db, job.id, {"done_codes": sorted(done_codes), "total": len(sigungu_codes)})
-                logger.info("공공데이터 수집 중간 저장: %d/%d 시군구 완료", len(done_codes), len(sigungu_codes))
+                logger.info("%s 중간 저장: %d/%d 시군구 완료", kind.run_name, len(done_codes), len(sigungu_codes))
 
         # 성공·실패 마감 모두에 남도록 마감 분기 앞에서 한 줄(알림·사유 칸 아님 — 세션 469)
+        logger.info("[%s] %s · 면적 못 읽음 %d건", label, kind.summary(counts), area_unreadable)
         logger.info(
-            "[정부 실거래가] 이번에 짝이 안 된 옛 줄 %d개 정리 · 면적별 옛 줄 %d개 정리 · 면적 못 읽음 %d건",
-            stale_deleted, area_stale_deleted, area_unreadable,
-        )
-        logger.info(
-            "[정부 실거래가] 거래 짝짓기: 이름으로 %d · 도로명으로 %d · 서로 달라 안 붙임 %d · 못 붙임 %d",
-            match_counts[BY_NAME], match_counts[BY_ROAD], match_counts[CONFLICT], match_counts[UNMATCHED],
+            "[%s] 거래 짝짓기: 이름으로 %d · 도로명으로 %d · 서로 달라 안 붙임 %d · 못 붙임 %d",
+            label, match_counts[BY_NAME], match_counts[BY_ROAD], match_counts[CONFLICT], match_counts[UNMATCHED],
         )
 
         job.total_items = processed
@@ -548,15 +621,15 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
                 # 중단 직전 실패만이 아니라 이번 회차에 한도 초과가 한 번이라도 있었으면
                 # 한도 문구 — 한도 뒤에 다른 실패가 섞여 끝나도 원인을 가리지 않는다(L2).
                 head = (
-                    _QUOTA_WORDS if any_quota
-                    else f"정부 실거래가 창구 호출이 시군구 {PUBLIC_TRADE_ABORT_AFTER_SIGUNGU}곳 연속 실패해"
+                    _quota_words(label) if any_quota
+                    else f"{label} 창구 호출이 시군구 {PUBLIC_TRADE_ABORT_AFTER_SIGUNGU}곳 연속 실패해"
                 )
                 message = (
                     f"{head} {len(done_codes)}/{len(sigungu_codes)}개 시군구까지만 받고 중단"
                     " — 다음 회차가 다시 받아요"
                 )
             else:
-                head = _QUOTA_WORDS if any_quota else "정부 실거래가 창구 호출이 실패해"
+                head = _quota_words(label) if any_quota else f"{label} 창구 호출이 실패해"
                 message = (
                     f"{head} {failed_sigungu}개 시군구를 못 받음(받은 곳 {ok_sigungu}개)"
                     " — 다음 회차가 다시 받아요"
@@ -566,7 +639,7 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
             job.status = "failed"
             job.error_message = message
             db.commit()
-            logger.warning("공공데이터 수집 실패 마감: %s (%d건 처리, %d건 매칭)", message, processed, matched)
+            logger.warning("%s 실패 마감: %s (%d건 처리, %d건 매칭)", kind.run_name, message, processed, matched)
             return
 
         job.status = "completed"
@@ -575,8 +648,8 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
         db.commit()
         _checkpoint.delete(db, job.id)
         logger.info(
-            "공공데이터 수집 완료: %d건 처리, %d건 매칭, 못 받은 시군구 %d개",
-            processed, matched, failed_sigungu,
+            "%s 완료: %d건 처리, %d건 매칭, 못 받은 시군구 %d개",
+            kind.run_name, processed, matched, failed_sigungu,
         )
 
     except Exception as e:
@@ -587,11 +660,11 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
             db.commit()
         except Exception:
             fail_job_safely(job_id, str(e))  # 연결 끊김 대비 새 세션 보장 (세션 266)
-        logger.exception("공공데이터 수집 실패")
+        logger.exception("%s 실패", kind.run_name)
     finally:
         # 첫 줄 — 아래 close/log_end 가 던져도 받은 거래 수십만 건은 반납된다(세션 422)
-        PublicDataAPI.clear_trade_cache()
-        PublicDataAPI.log_transient_retries()
+        api.clear_trade_cache()
+        api.log_transient_retries()
         db.close()
         watch.log_end()  # DB 를 닫은 뒤 — 로그가 실패해도 연결은 이미 반납됐다(세션 422)
 

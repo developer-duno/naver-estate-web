@@ -257,6 +257,33 @@ def main() -> int:
             bad.append(f"빠진 말:{must}")
     results.append(("⑫-3 실거래가 창구 남은 횟수 0번", msg, bad))
 
+    # ⑫-4·5: 전세 신고 받기(세션 581) — 같은 알림에서 창구 이름만 다르다 + 표가 아직 없을 때의 실패 알림.
+    import crawler.service_public_rent as sr
+
+    with patch("services.telegram.send_telegram") as tg:
+        sp._alert_if_short(
+            "public_rent_data", {"remaining": 1200, "limit": 10000, "at": now}, 1518, False, sr._LABEL, sr._SHARED_WITH,
+        )
+    msg = tg.call_args[0][0] if tg.call_args else ""
+    bad = check("", msg) + check_no_english_word(msg)
+    for must in ("정부 전세 신고 창구", "정부 전세 신고 받기", "1,200번", "약 1,518번", "[서버 알림]", "코스피 보고서"):
+        if must not in msg:
+            bad.append(f"빠진 말:{must}")
+    if "실거래가" in msg:
+        bad.append("매매 창구 이름이 섞임")
+    results.append(("⑫-4 전세 신고 창구 남은 횟수 부족", msg, bad))
+
+    msg = format_issue_message(
+        "crawl_failed",
+        {"job_type": "public_rent_data", "count": 1, "error": sr._NO_TABLE_WORDS, "processed": 0, "total": 0},
+        event="new", header_ctx={"active_count": 1, "now": now},
+    )
+    bad = check("", msg)
+    for must in ("정부 전세 신고 받기", sr._NO_TABLE_WORDS):
+        if must not in msg:
+            bad.append(f"빠진 말:{must}")
+    results.append(("⑫-5 전세 신고 표가 아직 없음", msg, bad))
+
     # ── 13. services.opinion_alert — 새 의견 알림 + 시간당 20통 넘을 때 "잠시 멈춤" (세션 433) ──
     #
     # 손님 글이 그대로 들어가는 창구라 평문(parse_mode=None)·줄바꿈 접기·이메일 가림까지 본다.

@@ -33,3 +33,4 @@ from crawler.service_public import (  # noqa: F401
     backfill_price_batch,
     collect_public_trade_data,
 )
+from crawler.service_public_rent import collect_public_rent_data  # noqa: F401

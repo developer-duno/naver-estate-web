@@ -8,8 +8,9 @@ import logging
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from crawler.public_rent_match import RENT_NEW, RENT_RENEW
 from crawler.utils import CheckpointManager
-from db.models import ComplexAreaTradeStat, ComplexPriceHistory
+from db.models import ComplexAreaRentStat, ComplexAreaTradeStat, ComplexPriceHistory
 from utils import utcnow
 
 logger = logging.getLogger(__name__)
@@ -165,4 +166,29 @@ def _upsert_area_stats(
     if trades is not None:
         set_["trades"] = stmt.excluded.trades
     stmt = stmt.on_conflict_do_update(index_elements=["complex_no", "base_month", "area_m2"], set_=set_)
+    db.execute(stmt)
+
+
+def _upsert_area_rent_stats(db: Session, complex_no: str, base_month: str, area_m2: int, deals: list[dict]):
+    """면적별 정부 전세 신고 한 줄 upsert — 단지·계약 달·면적 묶음(정수 ㎡) (V077, 세션 581).
+
+    deals = crawler/public_rent_match.py rents_by_area 가 만든 신고 목록(순서 그대로 저장). 구분("t")으로 세 가지 수를
+    세고, 신규만 보증금 목록에 담는다. recorded_at 을 지금으로 새로 찍어 회차 뒤 정리에서 남는다.
+    """
+    kinds = [d["t"] for d in deals]
+    stmt = pg_insert(ComplexAreaRentStat).values(
+        complex_no=complex_no,
+        base_month=base_month,
+        area_m2=int(area_m2),
+        new_count=kinds.count(RENT_NEW),
+        renew_count=kinds.count(RENT_RENEW),
+        unknown_count=kinds.count(None),
+        deposits_new=sorted(d["p"] for d in deals if d["t"] == RENT_NEW),
+        deals=list(deals),
+        recorded_at=utcnow(),
+    )
+    keys = ["complex_no", "base_month", "area_m2"]
+    stmt = stmt.on_conflict_do_update(
+        index_elements=keys, set_={c.name: c for c in stmt.excluded if c.name not in keys},
+    )
     db.execute(stmt)

@@ -83,6 +83,11 @@ PROBE_REGISTRY: list[dict] = [
         "name": "국토교통부 아파트 매매 실거래가",
         "url": "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
     },
+    # crawler/public_data_api.py RENT_URL (세션 581 — 정부 전세 신고 받기)
+    {
+        "name": "국토교통부 아파트 전월세 실거래가",
+        "url": "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent",
+    },
     # crawler/emergency_api.py EMERGENCY_LIST_URL
     {
         "name": "응급의료기관 목록",

@@ -71,6 +71,7 @@ SCHEDULER_JOB_META: dict[str, dict] = {
     "popular_1430": {"name": "자주 보는 단지 미리 갱신 14:45", "schedule": "매일 14:45", "env": "POPULAR_CRAWL_ENABLED", "env_default": "true", "source": _NAVER_SOURCE},
     "popular_1900": {"name": "자주 보는 단지 미리 갱신 19:15", "schedule": "매일 19:15", "env": "POPULAR_CRAWL_ENABLED", "env_default": "true", "source": _NAVER_SOURCE},
     "collect_public_trades": {"name": "정부 실거래가 받기", "schedule": "주 1회 토요일 05:00", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "국토교통부 아파트 매매 실거래가"}},
+    "collect_public_rents": {"name": "정부 전세 신고 받기", "schedule": "주 1회 일요일 05:00", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "국토교통부 아파트 전월세 실거래가"}},
     "collect_officetel_presale": {"name": "오피스텔 청약 공고 받기", "schedule": "주 1회 월요일 05:00", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "청약홈 오피스텔·민간임대 분양정보 (ApplyhomeInfoDetailSvc/v1)"}},
     "collect_rental_presale": {"name": "민간임대 청약 공고 받기", "schedule": "주 1회 월요일 05:30", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "청약홈 오피스텔·민간임대 분양정보 (ApplyhomeInfoDetailSvc/v1)"}},
     "official_price": {"name": "정부 공시가격 받기", "schedule": "매월 15일 06:30", "env": "OFFICIAL_PRICE_ENABLED", "source": _VWORLD_OFFICIAL_PRICE_SOURCE},

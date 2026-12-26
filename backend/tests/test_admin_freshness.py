@@ -5,6 +5,7 @@
 from datetime import date, datetime, timedelta, timezone
 
 import jwt
+import pytest
 
 from db.mb_models import MBTrade, OfficetelPresaleSchedule, RentalScheduleOfficial
 from db.models import Article, Complex, ComplexOfficialPrice, CrawlJob, RegionStats, UserProfile
@@ -45,7 +46,7 @@ def test_freshness_empty_db_unknown(client, db):
     res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
     assert res.status_code == 200
     body = res.json()
-    assert len(body["items"]) == 17  # 세션 359 신규 8종 + V051 K-apt 2종(단지매칭·관리비) 편입 − 세션604 대기질
+    assert len(body["items"]) == 18  # 세션 359 신규 8종 + V051 K-apt 2종(단지매칭·관리비) 편입 − 세션604 대기질 + 세션 581 전세 신고
     for item in body["items"]:
         assert item["count"] == 0
         assert item["last_updated"] is None
@@ -97,6 +98,30 @@ def test_freshness_status_yellow_boundary(client, db):
     item = _get_item(res.json()["items"], "complexes")
     # 15일 / 7일 = 2.14x → yellow (1.5x ~ 3x)
     assert item["status"] == "yellow", item
+
+
+@pytest.mark.parametrize("today", [
+    {"status": "completed", "processed_items": 0},   # 창구가 빈 응답만 준 회차
+    {"status": "failed", "processed_items": 40},     # 조금 저장하고 실패한 회차
+])
+def test_public_rents_는_저장이_있는_정상_회차만_센다(client, db, today):
+    """전세 신고 카드(주 1회): 22일 전 정상 회차 뒤 오늘 0건·실패 회차가 있어도 빨강 그대로(세션 581)."""
+    _make_admin(db)
+    now = datetime.now(timezone.utc)
+    good = now - timedelta(days=22)
+    db.add_all([
+        CrawlJob(job_type="public_rent_data", scheduler_job_id="collect_public_rents", status="completed",
+                 processed_items=1200, started_at=good, completed_at=good),
+        CrawlJob(job_type="public_rent_data", scheduler_job_id="collect_public_rents",
+                 started_at=now, completed_at=now, **today),
+    ])
+    db.commit()
+
+    res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
+    item = _get_item(res.json()["items"], "public_rents")
+    assert item["status"] == "red", item
+    assert item["count"] == 1200
+    assert item["last_updated"].startswith(good.date().isoformat())
 
 
 # ── public_trades = mibunyang 외부 월간 테이블 (거짓경보 회귀 가드, 세션 343) ──
@@ -418,6 +443,7 @@ def test_freshness_response_schema(client, db):
         "complex_detail_apt", "complex_detail_opst",
         # V051: K-apt 관리비 연동 2종
         "kapt_match", "kapt_costs",
+        "public_rents",  # 세션 581 정부 전세 신고
     }
     assert keys == expected_keys
     for item in body["items"]:

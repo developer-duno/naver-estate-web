@@ -115,6 +115,17 @@ FRESHNESS_ITEMS: list[dict] = [
         "new_rows_expected": False,
     },
     {
+        # 정부 전세 신고(세션 581). 창구가 조용히 빈 응답만 주면 completed 로 끝나므로 카드로 지킨다 — 한 줄이라도
+        # 저장한 completed 회차의 끝난 시각만 본다(0건 회차는 안 셈). 새 표가 아직 없어도 카드 전체가 깨지지 않게 표가 아니라
+        # 작업 기록(CrawlJob)을 본다 — 첫 정상 회차 전에는 "알 수 없음".
+        "key": "public_rents",
+        "label": "정부 전세 신고",
+        "expected_interval_seconds": 86400 * 7,  # 주간(일요일 05:00)
+        "scheduler_job_id": "collect_public_rents",
+        "new_rows_kind": None,
+        "new_rows_expected": False,
+    },
+    {
         "key": "official_price",
         "label": "공동주택 공시가격",
         "expected_interval_seconds": 86400 * 30,  # 월간(매월 15일 06:30)

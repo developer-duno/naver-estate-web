@@ -1,9 +1,10 @@
-"""공공데이터포털 아파트 매매 실거래가 API 클라이언트
+"""공공데이터포털 아파트 매매 실거래가·전월세 신고 API 클라이언트
 
 국토교통부 아파트 매매 실거래가 상세 자료 API(도로명·지번 칸이 더 있는 창구)를 호출하여 실거래가 데이터를 수집한다.
 IP 차단 우려 없이 안정적으로 시세 데이터를 보완할 수 있다.
 
 API 문서: https://www.data.go.kr/data/15126468/openapi.do
+전월세(세션 581) = https://www.data.go.kr/data/15126474/openapi.do — 재시도·한도·잠깐 오류 규칙은 PublicRentAPI 가 그대로 물려받는다.
 """
 
 import logging
@@ -18,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 # 공공데이터 API 기본 설정
 BASE_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev"
+RENT_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent"
 MAX_RETRIES = 3
 RETRY_DELAYS = [2, 5, 10]
 REQUEST_TIMEOUT = 15
@@ -86,7 +88,14 @@ class PublicDataAPI:
     - curl_cffi 사용 (impersonate 없이, 일반 HTTP 클라이언트로)
     - _type=json으로 JSON 응답 (XXE 방지)
     - 재시도 + 쓰로틀링 내장
+    - 다른 창구는 하위 클래스로 — 주소·이름만 바꾸고, 남은 횟수·실패 종류·받아 둔 달은 클래스마다 따로 갖는다
     """
+
+    _url = BASE_URL
+    _label = "정부 실거래가"  # 로그 머리
+    _quota_name = "data_go_kr"  # 우리 쪽 하루 호출 수를 세는 통(quota_db api_name)
+    _keep_months = True  # 받은 달을 회차 동안 들고 있나(소급이 같은 시군구를 여러 번 물어서)
+    _whole_month_only = False  # 창구가 말한 건수보다 덜 받은 달을 실패로 치나
 
     _lock = threading.Lock()
     _last_request_time = 0.0
@@ -103,6 +112,22 @@ class PublicDataAPI:
     # (x-ratelimit-limit) — 200 에도 429 에도 온다(실측). 한도는 창구마다 따로이고 이 상세 창구는 mibunyang 과 같이 쓰므로
     # 우리 쪽 일일 게이트(_check_daily_limit)만으로는 남의 사용분이 안 보인다. 헤더를 읽기만 한다(추가 호출 0).
     _rate_limit: dict | None = None
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        """하위 클래스는 상태를 새로 갖고 시작한다 — 물려받은 채로 두면 매매와 전월세가 자물쇠·받아 둔 달을 같이 쓰고,
+        아직 안 부른 쪽이 다른 쪽의 남은 횟수·실패 종류를 자기 것처럼 읽는다."""
+        super().__init_subclass__(**kwargs)
+        cls._lock = threading.Lock()
+        cls._last_request_time = 0.0
+        cls._session = None
+        cls._daily_call_count = 0
+        cls._daily_call_date = ""
+        cls._last_failure_kind = None
+        cls._transient_retries_used = 0
+        cls._transient_budget_warned = False
+        cls._rate_limit = None
+        cls._trade_cache = {}
+        cls._trade_cache_lock = threading.Lock()
 
     @staticmethod
     def _header_int(headers, name: str) -> int | None:
@@ -169,7 +194,8 @@ class PublicDataAPI:
     @classmethod
     def log_transient_retries(cls) -> None:
         """회차 끝 로그 한 줄."""
-        logger.info("[정부 실거래가] 잠깐 오류로 다시 부른 횟수 %d(상한 %d)", cls.transient_retries_used(), TRANSIENT_RETRY_BUDGET)
+        logger.info("[%s] 잠깐 오류로 다시 부른 횟수 %d(상한 %d)",
+                    cls._label, cls.transient_retries_used(), TRANSIENT_RETRY_BUDGET)
 
     @classmethod
     def _take_transient_retry(cls) -> bool:
@@ -180,8 +206,8 @@ class PublicDataAPI:
                 return True
             first, cls._transient_budget_warned = not cls._transient_budget_warned, True
         if first:
-            logger.warning("[정부 실거래가] 잠깐 오류 재시도 상한 %d 에 닿음 — 이 회차의 남은 호출은 다시 부르지 않는다",
-                           TRANSIENT_RETRY_BUDGET)
+            logger.warning("[%s] 잠깐 오류 재시도 상한 %d 에 닿음 — 이 회차의 남은 호출은 다시 부르지 않는다",
+                           cls._label, TRANSIENT_RETRY_BUDGET)
         return False
 
     @classmethod
@@ -224,7 +250,7 @@ class PublicDataAPI:
 
         try:
             from db.database import SessionLocal
-            result = increment_api_quota(SessionLocal, max_calls=max_calls)
+            result = increment_api_quota(SessionLocal, api_name=cls._quota_name, max_calls=max_calls)
             # in-memory 카운터도 동기화
             today = date.today().isoformat()
             with cls._lock:
@@ -304,7 +330,7 @@ class PublicDataAPI:
             got_response = False  # session.get 이 응답을 못 돌려주고 던졌으면 요청 예외(연결·시간 초과)
             try:
                 response = session.get(
-                    BASE_URL,
+                    cls._url,
                     params=params,
                     headers=headers,
                     timeout=REQUEST_TIMEOUT,
@@ -416,7 +442,7 @@ class PublicDataAPI:
             months = len(cls._trade_cache)
             trades = sum(len(v) for v in cls._trade_cache.values())
             cls._trade_cache.clear()
-        logger.info("[정부 실거래가] 실거래가 캐시 비움: 달 %d개·거래 %d건", months, trades)
+        logger.info("[%s] 실거래가 캐시 비움: 달 %d개·거래 %d건", cls._label, months, trades)
 
     @classmethod
     def get_all_apt_trades(cls, lawd_cd: str, deal_ymd: str) -> list[dict] | None:
@@ -446,6 +472,10 @@ class PublicDataAPI:
                 return None  # 실패 — 모은 일부를 캐시하지 않는다(반쪽 달 위장 방지)
 
             body = (data.get("response") or {}).get("body") or {}
+            if cls._whole_month_only and body.get("totalCount") is None:
+                logger.warning("[%s] 응답에 전체 건수가 없음 — LAWD=%s, YMD=%s", cls._label, lawd_cd, deal_ymd)
+                cls._set_failure_kind("other")
+                return None
             total_count = int(body.get("totalCount", 0))
             items_wrapper = body.get("items") or {}
 
@@ -461,8 +491,15 @@ class PublicDataAPI:
                 break
             page_no += 1
 
-        with cls._trade_cache_lock:
-            cls._trade_cache[cache_key] = all_items
+        if cls._whole_month_only and len(all_items) < total_count:
+            logger.warning("[%s] %d건 중 %d건만 받음 — LAWD=%s, YMD=%s",
+                           cls._label, total_count, len(all_items), lawd_cd, deal_ymd)
+            cls._set_failure_kind("other")
+            return None
+
+        if cls._keep_months:
+            with cls._trade_cache_lock:
+                cls._trade_cache[cache_key] = all_items
         return all_items
 
     @classmethod
@@ -482,3 +519,19 @@ class PublicDataAPI:
             cls._rate_limit = None
         with cls._trade_cache_lock:
             cls._trade_cache.clear()
+
+
+class PublicRentAPI(PublicDataAPI):
+    """국토교통부 아파트 전월세 신고 API (세션 581) — 매매와 규칙은 같고 주소와 상태(남은 횟수·실패 종류·받아 둔 달)만 따로.
+
+    한도도 매매와 따로 하루 10,000번이다(2026-12-26 응답 헤더 실측). 응답 칸 이름이 매매와 다르다(보증금 deposit ·
+    월세 monthlyRent · 도로명 칸은 전부 소문자 roadnm…) — 읽는 쪽은 crawler/public_rent_match.py.
+    """
+
+    _url = RENT_URL
+    _label = "정부 전세 신고"
+    _quota_name = "rtms_rent"
+    # 한 회차에 같은 달을 두 번 묻지 않는다 — 전국 6달(어림 54만~94만 건)을 끝까지 들고 있을 까닭이 없다
+    _keep_months = False
+    # 한 달이 1,000건을 넘는 시군구가 많아 둘째 쪽이 잦다 — 덜 받은 달을 온 달로 저장하지 않는다
+    _whole_month_only = True

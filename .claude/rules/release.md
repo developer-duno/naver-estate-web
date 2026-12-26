@@ -141,6 +141,7 @@ interval 잡(시각 `—` 행)의 주기는 **코드 기본값**이다 — 라�
 | 04:40 | `field_drift_monitor` | 매일 04:40 | 1h |
 | 04:50 | `billing_charge` | 매일 04:50 | 1h |
 | 05:00 | `collect_officetel_presale` | 주 1회 월요일 05:00 | 1h |
+| 05:00 | ⏰ `collect_public_rents` | 주 1회 일요일 05:00 | 8h |
 | 05:00 | ⏰ `collect_public_trades` | 주 1회 토요일 05:00 | 8h |
 | 05:30 | `collect_rental_presale` | 주 1회 월요일 05:30 | 1h |
 | 05:45 | `collect_region_stats` | 매월 16일 05:45 | 1h |
@@ -162,7 +163,7 @@ interval 잡(시각 `—` 행)의 주기는 **코드 기본값**이다 — 라�
 | — | `complex_detail_APT` | 4시간마다 | 1h |
 | — | `complex_detail_OPST` | 4시간마다 | 1h |
 
-⏰ = 재시작 절대 금지 구간(스윕 임계 1h 초과 = 오래 도는 잡): backfill_detail_dawn(4h) · collect_childcare(3h) · crawl_articles(2h) · backfill_price(12h) · collect_prices(3h) · collect_public_trades(8h) · kapt_costs(3h) · official_price(16h) · backfill_detail_noon(4h) · kapt_costs_noon(3h) · kapt_match(8h) · kapt_costs_evening(3h)
+⏰ = 재시작 절대 금지 구간(스윕 임계 1h 초과 = 오래 도는 잡): backfill_detail_dawn(4h) · collect_childcare(3h) · crawl_articles(2h) · backfill_price(12h) · collect_prices(3h) · collect_public_rents(8h) · collect_public_trades(8h) · kapt_costs(3h) · official_price(16h) · backfill_detail_noon(4h) · kapt_costs_noon(3h) · kapt_match(8h) · kapt_costs_evening(3h)
 <!-- restart-schedule:end -->
 
 겹치면 **그 회차가 끝난 뒤로 미룬다.** 여러 PR 을 묶어 한 번에 재시작하는 것도 겹침을 줄인다(§1 말미).

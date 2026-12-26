@@ -410,6 +410,23 @@ def create_scheduler() -> BackgroundScheduler:
         )
         logger.info("공공데이터 실거래가 수집 활성화: 토요일 05:00 (배치 %d)", PUBLIC_DATA_BATCH_SIZE)
 
+    # F-0. 정부 전세 신고 수집 — 주 1회 일요일 새벽 5시 (세션 581). 창구 한도는 매매와 따로지만 같은 요일에 몰지 않는다.
+    if PUBLIC_DATA_ENABLED:
+        from crawler.service import collect_public_rent_data
+
+        scheduler.add_job(
+            collect_public_rent_data,
+            "cron",
+            day_of_week="sun",
+            hour=5,
+            kwargs={"batch_size": PUBLIC_DATA_BATCH_SIZE, "scheduler_job_id": "collect_public_rents"},
+            id="collect_public_rents",
+            name="정부 전세 신고 받기",
+            max_instances=1,
+            misfire_grace_time=3600,
+        )
+        logger.info("정부 전세 신고 수집 활성화: 일요일 05:00 (배치 %d)", PUBLIC_DATA_BATCH_SIZE)
+
     # F-1. 청약홈 오피스텔·민간임대 수집 — 주 1회 월요일 새벽 5시 (이슈 #323)
     #      공공데이터 실거래가(토요일 5시)와 겹치지 않게 요일 분리.
     if PUBLIC_DATA_ENABLED:

@@ -145,11 +145,14 @@ export default function LoanEstimateSection({
   });
   const r = price > 0 ? limitIn(zone) : null;
   // 구역을 모를 때 — 규제지역이라고 보고 다시 계산해 한도가 정말 줄 때만 「더 낮아요」라고 말한다(수도권 15억 초과는 규제지역도 같은 4억·2억)
-  const lowerIfRegulated = zone == null && r != null && limitIn("overheated").available < r.available;
+  // 규칙 글은 담보 기준(available), 큰 줄은 소득까지 본 값(loan)끼리 견준다 — 소득이 더 작으면 규제지역이어도 큰 줄은 그대로다
+  const regulated = zone == null && r != null ? limitIn("overheated") : null;
+  const ruleLower = regulated != null && r != null && regulated.available < r.available;
+  const headLower = regulated != null && r != null && regulated.loan < r.loan;
   const lien = own ? toNumber(firstLien) ?? 0 : 0;
   const dep = toNumber(deposit) ?? 0;
   const metro = isMetroRegion(metroSidoOf(sido));
-  const ruleText = ruleTextOf(mode, zone, metro, regionLabel, lowerIfRegulated);
+  const ruleText = ruleTextOf(mode, zone, metro, regionLabel, ruleLower);
   const capApplies = livingFundCapApplies(zone, sido);
   const used = r ? Math.max(0, r.regionLimit - r.afterLiens) : 0;
   const barTotal = r ? used + r.available : 0;
@@ -161,7 +164,7 @@ export default function LoanEstimateSection({
   const target = [
     selected != null ? `전용 ${selected}㎡` : null,
     price > 0 ? `집값 ${formatKoreanPrice(price)} 기준` : null,
-    lowerIfRegulated ? "규제지역이면 더 낮아요" : null,
+    headLower ? "규제지역이면 더 낮아요" : null,
   ].filter(Boolean).join(" · ");
   const calcId = `${uid}-calc`;
 

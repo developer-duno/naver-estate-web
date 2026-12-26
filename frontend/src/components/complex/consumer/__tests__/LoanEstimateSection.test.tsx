@@ -147,7 +147,15 @@ describe("LoanEstimateSection — 비규제 수도권의 가격별 상한(세션
       expect(target().includes("규제지역이면 더 낮아요"), price).toBe(lower);   // 14억 = 6억 → 5억 6,000만
       expect(result().includes("규제지역이면 40%로 줄어요"), price).toBe(lower);
     }
+    // 소득 기준이 더 작아 큰 줄이 그 값이면 규제지역이어도 같다 — 큰 줄엔 안 적고, 담보 기준 규칙 글에는 남는다
+    type(/집값/, "140000");
+    type(/연소득/, "1000");
+    type(/금리/, "4");
+    expect(target()).not.toContain("더 낮아요");
+    expect(result()).toContain("규제지역이면 40%로 줄어요");
+    type(/연소득/, "");
     // 이미 가진 집 + 수도권 = 어느 구역이든 1억 상한이라 같다
+    type(/집값/, "200000");
     fireEvent.click(screen.getByRole("button", { name: "이미 가진 집으로" }));
     expect(target()).not.toContain("더 낮아요");
   });

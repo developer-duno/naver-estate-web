@@ -295,3 +295,32 @@ def test_정리_함수는_달_목록에_8자리가_들어와도_그_줄을_안_�
     assert _delete_stale_gov_rows(db, ["2666"], ["20260801", "202608"], future) == 1
     db.commit()
     assert [r.price_avg for r in _rows(db, "2666")] == [1]  # 8자리 줄만 남는다
+
+
+def test_주간은_거래가_어떻게_붙었는지_한_줄로_남긴다(db, caplog):
+    """시군구 둘 × 세 달을 더한 수 — 달 평균·면적별 두 집계가 같은 거래를 돌아도 한 번만 센다(세션 581)."""
+    _add_complexes(db)
+    db.add(Complex(complex_no="1755", complex_name="벽산한성", cortar_no="4111313400",
+                   cortar_address="경기도 수원시 권선구 금곡동", road_address="경기도 수원시 권선구 권중로 99",
+                   use_approve_ymd="19951020", real_estate_type_code="APT"))
+    db.commit()
+
+    def _at_road(apt, amount):
+        return {**_trade("금곡동", apt, amount), "roadNm": "권중로", "roadNmBonbun": "00099", "roadNmBubun": "00000",
+                "roadNmbCd": 0, "buildYear": 1995, "excluUseAr": 59.9}
+
+    by_sigungu = {
+        "41113": [
+            _trade("금곡동", "거산", "50,000"), _trade("고색동", "거산", "40,000"),
+            _at_road("한성", "70,000"), _at_road("거산", "99,000"),
+            *[_trade("금곡동", "모르는집", "1,000")] * 4, _trade("금곡동", "거산", "10", cancelled=True),
+        ],
+        "11680": [_trade("역삼동", "거산", "90,000")],
+    }
+    caplog.set_level(logging.INFO, logger="crawler.service_public")
+    _run(lambda sigungu_cd, deal_ymd: list(by_sigungu.get(sigungu_cd, [])))
+
+    lines = [r.getMessage() for r in caplog.records if "거래 짝짓기" in r.getMessage()]
+    assert lines == ["[정부 실거래가] 거래 짝짓기: 이름으로 9 · 도로명으로 3 · 서로 달라 안 붙임 3 · 못 붙임 12"]
+    assert [(r.base_month, r.price_avg) for r in _rows(db, "1755")] == [(m, 70000) for m in MONTHS]
+    assert [r.price_avg for r in _rows(db, "1775")] == [50000] * 3  # 도로명이 다른 단지인 99,000 은 어디에도 없다

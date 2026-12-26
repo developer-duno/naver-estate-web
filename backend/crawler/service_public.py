@@ -5,10 +5,15 @@ E. 국토교통부 아파트 매매 실거래가 API → complex_price_history �
 
 import logging
 import os
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from crawler.public_trade_match import (  # _strip_n_danji = 옛 시험 import 보존
+    BY_NAME,
+    BY_ROAD,
+    CONFLICT,
     OFFICETEL_TYPES,
+    UNMATCHED,
     _strip_n_danji,  # noqa: F401
 )
 from crawler.service_common import (
@@ -245,14 +250,14 @@ def _alert_if_short(job_type: str, rl: dict, expected: int, upper_bound: bool) -
             text = (
                 f"[서버 알림] 정부 실거래가 창구의 오늘 남은 횟수가 0번이라 "
                 f"이번 회차({job_words(job_type)})는 곧바로 멈춰요{limit_part}. "
-                "이 열쇠는 KOSPI·미분양 사이트와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
+                "이 창구는 미분양 사이트와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
             )
         else:
             need = "최대 약" if upper_bound else "약"
             text = (
                 f"[서버 알림] 정부 실거래가 창구의 오늘 남은 횟수가 {remaining:,}번뿐이에요{limit_part}. "
                 f"이번 회차({job_words(job_type)})는 {need} {expected:,}번이 필요해 도중에 멈출 수 있어요. "
-                "이 열쇠는 KOSPI·미분양 사이트와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
+                "이 창구는 미분양 사이트와 같이 씁니다 — 오늘 그쪽 수집이 먼저 돌았는지 봐 주세요."
             )
         logger.warning(
             "[정부 실거래가] 창구 남은 횟수 부족: %s, 이번 회차 예상 %s%s번 (여유 %s 포함 문턱 %s번)",
@@ -303,7 +308,7 @@ class _RemainingWatch:
         from crawler.plain_words import job_words
 
         logger.info(
-            "[%s] 창구 남은 횟수: 시작 %s → 끝 %s (이 열쇠는 KOSPI·미분양 사이트와 같이 씁니다)",
+            "[%s] 창구 남은 횟수: 시작 %s → 끝 %s (이 창구는 미분양 사이트와 같이 씁니다)",
             job_words(self._job_type), _fmt_remaining(self.start), _fmt_remaining(self._fresh()),
         )
 
@@ -419,6 +424,7 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
         matched = 0
         stale_deleted = 0       # 이번에 짝이 안 된 옛 정부 줄을 지운 수(세션 469)
         area_stale_deleted = 0  # 이번에 안 쓰인 면적별 줄을 지운 수(세션 474 F7)
+        match_counts: Counter[str] = Counter()  # 거래가 어떻게 붙었나(이름·도로명·서로 다름·못 붙임, 세션 581)
         area_unreadable = 0     # 짝은 됐는데 전용면적을 못 읽어 면적별 표에서 뺀 거래 수(세션 474 F7)
         ok_sigungu = 0         # 이번 회차에 끝까지 받은 시군구 수
         failed_sigungu = 0      # 이번 회차에 호출 실패로 못 받은 시군구 수
@@ -476,6 +482,7 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
                 processed += len(trades)
 
             area_unreadable += matcher.area_unreadable  # 이 시군구 matcher 누적(세션 474 F7)
+            match_counts += matcher.match_counts
             if fetch_failed:
                 # done_codes 에 넣지 않는다 — 다음 회차(재개 포함)가 이 시군구를 다시 받는다.
                 kind = PublicDataAPI.last_failure_kind() or "other"
@@ -522,6 +529,10 @@ def collect_public_trade_data(batch_size: int = 300, scheduler_job_id: str | Non
         logger.info(
             "[정부 실거래가] 이번에 짝이 안 된 옛 줄 %d개 정리 · 면적별 옛 줄 %d개 정리 · 면적 못 읽음 %d건",
             stale_deleted, area_stale_deleted, area_unreadable,
+        )
+        logger.info(
+            "[정부 실거래가] 거래 짝짓기: 이름으로 %d · 도로명으로 %d · 서로 달라 안 붙임 %d · 못 붙임 %d",
+            match_counts[BY_NAME], match_counts[BY_ROAD], match_counts[CONFLICT], match_counts[UNMATCHED],
         )
 
         job.total_items = processed

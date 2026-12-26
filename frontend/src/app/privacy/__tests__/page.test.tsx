@@ -2,7 +2,7 @@
  * /privacy 개인정보 처리방침 시험 (세션 439 보강)
  * 이 시험이 지키는 것: 시행일 · 보호책임자 이메일 · 국외 이전 표의 받는 자 5곳 ·
  * 화면 오류 자동 수집 고지 · 기존 결제·외부 대조 문단이 남아 있는지 ·
- * 10절 중개 실무 체크 목록 · 개정 예고 문단(세션 569 — 서비스 이름 변경) · 개정 이력 첫 줄(세션 513 PR 2b) · 계약 체크 목록(세입자·집주인, 세션 514).
+ * 10절 중개 실무 체크 목록 · 개정 예고 문단 없음(시행일 지남 · 세션 582) · 개정 이력 첫 줄(세션 513 PR 2b) · 계약 체크 목록(세입자·집주인, 세션 514).
  * 시행일 글자는 화면의 「시행일:」 줄에서 읽는다 — 메인이 합치는 날에 page.tsx 의 날짜 세 곳을 고쳐도 시험은 그대로 돈다.
  * 실행: npx vitest run src/app/privacy/__tests__/page.test.tsx
  */
@@ -11,11 +11,11 @@ import { render, screen, within } from "@testing-library/react";
 import PrivacyPage from "../page";
 
 describe("/privacy 개인정보 처리방침", () => {
-  it("맨 위 시행일 2026년 12월 27일 · 서비스 이름 변경 개정 예고(세션 569 — 11절 7일 예고)", () => {
+  it("맨 위 시행일 2026년 12월 27일 · 시행일이 되어 개정 예고 문단은 없음(세션 582)", () => {
     render(<PrivacyPage />);
     const effective = screen.getByText(/^시행일: \d{4}년 \d{1,2}월 \d{1,2}일$/);
     expect(effective).toHaveTextContent("시행일: 2026년 12월 27일");
-    expect(screen.getByText(/^개정 예고 — 서비스 이름이 「2u부동산」에서 「그집얼마」로 바뀌어 2026년 12월 27일부터/)).toBeInTheDocument();
+    expect(screen.queryByText(/개정 예고/)).not.toBeInTheDocument();
   });
 
   it("10절(쿠키와 브라우저 저장소) 목록 끝에 중개 실무 체크 목록(세션 513)", () => {

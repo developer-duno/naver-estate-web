@@ -19,6 +19,7 @@ function formatBaseTaxLabel(result: TransferResult): string {
     return `본세 (단기 ${ratePct}%)`;
   }
   if (result.notes.includes("multi-heavy-applied")) return `본세 (중과 ${ratePct}%)`;
+  if (result.notes.includes("multi-heavy-lowered")) return `본세 (낮춘 중과 ${ratePct}%)`;
   return `본세 (${ratePct}%)`;
 }
 
@@ -53,6 +54,13 @@ const COLOR_CLASS: Record<string, string> = {
 export default function TransferResultCard({ result }: Props) {
   const branchInfo = BRANCH_TEXT[result.branch];
   const empty = result.branch === "empty";
+  const won = (n: number) => `${n.toLocaleString()}원`;
+  // 낮춘 중과(§104⑧)는 시행령 조건이 아직 없어 두 세액을 나란히 보여 주고, 복사 글에도 둘 다 넣는다.
+  const cases = result.heavyFullRateTax === undefined ? null : [
+    { label: "시행령 조건에 맞으면", tax: result.totalTax },
+    { label: "맞지 않으면", tax: result.heavyFullRateTax },
+  ];
+  const copyTax = cases ? cases.map((c) => `${c.label} ${won(c.tax)}`).join(" · ") : won(result.totalTax);
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-3" aria-live="polite">
       <div className={`rounded-md border px-3 py-2 text-sm ${COLOR_CLASS[branchInfo.color]}`}>
@@ -77,10 +85,24 @@ export default function TransferResultCard({ result }: Props) {
               <div className="text-xs text-blue-700">산출세액 (지방소득세 별도 약 10%)</div>
               <CopyButton
                 label="양도세 결과 복사"
-                text={`[그집얼마] 양도세 산출세액: ${result.totalTax.toLocaleString()}원\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
+                text={`[그집얼마] 양도세 산출세액: ${copyTax}\n※ 참고용 추정치입니다. 정확한 세액은 세무사 상담을 권장합니다.`}
               />
             </div>
-            <div className="text-2xl font-bold text-blue-900 mt-1">{result.totalTax.toLocaleString()}원</div>
+            {cases ? (
+              <>
+                <dl className="mt-2 grid grid-cols-2 gap-2">
+                  {cases.map((c) => (
+                    <div key={c.label} className="rounded-md bg-white border border-blue-200 px-1 py-2">
+                      <dt className="text-xs text-blue-700">{c.label}</dt>
+                      <dd className="mt-1 text-base sm:text-2xl font-bold text-blue-900 whitespace-nowrap">{won(c.tax)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-2 text-xs text-blue-700">낮춘 중과의 시행령 조건은 아직 정해지지 않음 (2026-12-27 확인)</p>
+              </>
+            ) : (
+              <div className="text-2xl font-bold text-blue-900 mt-1">{won(result.totalTax)}</div>
+            )}
           </div>
           <TransferNotices notes={result.notes} />
         </>

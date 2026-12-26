@@ -1,5 +1,6 @@
 "use client";
 
+import { canChooseFiledAfter2027 } from "@/lib/transfer-tax";
 import type { TransferExemptionOverride } from "@/lib/transfer-tax-types";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
   isRegulatedAtTransfer: boolean; isRegulatedAtAcquisition: boolean;
   areaM2: number; isUnregistered: boolean;
   exemptionOverride: TransferExemptionOverride;
+  filedAfter2027: boolean;
 
   onTransferManwonChange: (v: number) => void;
   onAcquisitionManwonChange: (v: number) => void;
@@ -22,6 +24,7 @@ interface Props {
   onAreaM2Change: (v: number) => void;
   onIsUnregisteredChange: (v: boolean) => void;
   onExemptionOverrideChange: (v: TransferExemptionOverride) => void;
+  onFiledAfter2027Change: (v: boolean) => void;
 }
 
 const INPUT_CLASS =
@@ -34,11 +37,12 @@ export default function TransferInputs(props: Props) {
     transferManwon, acquisitionManwon, expensesManwon,
     acquisitionDate, transferDate, livedYears, houses,
     isRegulatedAtTransfer, isRegulatedAtAcquisition,
-    areaM2, isUnregistered, exemptionOverride,
+    areaM2, isUnregistered, exemptionOverride, filedAfter2027,
     onTransferManwonChange, onAcquisitionManwonChange, onExpensesManwonChange,
     onAcquisitionDateChange, onTransferDateChange, onLivedYearsChange, onHousesChange,
     onIsRegulatedAtTransferChange, onIsRegulatedAtAcquisitionChange,
     onAreaM2Change, onIsUnregisteredChange, onExemptionOverrideChange,
+    onFiledAfter2027Change,
   } = props;
 
   return (
@@ -144,6 +148,23 @@ export default function TransferInputs(props: Props) {
         </span>
       </label>
 
+      {canChooseFiledAfter2027({ transferDate, houses, isRegulatedAtTransfer }) && (
+        <div>
+          <label className="flex items-center gap-2 min-h-11">
+            <input
+              type="checkbox"
+              checked={filedAfter2027}
+              onChange={(e) => onFiledAfter2027Change(e.target.checked)}
+              aria-describedby="filedAfter2027Help"
+            />
+            <span className="text-sm text-gray-700">2027년 1월 1일 이후에 신고</span>
+          </label>
+          <p id="filedAfter2027Help" className="mt-1 text-xs text-gray-500">
+            2026-05-10부터 2026-12-31까지 판 집도 2027년 1월 1일 이후에 예정신고나 확정신고를 하면 중과 가산이 2주택 5%p·3주택 이상 10%p로 낮아질 수 있습니다(보유 2년 이상 · 자동 판정일 때만 계산). 예정신고 기한(판 달의 말일부터 2개월)을 넘기면 가산세가 붙을 수 있습니다.
+          </p>
+        </div>
+      )}
+
       <label className="flex items-center gap-2 min-h-11">
         <input
           type="checkbox"
@@ -192,7 +213,7 @@ export default function TransferInputs(props: Props) {
           {([
             ["auto", "자동 판정 (양도일·보유·조정지역 자동)"],
             ["force-exclude", "강제 적용 (한시배제 적용, 중과 0)"],
-            ["force-apply", "강제 미적용 (본래 중과 +20/30%p)"],
+            ["force-apply", "강제 미적용 (한시배제·낮춘 중과 없이 본래 +20/30%p)"],
           ] as const).map(([value, label]) => (
             <label key={value} className={RADIO_LABEL_CLASS}>
               <input

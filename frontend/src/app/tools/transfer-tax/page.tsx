@@ -33,7 +33,7 @@ export default function TransferTaxToolPage() {
           <br className="hidden sm:inline" /> 본세를 즉시 계산합니다.
         </p>
         <div className="mt-4 p-3 sm:p-4 bg-amber-50 border border-amber-200 rounded-lg text-left text-xs sm:text-sm text-amber-900">
-          <strong>적용범위:</strong> 1세대1주택·일반·미등기·다주택 모두 지원. 9 권위 출처 교차검증.
+          <strong>적용범위:</strong> 1세대1주택·일반·미등기·다주택 모두 지원. 9 권위 출처 교차검증. 2027년 1월 1일 시행 소득세법의 다주택 중과·기본공제 반영(2028년 장기보유공제 개정은 반영 전).
         </div>
         <div className="mt-2 p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-lg text-left text-xs sm:text-sm text-gray-600">
           <strong>면책:</strong> 표준 계산 참고치입니다. 4구 보완·상생임대주택·일시적2주택 특례는 별도 검토.

@@ -25,6 +25,7 @@ export default function TransferCalculator() {
   const [areaM2, setAreaM2] = useState(84);
   const [isUnregistered, setIsUnregistered] = useState(false);
   const [exemptionOverride, setExemptionOverride] = useState<TransferExemptionOverride>("auto");
+  const [filedAfter2027, setFiledAfter2027] = useState(false);
 
   // 전체 초기화 — 모든 입력을 마운트 초기값으로 복원 (transferDate 는 todayISO() 재호출, 고정/빈값 금지)
   const handleReset = useCallback(() => {
@@ -40,6 +41,7 @@ export default function TransferCalculator() {
     setAreaM2(84);
     setIsUnregistered(false);
     setExemptionOverride("auto");
+    setFiledAfter2027(false);
   }, []);
 
   const result = useMemo(() => {
@@ -50,14 +52,14 @@ export default function TransferCalculator() {
       expensesWon: expensesManwon * 10_000,
       acquisitionDate, transferDate, holdYears, livedYears, houses,
       isRegulatedAtTransfer, isRegulatedAtAcquisition,
-      areaM2, isUnregistered, exemptionOverride,
+      areaM2, isUnregistered, exemptionOverride, filedAfter2027,
     };
     return calculateTransferTax(input);
   }, [
     transferManwon, acquisitionManwon, expensesManwon,
     acquisitionDate, transferDate, livedYears, houses,
     isRegulatedAtTransfer, isRegulatedAtAcquisition,
-    areaM2, isUnregistered, exemptionOverride,
+    areaM2, isUnregistered, exemptionOverride, filedAfter2027,
   ]);
 
   return (
@@ -69,7 +71,7 @@ export default function TransferCalculator() {
         isRegulatedAtTransfer={isRegulatedAtTransfer}
         isRegulatedAtAcquisition={isRegulatedAtAcquisition}
         areaM2={areaM2} isUnregistered={isUnregistered}
-        exemptionOverride={exemptionOverride}
+        exemptionOverride={exemptionOverride} filedAfter2027={filedAfter2027}
         onTransferManwonChange={setTransferManwon}
         onAcquisitionManwonChange={setAcquisitionManwon}
         onExpensesManwonChange={setExpensesManwon}
@@ -82,6 +84,7 @@ export default function TransferCalculator() {
         onAreaM2Change={setAreaM2}
         onIsUnregisteredChange={setIsUnregistered}
         onExemptionOverrideChange={setExemptionOverride}
+        onFiledAfter2027Change={setFiledAfter2027}
       />
       <div className="flex justify-end">
         <button

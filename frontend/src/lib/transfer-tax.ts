@@ -1,5 +1,5 @@
 /**
- * 양도소득세 계산 진입점 (소득세법 §95② + §104, 2026 기준).
+ * 양도소득세 계산 진입점 (소득세법 §95② + §103① + §104 · 2027-01-01 시행 법률 제22151호 반영 · 2028년 §95 개정은 미반영).
  * 6분기 분기 → branch 함수는 transfer-tax-branches.ts 에 분리.
  * UI는 만원→원 변환 후 호출. 모든 금액은 원(KRW) 단위.
  */
@@ -9,6 +9,7 @@ import {
   SHORT_TERM_UNDER_1Y, SHORT_TERM_1Y_TO_2Y,
   HEAVY_RATE_2_HOUSES, HEAVY_RATE_3_HOUSES,
   EXEMPTION_END_DATE, HIGH_VALUE_THRESHOLD, MAX_AMOUNT_WON,
+  LONG_TERM_REFORM_DATE, findLoweredHeavyPeriod,
 } from "./transfer-brackets";
 import {
   lossBranch, unregisteredBranch, singleHouseExemptBranch,
@@ -43,6 +44,24 @@ function computeHeavyRate(input: TransferInput): number {
   if (input.holdYears < 2) return originalHeavyRate(input.houses);
   if (input.transferDate <= EXEMPTION_END_DATE) return 0;
   return originalHeavyRate(input.houses);
+}
+
+// 「2027년 1월 1일 이후에 신고」 칸이 뜻이 있는 경우 (부칙 제14조②) — 화면이 칸을 보일지도 이 함수로 정한다.
+export function canChooseFiledAfter2027(
+  input: Pick<TransferInput, "transferDate" | "houses" | "isRegulatedAtTransfer">,
+): boolean {
+  return input.houses >= 2 && input.isRegulatedAtTransfer
+    && findLoweredHeavyPeriod(input.transferDate)?.needsFilingAfter2027 === true;
+}
+
+// 낮춘 가산 (§104⑧ · 부칙 제14조②) — 자동 판정 · 다주택 · 조정 · 보유 2년 이상만. 해당 없으면 undefined.
+// 보유 2년 미만에 쓰지 않는 까닭: 대상 주택을 정할 시행령이 「보유기간 등을 고려」해 나오는데 아직 없다(2026-12-27) → 본래 가산으로 센다.
+function computeLoweredHeavyRate(input: TransferInput): number | undefined {
+  if (input.exemptionOverride !== "auto") return undefined;
+  if (input.houses === 1 || !input.isRegulatedAtTransfer || input.holdYears < 2) return undefined;
+  const period = findLoweredHeavyPeriod(input.transferDate);
+  if (!period || (period.needsFilingAfter2027 && !input.filedAfter2027)) return undefined;
+  return input.houses === 2 ? period.houses2 : period.houses3;
 }
 
 // 보유기간 = 「그 자산의 취득일부터 양도일까지」(소득세법 §95④ · §104② · 시행령 §154⑤ 는 §95④ 를 따름)
@@ -87,13 +106,20 @@ export function computeHoldYears(acquisitionDate: string, transferDate: string):
 // 「multi-heavy-suspended」 자리를 경고로 바꿔 끼운다 → 1주택·비조정·미등기·양도차손엔 그 안내가 없어 경고도 없고,
 // 「지난 양도분 신고용 — 2026-05-09까지 양도분, 중과 0」 상자가 경고 옆에 같이 떠서 반대 말을 하지도 않는다.
 export function calculateTransferTax(input: TransferInput): TransferResult {
-  const result = calculateCore(input);
+  const result = withReformNotice(input, calculateCore(input));
   if (input.exemptionOverride !== "force-exclude" || input.transferDate <= EXEMPTION_END_DATE) return result;
   const at = result.notes.indexOf("multi-heavy-suspended");
   if (at < 0) return result;
   const notes = [...result.notes];
   notes[at] = "exemption-forced-after-end";
   return { ...result, notes };
+}
+
+// 2028-01-01 이후 양도: 장기보유공제 식이 바뀌는데 아직 옛 식이라 경고를 붙인다 — 세액이 나올 수 있는 두 갈래에만(비과세·미등기·양도차손 제외).
+function withReformNotice(input: TransferInput, result: TransferResult): TransferResult {
+  if (input.transferDate < LONG_TERM_REFORM_DATE) return result;
+  if (result.branch !== "general" && result.branch !== "single-house-prorate") return result;
+  return { ...result, notes: [...result.notes, "long-term-reform-2028"] };
 }
 
 function calculateCore(input: TransferInput): TransferResult {
@@ -121,8 +147,11 @@ function calculateCore(input: TransferInput): TransferResult {
 
   // GATE 3: 일반 (단기 + 중과 + 장특공 표1 + 누진).
   const shortRate = computeShortTermRate(input.holdYears);
-  const heavyAddRate = computeHeavyRate(input);
-  const result = generalBranch(input, gain, shortRate, heavyAddRate);
+  const fullHeavyRate = computeHeavyRate(input);
+  const loweredRate = computeLoweredHeavyRate(input);
+  const result = loweredRate === undefined
+    ? generalBranch(input, gain, shortRate, fullHeavyRate)
+    : generalBranch(input, gain, shortRate, loweredRate, fullHeavyRate);
 
   // R14: 1주택 비과세 폴백 사유 notes 활성화 (dead code 제거).
   if (input.houses === 1) {

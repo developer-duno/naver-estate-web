@@ -27,6 +27,7 @@ import { CHECKLISTS, BROKER_TYPES, PARTY_TYPES } from "@/lib/broker/checklists";
  * 세션 570: 계산기 6장(/tools/<장>) 아래 「이렇게 계산해요」 글 = 2026-12-22(/tools 모음 장은 그대로).
  * 세션 582: /privacy(시행일이 되어 개정 예고 문단 삭제) = 2026-12-27.
  *   /broker(토지거래허가구역 6개월 연장 날짜) = 2026-12-27.
+ *   /tools/transfer-tax(2027년 시행 소득세법 반영) = 2026-12-27.
  * /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
@@ -38,7 +39,7 @@ const STATIC_PAGE_LASTMOD = {
   "/tools/second-mortgage": "2026-12-22",
   "/tools/brokerage-fee": "2026-12-22",
   "/tools/acquisition-tax": "2026-12-22",
-  "/tools/transfer-tax": "2026-12-22",
+  "/tools/transfer-tax": "2026-12-27",
   "/tools/property-tax": "2026-12-22",
   "/tools/area-converter": "2026-12-22",
   "/help": "2026-10-06",

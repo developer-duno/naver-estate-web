@@ -39,7 +39,9 @@ const COMPLEX_A: Complex = {
   ],
   jeonse_rate_min: 58.6,
   jeonse_rate_max: 65.2,
-  area_price_range_source: "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 84㎡ 대는 소수점을 버린 같은 크기끼리 · 전세가율 = 네이버 전세 시세(같은 면적, 최신 주) ÷ 정부 실거래 최저~최고",
+  // 정부 전세 신고(세션 581) — 대표 면적 신규 건수 · 전세가율 = 신규 가운데 값 75,000 ÷ 128,000 ~ ÷ 115,000
+  rep_jeonse_new_count: 5,
+  area_price_range_source: "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 84㎡ 대는 소수점을 버린 같은 크기끼리 · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고",
   legacy_range: null,
   has_pool: false,
   management_office_tel: "02-555-1234",
@@ -77,6 +79,7 @@ const COMPLEX_B: Complex = {
   ],
   jeonse_rate_min: null,
   jeonse_rate_max: null,
+  rep_jeonse_new_count: null,
   area_price_range_source: null,
   legacy_range: { lower: 170000, upper: 186000, month: "202503" },
   has_pool: true,

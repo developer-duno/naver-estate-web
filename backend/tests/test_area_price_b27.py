@@ -602,7 +602,6 @@ def test_단지상세_응답에_대표면적과_면적별_시세(client, db, app
     _add_6139(db, rep=59)
     _add_gov_area_rows(db)
 
-    # 로그인 응답(전세가율 설명 포함 글자) — 비로그인 응답은 test_public_complex_s481.py
     body = client.get("/api/complexes/6139", headers=approved_headers).json()
 
     assert body["rep_area_m2"] == 59
@@ -618,7 +617,6 @@ def test_단지상세_응답에_대표면적과_면적별_시세(client, db, app
     ]
     assert body["area_price_source"] == (
         "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-        " · 전세가율 = 네이버 전세 시세(같은 면적) ÷ 정부 실거래 중위"
     )
 
 

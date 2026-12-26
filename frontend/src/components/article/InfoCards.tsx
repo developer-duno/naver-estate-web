@@ -3,7 +3,7 @@
 import type { Article, Complex } from "@/types";
 import { M2_TO_PYEONG } from "@/lib/constants";
 import { formatDateFull, formatMaintenanceCost, formatRatePercent } from "@/lib/format";
-import { complexPriceText, percentRangeText } from "@/lib/range-price";
+import { complexPriceText, jeonseRateText, percentRangeText } from "@/lib/range-price";
 
 interface Props {
   article: Article;
@@ -97,7 +97,7 @@ export default function InfoCards({ article: a, complex: c }: Props) {
         ],
         [
           c.rep_area_m2 != null ? "전세가율(이 단지, 같은 면적)" : "전세가율",
-          percentRangeText(c.jeonse_rate_min, c.jeonse_rate_max),
+          jeonseRateText(c),
         ],
         ["관리사무소", c.management_office_tel],
       ]

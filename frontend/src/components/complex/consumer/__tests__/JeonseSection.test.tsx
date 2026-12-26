@@ -1,0 +1,157 @@
+/**
+ * 전세 카드 「전세는 얼마인가」(세션 581) — 정부 전세 신고. 사장님 결정 2026-12-26: 계산은 신규만 · 100% 넘어도 숫자와 사실 한 줄 ·
+ * 신규가 없으면 시군구 값만. 글자는 그림 원본(mockup-s581-jeonse·-over)과 지시서 6~9번 그대로.
+ * 실행: npx vitest run src/components/complex/consumer/__tests__/JeonseSection.test.tsx
+ */
+import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { AreaRent, Complex } from "@/types";
+import JeonseSection from "../JeonseSection";
+import { REGION, makeComplex, makeRent } from "./fixtures";
+
+const NO_NEW: Partial<AreaRent> = {
+  new_count: 0, deposit_min: null, deposit_max: null, deposit_median: null, rate_min: null, rate_max: null,
+};
+const RENEW_ONLY = makeRent({
+  ...NO_NEW, renew_count: 1, unknown_count: 0, deals: [{ deposit: 14300, date: "2026-11-22", floor: 2, kind: "갱신" }],
+});
+
+function view(overrides: Partial<Complex>, selected: number | null = 59) {
+  return render(<JeonseSection complex={makeComplex({ ...REGION, ...overrides })} selected={selected} />);
+}
+
+const box = () => screen.getByTestId("consumer-jeonse-box");
+const note = () => screen.getByTestId("consumer-jeonse-note").textContent;
+
+describe("JeonseSection", () => {
+  it("건수 · 보증금 범위 · 전세가율 상자(견준 매매 건수·지역 값) · 안내와 출처", () => {
+    view({ area_rents: [makeRent()] });
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("전세는 얼마인가");
+    expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 59㎡ · 최근 6개월 신규 전세 7건1억 5,500만 ~ 1억 6,800만");
+    expect(within(box()).getByText("전세가율 · 매매 9건과 비교")).toBeInTheDocument();
+    expect(within(box()).getByText("80% ~ 106.7%")).toBeInTheDocument();
+    expect(within(box()).getByText("다라구 아파트 72.4% (2026.11)")).toBeInTheDocument();
+    expect(note()).toBe("전세가율은 신규 계약만으로 계산해요. 갱신 계약은 목록에만 보여요. 출처: 국토교통부 전월세 실거래가 · 지역 값은 한국부동산원");
+  });
+
+  it("보증금이 한 값이면 하나만", () => {
+    view({ area_rents: [makeRent({ new_count: 1, deposit_min: 20000, deposit_max: 20000 })] });
+    expect(screen.getByTestId("consumer-jeonse-deposit").textContent).toBe("전용 59㎡ · 최근 6개월 신규 전세 1건2억");
+  });
+
+  it("계약 목록 4줄 + 모두 보기 · 구분 세 가지 · 층·날짜가 없으면 비움/날짜 미상", () => {
+    view({ area_rents: [makeRent()] });
+    const rows = () => within(screen.getByTestId("consumer-rents")).getAllByRole("row").slice(1)
+      .map((r) => within(r).getAllByRole("cell").map((c) => c.textContent));
+    expect(rows()).toEqual([
+      ["2026.12.15", "6층", "1억 6,200만", "신규"],
+      ["2026.12.03", "2층", "1억 4,300만", "갱신"],
+      ["2026.11.22", "11층", "1억 5,900만", "구분 없음"],
+      ["2026.11.09", "", "1억 6,500만", "신규"],
+    ]);
+    const toggle = screen.getByTestId("consumer-rents-toggle");
+    expect(toggle).toHaveTextContent("계약 11건 모두 보기 ▾");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(rows()).toHaveLength(11);
+    expect(rows()[10]).toEqual(["날짜 미상", "1층", "1억 5,700만", "신규"]);
+    expect(toggle).toHaveTextContent("접기 ▴");
+  });
+
+  it("4건 이하면 펼치기 단추가 없다", () => {
+    view({ area_rents: [makeRent({ deals: makeRent().deals.slice(0, 4) })] });
+    expect(screen.queryByTestId("consumer-rents-toggle")).toBeNull();
+  });
+
+  it("면적을 바꿨다 돌아오면 목록은 접힌 채", () => {
+    const complex = makeComplex({ area_rents: [makeRent(), makeRent({ area_m2: 84 })] });
+    const { rerender } = render(<JeonseSection complex={complex} selected={59} />);
+    fireEvent.click(screen.getByTestId("consumer-rents-toggle"));
+    rerender(<JeonseSection complex={complex} selected={84} />);
+    rerender(<JeonseSection complex={complex} selected={59} />);
+    expect(screen.getByTestId("consumer-rents-toggle")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it.each([
+    [16000, "전세 가운데 값 1억 6,000만이 매매 최저 거래 1억 5,000만보다 높아요"],
+    [15000, "전세 가운데 값 1억 5,000만이 매매 최저 거래 1억 5,000만과 같아요"],
+  ])("사실 한 줄 — 가운데 값 %i · 매매 최저 1억 5,000만", (deposit_median, text) => {
+    view({ area_rents: [makeRent({ deposit_median })] });
+    const line = screen.getByTestId("consumer-jeonse-over");
+    expect(line.textContent).toBe(text);
+    expect(line).toHaveClass("text-brand-orange-text");
+    // 금액 + 조사가 한 덩어리 — 줄 가운데서 안 끊긴다
+    for (const span of Array.from(line.querySelectorAll("span"))) expect(span).toHaveClass("whitespace-nowrap");
+    expect(line.querySelectorAll("span")).toHaveLength(2);
+  });
+
+  it("사실 한 줄 — 억 단위로 떨어지면 「1억이」", () => {
+    view({ area_rents: [makeRent({ deposit_median: 10000, sale_low: 9000 })] });
+    expect(screen.getByTestId("consumer-jeonse-over").textContent).toBe("전세 가운데 값 1억이 매매 최저 거래 9,000만보다 높아요");
+  });
+
+  it("사실 한 줄 — 가운데 값이 최저보다 낮으면 줄 없음", () => {
+    view({ area_rents: [makeRent({ deposit_median: 14999 })] });
+    expect(screen.queryByTestId("consumer-jeonse-over")).toBeNull();
+  });
+
+  it("단지 전체에 신규가 없으면 지역 값만 — 「이 단지는」", () => {
+    view({ area_rents: [] });
+    expect(box().textContent).toBe("다라구 아파트 전세가율 (2026.11)72.4%");
+    expect(note()).toBe("이 단지는 최근 6개월 신규 전세 신고가 없어 지역 값만 보여요. 출처: 한국부동산원");
+    expect(screen.queryByTestId("consumer-rents")).toBeNull();
+  });
+
+  it("다른 면적에는 신규가 있으면 「전용 59㎡는」 · 갱신 계약은 목록에 보인다", () => {
+    view({ area_rents: [makeRent({ area_m2: 84 }), RENEW_ONLY] });
+    expect(note()).toBe(
+      "전용 59㎡는 최근 6개월 신규 전세 신고가 없어 지역 값만 보여요. 출처: 국토교통부 전월세 실거래가 · 지역 값은 한국부동산원",
+    );
+    expect(screen.getByTestId("consumer-rents")).toHaveTextContent("1억 4,300만갱신");
+    expect(screen.getByTestId("consumer-jeonse-deposit").textContent).toBe("전용 59㎡ · 최근 6개월 신규 전세 0건");
+    expect(box()).not.toHaveTextContent("비교");
+  });
+
+  it("신규는 있는데 같은 면적 매매가 없으면 보증금 + 지역 값 + 까닭", () => {
+    const noSale = makeRent({ rate_min: null, rate_max: null, sale_low: null, sale_count: 0 });
+    view({ area_rents: [noSale], area_prices: [] });
+    expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("1억 5,500만 ~ 1억 6,800만");
+    expect(box().textContent).toBe(
+      "다라구 아파트 전세가율 (2026.11)72.4%같은 면적 매매 거래가 없어 이 단지 전세가율은 계산하지 않았어요",
+    );
+    expect(screen.queryByTestId("consumer-jeonse-over")).toBeNull();
+  });
+
+  it("같은 면적 매매가 직거래뿐이면 「거래가 없어」라고 하지 않는다", () => {
+    const noSale = makeRent({ rate_min: null, rate_max: null, sale_low: null, sale_count: 0 });
+    view({
+      area_rents: [noSale],
+      area_prices: [{ area_m2: 59, trade_count: 1, price_min: null, price_max: null,
+        trades: [{ price: 9000, date: "2026-11-02", floor: 3, direct: true }] }],
+    });
+    expect(box()).toHaveTextContent("같은 면적 매매 거래가 직거래뿐이라 이 단지 전세가율은 계산하지 않았어요");
+  });
+
+  it("지역 값이 없으면 그 줄과 출처만 빠진다 · 갱신만 있고 지역 값도 없으면 「지역 값만 보여요」라 하지 않는다", () => {
+    const { unmount } = view({ area_rents: [makeRent()], region_jeonse_ratio: null });
+    expect(box()).not.toHaveTextContent("다라구");
+    expect(note()).toMatch(/출처: 국토교통부 전월세 실거래가$/);
+    unmount();
+    view({ area_rents: [RENEW_ONLY], region_jeonse_ratio: null });
+    expect(screen.queryByTestId("consumer-jeonse-box")).toBeNull();
+    expect(note()).toBe("이 단지는 최근 6개월 신규 전세 신고가 없어요. 출처: 국토교통부 전월세 실거래가");
+  });
+
+  it.each<[string, Partial<Complex>]>([
+    ["옛 서버 응답(칸 없음)", { area_rents: undefined }],
+    ["오피스텔", { area_rents: [makeRent()], real_estate_type_code: "OPST" }],
+    ["보여 줄 것이 하나도 없음", { area_rents: [], region_jeonse_ratio: null }],
+  ])("카드를 그리지 않는다 — %s", (_name, overrides) => {
+    expect(view(overrides).container).toBeEmptyDOMElement();
+  });
+
+  it("면적을 못 고른 단지(매매 자료 없음)는 전세 신고가 있는 첫 면적", () => {
+    view({ area_rents: [makeRent({ area_m2: 84 })], area_prices: [], rep_area_m2: null }, null);
+    expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 84㎡");
+  });
+});

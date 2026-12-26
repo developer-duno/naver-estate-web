@@ -13,6 +13,7 @@ import {
   priceStage,
   topicParticle,
   tradeCountText,
+  withParticle,
 } from "../consumer-format";
 import { OFFICIAL } from "./fixtures";
 
@@ -74,6 +75,12 @@ describe("consumer-format", () => {
     expect(topicParticle("유성구")).toBe("는");
     expect(topicParticle("이 단지 지역")).toBe("은");
     expect(topicParticle("ABC")).toBe("는");
+  });
+
+  it("받침에 맞는 조사 — 이/가 · 과/와", () => {
+    expect(withParticle("1억", "이", "가")).toBe("1억이");
+    expect(withParticle("1억 5,000만", "과", "와")).toBe("1억 5,000만과");
+    expect(withParticle("유성구", "이", "가")).toBe("유성구가");
   });
 
   it("집값 단계 3가지 — 6개월 → 2년 → 직접 입력(결정 12)", () => {

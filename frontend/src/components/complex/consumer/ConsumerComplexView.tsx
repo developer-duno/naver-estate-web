@@ -2,7 +2,7 @@
 
 /**
  * 소비자 단지 화면 「C 질문형」(세션 482 PR 1b, 설계 design-pr1b.md §3) — 비로그인·일반 회원이 보는 한 장.
- * 세션 524 B40 PR 1 순서(휴대폰 한 열): 머리 → 최근 거래 → 2년 동안 어떻게 변했나 → 이 집을 담보로(대출 판) → 주변은 어떤가 → 잠금 카드.
+ * 세션 524 B40 PR 1 순서(휴대폰 한 열): 머리 → 최근 거래 → 전세는 얼마인가(세션 581, 자료가 있을 때만) → 2년 동안 어떻게 변했나 → 이 집을 담보로(대출 판) → 주변은 어떤가 → 잠금 카드.
  * 맨 아래(S5)는 페이지가 footer 로 넘긴다.
  * 네이버 재료는 쓰지 않는다 — 단지 응답(비로그인이면 BE 가 걷어냄)·공시가격·K-apt·지하철·동네·공개 가격 기록·지역 흐름만.
  * 공시가격·지하철·동네 쿼리 키는 ComplexBasicInfo 와 같아 자동으로 한 번만 부른다. 공시가격·지하철은 서버 요약을 initialData 로
@@ -24,6 +24,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { zoneOfCortar } from "@/lib/loan/regulation-codes";
 import BrandCard from "@/components/brand/BrandCard";
 import ConsumerHeader from "./ConsumerHeader";
+import JeonseSection, { hasJeonseCard } from "./JeonseSection";
 import LoanEstimateSection from "./LoanEstimateSection";
 import NeighborhoodSection from "./NeighborhoodSection";
 import PriceRangeSection from "./PriceRangeSection";
@@ -122,6 +123,9 @@ export default function ConsumerComplexView({ complex, aside, footer, endYm, see
   // 2년 범위 답을 받았나 — 받기 전·실패면 "2년 기록 없음"을 단정하지 않는다
   const twoYearReady = area == null || history != null;
 
+  // 왼쪽 열 카드 수 = 머리·최근 거래·(전세)·2년·주변·잠금 카드 — 전세 카드가 있으면 행을 하나 늘린다
+  const jeonseCard = hasJeonseCard(complex, area);
+
   // 대출 판 집값 단계(결정 12) — 6개월 범위가 있으면 다시 시도 단추를 안 둔다
   const stage = priceStage(selected, twoYear);
 
@@ -135,7 +139,9 @@ export default function ConsumerComplexView({ complex, aside, footer, endYm, see
           나머지는 왼쪽 열에 차례로(오른쪽이 차 있어 자동으로 왼쪽). 왼쪽 카드 행은 auto, 마지막 1fr 행이 대출 판의 남는 높이를 받아
           계산기를 펼쳐도 왼쪽 카드 사이 간격이 그대로다(세션 524 B40 PR 1). */}
       <div
-        className="grid grid-cols-1 gap-4 items-start lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[repeat(5,auto)_1fr]"
+        className={`grid grid-cols-1 gap-4 items-start lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] ${
+          jeonseCard ? "lg:grid-rows-[repeat(6,auto)_1fr]" : "lg:grid-rows-[repeat(5,auto)_1fr]"
+        }`}
         data-testid="consumer-grid"
       >
         <ConsumerHeader complex={complex} {...header} />
@@ -149,6 +155,7 @@ export default function ConsumerComplexView({ complex, aside, footer, endYm, see
           officetel={officetel}
           onRetry={retryOf(officialQuery, historyQuery)}
         />
+        <JeonseSection complex={complex} selected={area} />
         <PriceTrendSection
           history={officetel ? null : history}
           trend={trendQuery.data}
@@ -156,7 +163,10 @@ export default function ConsumerComplexView({ complex, aside, footer, endYm, see
           onRetry={retryOf(historyQuery, trendQuery)}
           breadcrumb={seed?.breadcrumb ?? null}
         />
-        <div className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-6" data-testid="consumer-loan-col">
+        <div
+          className={`min-w-0 lg:col-start-2 lg:row-start-1 ${jeonseCard ? "lg:row-span-7" : "lg:row-span-6"}`}
+          data-testid="consumer-loan-col"
+        >
           {officetel ? (
             <BrandCard className="p-4" data-testid="consumer-loan-skip">
               <p className="text-xs text-brand-muted">오피스텔(비주택) 담보대출은 주택 규칙과 달라 계산하지 않아요</p>

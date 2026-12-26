@@ -33,11 +33,20 @@ export function tradeCountText(ap: AreaPrice): string {
   return (ap.trades ?? []).length > 0 ? `중개거래 ${brokeredCount(ap)}건` : `거래 ${brokeredCount(ap)}건`;
 }
 
+/** 끝 글자에 받침이 있나(한글이 아니면 없음으로 본다) */
+function endsWithFinal(word: string): boolean {
+  const code = word.trim().charCodeAt(word.trim().length - 1);
+  return code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0;
+}
+
 /** 주제 조사 — 끝 글자에 받침이 있으면 "은", 없으면 "는"(한글이 아니면 "는"). "유성구는"·"이 단지 지역은" */
 export function topicParticle(word: string): "은" | "는" {
-  const code = word.trim().charCodeAt(word.trim().length - 1);
-  if (!(code >= 0xac00 && code <= 0xd7a3)) return "는";
-  return (code - 0xac00) % 28 !== 0 ? "은" : "는";
+  return endsWithFinal(word) ? "은" : "는";
+}
+
+/** 받침에 맞는 조사를 붙인다 — withParticle("1억 5,000만", "과", "와") → "1억 5,000만과" */
+export function withParticle(word: string, withFinal: string, without: string): string {
+  return `${word}${endsWithFinal(word) ? withFinal : without}`;
 }
 
 /** 대출 카드·머리 요약의 집값 단계(결정 12) — 6개월 범위 → 2년 범위 → 직접 입력 */

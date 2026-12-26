@@ -47,6 +47,18 @@ def _add_naver(db, trade_type, area_no, week, avg):
                                price_avg=avg, price_lower=avg, price_upper=avg))
 
 
+def _r(p, month=None, day=None, f=None, t="신규"):
+    """저장 꼴 전세 신고 하나 {"p","d","f","t"} — crawler/public_rent_match.rents_by_area 가 만드는 모양."""
+    return {"p": p, "d": _d(month, day) if month else None, "f": f, "t": t}
+
+
+def _add_rent(db, month, area, deals, no="6139"):
+    """정부 전세 신고 한 줄 — 수집기가 쓰는 함수 그대로."""
+    from crawler.service_common import _upsert_area_rent_stats
+
+    _upsert_area_rent_stats(db, no, month, area, deals)
+
+
 @pytest.fixture
 def _detail_route(monkeypatch):
     """단지 상세의 필터 옵션 조회는 PostgreSQL unnest 라 SQLite 에서 못 돈다 — 비우고, 모듈 전역 캐시를 지운다."""
@@ -163,7 +175,7 @@ def test_단지상세_매물상세_엑셀이_같은_달단위_범위(client, db,
 
     _add_6139(db, rep=59)
     _add_mixed_months(db)
-    _add_naver(db, "B1", "2", f"{M06}12", 12000)
+    _add_rent(db, M06, 59, [_r(12000, M06, 12)])
     db.add(Article(article_no="J1", complex_no="6139", trade_type_name="전세", is_active=True,
                    numeric_price=12000, area2_m2=59.98, complex_name="자연"))
     db.commit()
@@ -224,8 +236,8 @@ def test_trades_칸이_깨져도_단지상세_그래프_API_가_200(client, db, 
 
 @pytest.mark.parametrize("jeonse, expected", [
     (12000, (66.7, 76.4)),
-    (16000, (None, None)),   # 전세 ≥ 최저 15,700 → 비움
-    (15700, (None, None)),   # 같아도 비움(범위 전체가 100% 미만일 때만)
+    (16000, (88.9, 101.9)),   # 전세 > 최저 15,700 → 숨기지 않는다(사장님 결정 「다 · 숫자와 사실 한 줄」, 세션 581)
+    (15700, (87.2, 100.0)),   # 같으면 정확히 100.0
     (9650, (53.6, 61.5)),
 ])
 def test_단지_전세가율_범위_세_예시(db, jeonse, expected):
@@ -233,59 +245,24 @@ def test_단지_전세가율_범위_세_예시(db, jeonse, expected):
 
     _add_6139(db, rep=59)
     _add_trade_rows(db)
-    _add_naver(db, "B1", "2", f"{M06}05", 30000)    # 옛 주 — 최신 주만 쓴다
-    _add_naver(db, "B1", "2", f"{M06}12", jeonse)
+    _add_naver(db, "B1", "2", f"{M06}12", 9000)    # 네이버 전세 시세는 더는 안 쓴다(세션 581)
+    _add_rent(db, M06, 59, [_r(jeonse, M06, 12)])
     db.commit()
     out = complex_area_fields(db, db.get(Complex, "6139"))
     assert (out["jeonse_rate_min"], out["jeonse_rate_max"]) == expected
 
 
-def _add_84_rep(db):
-    from crawler.service_common import _upsert_area_stats
-
-    _add_6139(db, rep=84)
-    _upsert_area_stats(db, "6139", M06, 84, [24900, 22000], trades=[_t(24900, M06, 3, 9), _t(22000, M06, 9, 2)])
-    db.commit()
-
-
-def test_단지_전세가율_평형_여럿이면_세대수_최다_동률이면_작은번호(db):
-    """84 묶음 평형 3(15세대)·4(13)·7(15) — 15세대 동률은 작은 번호 3."""
+def test_단지_전세가율_네이버_전세만_있으면_비움(db):
+    """네이버 전세 시세로 되돌아가지 않는다(사장님 결정 2026-12-26)."""
     from db.area_price_queries import complex_area_fields
 
-    _add_84_rep(db)
-    week = f"{M06}12"
-    _add_naver(db, "B1", "3", week, 15000)
-    _add_naver(db, "B1", "4", week, 20000)
-    _add_naver(db, "B1", "7", week, 16000)
+    _add_6139(db, rep=59)
+    _add_trade_rows(db)
+    _add_naver(db, "B1", "2", f"{M06}12", 12000)
     db.commit()
     out = complex_area_fields(db, db.get(Complex, "6139"))
-    assert (out["jeonse_rate_min"], out["jeonse_rate_max"]) == (60.2, 68.2)  # 15000 / 24900 · 15000 / 22000
-
-
-def test_단지_전세가율_같은주_A1_동일값이면_버리고_다음_평형(db):
-    from db.area_price_queries import complex_area_fields
-
-    _add_84_rep(db)
-    week = f"{M06}12"
-    _add_naver(db, "B1", "3", week, 15000)
-    _add_naver(db, "A1", "3", week, 15000)   # B1=A1 동일값 결함 → 평형 3 버림
-    _add_naver(db, "B1", "7", week, 16000)
-    db.commit()
-    out = complex_area_fields(db, db.get(Complex, "6139"))
-    assert (out["jeonse_rate_min"], out["jeonse_rate_max"]) == (64.3, 72.7)  # 16000 / 24900 · 16000 / 22000
-
-
-def test_단지_전세가율_다_버려지거나_재료가_없으면_비움(db):
-    from db.area_price_queries import complex_area_fields
-
-    _add_84_rep(db)
-    week = f"{M06}12"
-    _add_naver(db, "B1", "3", week, 15000)
-    _add_naver(db, "A1", "3", week, 15000)
-    _add_naver(db, "B1", "2", week, 9000)    # 59 묶음 평형 — 84 대표에는 안 쓴다
-    db.commit()
-    out = complex_area_fields(db, db.get(Complex, "6139"))
-    assert (out["jeonse_rate_min"], out["jeonse_rate_max"]) == (None, None)
+    assert (out["jeonse_rate_min"], out["jeonse_rate_max"], out["rep_jeonse_new_count"]) == (None, None, 0)
+    assert out["area_rents"] == []
 
 
 def test_단지_전세가율_대표_범위가_직거래만이면_비움(db):
@@ -294,7 +271,7 @@ def test_단지_전세가율_대표_범위가_직거래만이면_비움(db):
 
     _add_6139(db, rep=59)
     _upsert_area_stats(db, "6139", M06, 59, [15700], trades=[_t(15700, M06, 26, 4, "직거래")])
-    _add_naver(db, "B1", "2", f"{M06}12", 12000)
+    _add_rent(db, M06, 59, [_r(12000, M06, 12)])
     db.commit()
     out = complex_area_fields(db, db.get(Complex, "6139"))
     assert out["area_prices"][0]["price_min"] is None
@@ -440,10 +417,9 @@ def test_가격추이_API_items_에_trades(client, db, approved_headers, _detail
 def test_단지상세_응답에_범위_거래목록_전세가율범위_옛값단지(client, db, approved_headers, _detail_route):
     _add_6139(db, rep=59)
     _add_trade_rows(db, direct_m05=True)   # 18,000 이 직거래 → 범위는 15,700~17,200
-    _add_naver(db, "B1", "2", f"{M06}12", 12000)
+    _add_rent(db, M06, 59, [_r(12000, M06, 12)])
     db.commit()
 
-    # 전세가율 범위는 네이버 재료라 로그인 응답에만(세션 481)
     body = client.get("/api/complexes/6139", headers=approved_headers).json()
     rep = body["area_prices"][0]
     assert (rep["area_m2"], rep["trade_count"]) == (59, 3)
@@ -462,31 +438,29 @@ def test_단지상세_응답에_범위_거래목록_전세가율범위_옛값단
 # ── ⓘ B8 문구 — 두 정본 함수에 "중위" 0건 ─────────────────────────────────────
 
 
-def test_범위_정본_문구에_중위가_없고_옛_글자는_그대로():
-    """세션 480 ③-1: 옛 화면이 운영 중이라 옛 칸 글자는 c59a2163 판 그대로, 범위 글자는 새 함수·새 칸."""
+def test_범위_정본_문구에_중위와_네이버_전세가_없다():
+    """세션 581: 전세가율 설명 꼬리는 정부 전세 신고 · 옛 칸 글자는 머리만(네이버·중위 꼬리 삭제)."""
     from db.area_price_queries import area_price_range_source, area_price_source
     from db.price_queries import price_history_range_basis
 
-    texts = [area_price_range_source(59), price_history_range_basis(59), price_history_range_basis(84, "5")]
+    texts = [area_price_range_source(59, True), price_history_range_basis(59), price_history_range_basis(84, "5")]
     assert all("중위" not in t and "최저~최고" in t for t in texts)
-    assert area_price_range_source(59) == (
+    assert area_price_range_source(59, True) == (
         "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-        " · 전세가율 = 네이버 전세 시세(같은 면적, 최신 주) ÷ 정부 실거래 최저~최고"
+        " · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고"
     )
     assert price_history_range_basis(59) == "최근 2년 전용 59㎡ 대 정부 실거래 최저~최고(거래는 점) · 전세는 네이버 시세"
     assert price_history_range_basis(84, "5") == "전용 84㎡ 대 정부 실거래 최저~최고 · 네이버 시세는 이 평형 값을 따로"
-    assert area_price_source(59) == (
-        "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-        " · 전세가율 = 네이버 전세 시세(같은 면적) ÷ 정부 실거래 중위"
-    )
-    assert area_price_range_source(None) is None and price_history_range_basis(None) is None
+    assert area_price_source(59) == "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
+    assert area_price_range_source(None, True) is None and price_history_range_basis(None) is None
 
 
 def test_단지상세_그래프_API_에_범위_글자_새_칸(client, db, approved_headers, _detail_route):
     _add_6139(db, rep=59)
     _add_trade_rows(db)
-    body = client.get("/api/complexes/6139", headers=approved_headers).json()   # 로그인 글자(세션 481)
-    assert body["area_price_source"].endswith("÷ 정부 실거래 중위")
+    _add_rent(db, M06, 59, [_r(12000, M06, 12)])
+    db.commit()
+    body = client.get("/api/complexes/6139", headers=approved_headers).json()
     assert body["area_price_range_source"].endswith("÷ 정부 실거래 최저~최고")
     hist = client.get("/api/complexes/6139/price-history", headers=approved_headers).json()
     assert hist["basis"] == "최근 2년 전용 59㎡ 대 정부 실거래 중위 · 전세는 네이버 시세"
@@ -526,32 +500,3 @@ def test_전세가율_범위_반올림이_100_이면_99_9():
     assert jeonse_range(15699, (15700, 18000)) == (87.2, 99.9)   # 15699 / 15700 = 99.99… → 100.0 이 아니라 99.9
     assert jeonse_range(17999, (17999 + 1, 18001)) == (99.9, 99.9)
     assert jeonse_range(15700, (15700, 18000)) is None
-
-
-# ── 세션 480 ③-7 _latest_rep_jeonse 시험 누락 2건 ──────────────────────────────
-
-
-def test_latest_rep_jeonse_6개월_cutoff_보다_옛_주는_안_쓴다(db):
-    """뮤테이션 표적: base_month cutoff 조건 줄을 지우면 옛 주 30,000 을 써서 FAIL."""
-    from crawler.metrics_helpers import _cutoff_month
-    from db.area_price_queries import AREA_PRICE_MONTHS, _latest_rep_jeonse
-
-    _add_6139(db, rep=59)
-    _add_naver(db, "B1", "2", "20200105", 30000)
-    db.commit()
-    table = [(2, 59, 116)]
-    assert _latest_rep_jeonse(db, "6139", table, 59, _cutoff_month(AREA_PRICE_MONTHS)) is None
-
-
-def test_latest_rep_jeonse_세대수가_전부_0이면_평균(db):
-    """뮤테이션 표적: 세대수 0 평균 분기를 지우면 작은 번호 3 의 15,000 을 골라 FAIL."""
-    from crawler.metrics_helpers import _cutoff_month
-    from db.area_price_queries import AREA_PRICE_MONTHS, _latest_rep_jeonse
-
-    _add_6139(db, rep=84)
-    week = f"{M06}12"
-    _add_naver(db, "B1", "3", week, 15000)
-    _add_naver(db, "B1", "4", week, 16000)
-    db.commit()
-    table = [(3, 84, 0), (4, 84, 0)]
-    assert _latest_rep_jeonse(db, "6139", table, 84, _cutoff_month(AREA_PRICE_MONTHS)) == 15500

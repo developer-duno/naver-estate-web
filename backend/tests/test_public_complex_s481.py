@@ -23,6 +23,8 @@ ANON_DETAIL_KEYS = {
     # 정부 실거래 파생
     "nearby_median_price", "recent_trades_6m", "rep_area_m2", "price_basis",
     "area_prices", "area_price_source", "area_price_range_source", "legacy_range",
+    # 정부 전세 신고 파생(세션 581 — 사장님 결정 「모든 손님에게 공개」)
+    "area_rents", "jeonse_rate_min", "jeonse_rate_max", "rep_jeonse_new_count",
     # 부동산원 지역 값
     "region_jeonse_ratio", "region_jeonse_period", "region_name", "region_jeonse_source",
 }
@@ -54,13 +56,17 @@ def _detail(monkeypatch):
 # ── 순수 함수 ──────────────────────────────────────────────────────────────
 
 
-def test_걷어내기는_원본을_바꾸지_않고_13칸만_뺀다():
+def test_걷어내기는_원본을_바꾸지_않고_11칸만_뺀다():
     src = {k: 1 for k in NAVER_FIELDS} | {"complex_no": "1", "rep_area_m2": None, "area_prices": []}
     before = dict(src)
     out = strip_naver_fields(src)
     assert src == before                       # 캐시 안 객체는 그대로
     assert set(out) == {"complex_no", "rep_area_m2", "area_prices"}
-    assert len(NAVER_FIELDS) == 13   # 옛 jeonse_rate 칸은 세션 497 에 응답에서 삭제 → 목록에서도 뺐다
+    # 글자로 못 박는다 — 전세가율 두 칸만 빠지고(세션 581) 매물 수·크롤 시각 등은 그대로 걷어낸다
+    assert NAVER_FIELDS == NAVER_ONLY_FACTS | {
+        "article_count", "trade_type_counts", "filter_options",
+        "last_crawled_at", "articles_crawled_at", "detail_crawled_at",
+    }
 
 
 # 네이버 단지 상세에만 있는 5칸(세션 482 PR 1b · 결정 9) — 비로그인에서 빠진다
@@ -98,31 +104,27 @@ def test_단지검색_비로그인_5칸_없음(client, db):
     assert not (NAVER_ONLY_FACTS & set(anon)) and anon["complex_name"] == "오칸검색단지"
 
 
-def test_걷어내기_출처_글자는_전세가율_꼬리_없이():
-    out = strip_naver_fields({"rep_area_m2": 59, "area_price_source": "x", "area_price_range_source": "y"})
-    assert out["area_price_source"] == "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-    assert out["area_price_range_source"] == (
-        "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-    )
-    assert "전세가율" not in out["area_price_source"] + out["area_price_range_source"]
+def test_걷어내기는_전세가율과_출처_글자를_그대로_둔다():
+    """세션 581: 전세가율 재료가 정부 신고라 비로그인도 로그인과 같은 값·같은 글자."""
+    src = {"rep_area_m2": 59, "jeonse_rate_min": 66.7, "jeonse_rate_max": 101.9, "rep_jeonse_new_count": 3,
+           "area_rents": [{"area_m2": 59}], "area_price_range_source": "y"}
+    assert strip_naver_fields({**src, "article_count": 5}) == src
 
 
-def test_출처_글자_로그인용은_바이트_동일():
+def test_출처_글자_꼬리는_전세가율이_있을_때만():
     from db.area_price_queries import area_price_range_source, area_price_source
 
-    assert area_price_source(59) == area_price_source(59, include_jeonse=True) == (
-        "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-        " · 전세가율 = 네이버 전세 시세(같은 면적) ÷ 정부 실거래 중위"
+    head = "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
+    assert area_price_range_source(59, False) == head
+    assert area_price_range_source(59, True) == (
+        head + " · 전세가율 = 정부 신고 신규 전세 최근 6개월(같은 면적) ÷ 정부 실거래 최저~최고"
     )
-    assert area_price_range_source(59) == (
-        "정부 실거래 최근 6개월 최저~최고(중개거래 기준), 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
-        " · 전세가율 = 네이버 전세 시세(같은 면적, 최신 주) ÷ 정부 실거래 최저~최고"
-    )
-    assert area_price_source(None, include_jeonse=False) is None
+    assert area_price_source(59) == "정부 실거래 최근 6개월, 전용 59㎡ 대는 소수점을 버린 같은 크기끼리"
+    assert area_price_source(None) is None and area_price_range_source(None, True) is None
 
 
 def test_목록_걷어내기는_각_단지에_적용하고_원본_그대로():
-    src = {"complexes": [{"complex_no": "1", "article_count": 3, "jeonse_rate_min": 70.0}], "total": 1, "source": "naver"}
+    src = {"complexes": [{"complex_no": "1", "article_count": 3, "last_crawled_at": "x"}], "total": 1, "source": "naver"}
     out = strip_naver_list(src)
     assert out == {"complexes": [{"complex_no": "1"}], "total": 1, "source": "naver"}
     assert src["complexes"][0]["article_count"] == 3
@@ -138,7 +140,7 @@ def test_단지상세_비로그인_키_스냅샷(client, db, _detail):
     body = res.json()
     assert set(body) == ANON_DETAIL_KEYS
     assert not (set(body) & NAVER_FIELDS)
-    assert "전세가율" not in (body["area_price_source"] or "")
+    assert "전세가율" not in body["area_price_range_source"]   # 전세 신고가 없으면 설명 꼬리도 없다
 
 
 def test_단지상세_로그인은_전체_칸_그대로_미승인도(client, db, _detail):
@@ -147,7 +149,6 @@ def test_단지상세_로그인은_전체_칸_그대로_미승인도(client, db,
     body = client.get(f"/api/complexes/{NO}", headers=pending).json()
     assert set(body) == ANON_DETAIL_KEYS | NAVER_FIELDS
     assert body["filter_options"] == {"dongs": ["101동"]}
-    assert body["area_price_source"].endswith("÷ 정부 실거래 중위")
 
 
 def test_단지상세_비로그인이_먼저_와도_캐시가_로그인_응답을_줄이지_않는다(client, db, approved_headers, _detail):
@@ -260,7 +261,7 @@ def test_실시간_검색_비로그인_응답만_걷어냄(client, db, approved_
 
     full_key = key + ",".join(sorted(_parse_allowed_types(None)))
     cached = {"complexes": [{"complex_no": "1", "complex_name": "캐시단지", "article_count": 5,
-                             "trade_type_counts": {"매매": 5}, "jeonse_rate_min": 70.0,
+                             "trade_type_counts": {"매매": 5}, "detail_crawled_at": "x",
                              "last_crawled_at": "2026-10-26T00:00:00"}], "total": 1}
     _cache.set(full_key, cached)
     try:

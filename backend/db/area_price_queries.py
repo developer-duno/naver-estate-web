@@ -3,11 +3,15 @@
 표 = complex_area_trade_stats(V073). 한 요청당 이 표 조회 1번(그 단지 최근 6개월 줄 전부) — 목록·검색 직렬화에는
 쓰지 않는다(단지마다 조회가 늘기 때문). 6개월 기준 달은 가치지표 잡(crawler/service_metrics.py)과 같은 계산을 쓴다.
 세션 479 B29: 시세는 최저~최고(중개거래 기준) 범위 + 거래 하나하나 목록(trades, V074)으로 보여 준다.
+세션 581: 이 단지 전세가율과 전세 목록은 정부 전세 신고(complex_area_rent_stats, V077)로 낸다 — 계산은 신규 계약만,
+갱신·구분 없음은 목록과 건수에만(사장님 결정 2026-12-26). 단지 상세·비교 응답은 두 표를 각각 1번씩 읽는다.
 """
 
 import re
+from statistics import median
 
 from crawler.metrics_helpers import _cutoff_month
+from crawler.public_rent_match import RENT_NEW, RENT_RENEW
 
 AREA_PRICE_MONTHS = 6
 DIRECT_DEAL = "직거래"  # 정부 응답 dealingGbn 원문 — 범위·전세가율 분모에서 뺀다(사장님 결정 ㄱ, 세션 479)
@@ -15,34 +19,27 @@ DIRECT_DEAL = "직거래"  # 정부 응답 dealingGbn 원문 — 범위·전세�
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def area_price_source(rep_area_m2: int | None, include_jeonse: bool = True) -> str | None:
-    """화면 출처 줄 '이 단지:' 뒤 글자 — 정본(프런트는 이 글자를 그대로 쓴다, derived-display-ssot).
-
-    옛 화면(중위 한 값·중위 분모 전세가율)용 글자 — 옛 화면이 운영 중이라 그대로 둔다(세션 480).
-    범위 화면용 글자는 area_price_range_source.
-    include_jeonse=False = 비로그인 응답용 — 전세가율(네이버 재료)을 숨기므로 그 설명 꼬리도 안 붙인다(세션 481).
-    """
+def area_price_source(rep_area_m2: int | None) -> str | None:
+    """옛 화면(중위 한 값)용 출처 글자 — 지금 화면은 읽지 않는다(area_price_range_source 를 쓴다). 응답 칸만 남겨 둔다."""
     if not rep_area_m2:
         return None
-    head = f"정부 실거래 최근 {AREA_PRICE_MONTHS}개월, 전용 {rep_area_m2}㎡ 대는 소수점을 버린 같은 크기끼리"
-    if not include_jeonse:
-        return head
-    return head + " · 전세가율 = 네이버 전세 시세(같은 면적) ÷ 정부 실거래 중위"
+    return f"정부 실거래 최근 {AREA_PRICE_MONTHS}개월, 전용 {rep_area_m2}㎡ 대는 소수점을 버린 같은 크기끼리"
 
 
-def area_price_range_source(rep_area_m2: int | None, include_jeonse: bool = True) -> str | None:
-    """범위 화면(price_min/max·jeonse_rate_min/max)의 출처 글자 — 응답 칸 area_price_range_source (세션 479 B29·480).
+def area_price_range_source(rep_area_m2: int | None, has_jeonse_rate: bool) -> str | None:
+    """화면 출처 줄 '이 단지:' 뒤 글자 — 정본(프런트는 이 글자를 그대로 쓴다, derived-display-ssot · 세션 479 B29).
 
-    include_jeonse=False = 비로그인 응답용(세션 481) — area_price_source 와 같다.
+    has_jeonse_rate = 대표 면적 전세가율이 실제로 있나 — 있을 때만 전세가율 설명 꼬리를 붙인다(세션 581).
+    전세가율 재료가 정부 신고라 비로그인도 같은 글자를 본다.
     """
     if not rep_area_m2:
         return None
     head = (
         f"정부 실거래 최근 {AREA_PRICE_MONTHS}개월 최저~최고(중개거래 기준), 전용 {rep_area_m2}㎡ 대는 소수점을 버린 같은 크기끼리"
     )
-    if not include_jeonse:
+    if not has_jeonse_rate:
         return head
-    return head + " · 전세가율 = 네이버 전세 시세(같은 면적, 최신 주) ÷ 정부 실거래 최저~최고"
+    return head + f" · 전세가율 = 정부 신고 신규 전세 최근 {AREA_PRICE_MONTHS}개월(같은 면적) ÷ 정부 실거래 최저~최고"
 
 
 def _as_list(value) -> list:
@@ -126,17 +123,26 @@ def row_range_material(prices, raw_trades) -> list[int]:
     return brokered if brokered is not None else _row_prices(prices)
 
 
-def area_ranges(rows) -> dict[int, tuple[int, int] | None]:
-    """{묶음: (최저, 최고)} — rows = (area_m2, prices, trades) 저장 꼴 줄들. 재료는 줄마다 row_range_material 로 고르고
-    묶음 범위 = 고른 재료 전체의 최저·최고(재료 0 이면 None). 단지 상세·매물 상세·엑셀이 모두 이 함수(세션 479 B29·480)."""
+def _range_material(rows) -> dict[int, list[int]]:
+    """{묶음: 범위 재료 가격 목록} — rows = (area_m2, prices, trades) 저장 꼴 줄들, 줄마다 row_range_material 로 고른다."""
     material: dict[int, list[int]] = {}
     for area_m2, prices, trades in rows:
         material.setdefault(int(area_m2), []).extend(row_range_material(prices, trades))
+    return material
+
+
+def _ranges_of(material: dict[int, list[int]]) -> dict[int, tuple[int, int] | None]:
     return {area: (min(m), max(m)) if m else None for area, m in material.items()}
 
 
+def area_ranges(rows) -> dict[int, tuple[int, int] | None]:
+    """{묶음: (최저, 최고)} — 묶음 범위 = 고른 재료(_range_material) 전체의 최저·최고(재료 0 이면 None).
+    단지 상세·매물 상세·엑셀이 모두 이 함수(세션 479 B29·480)."""
+    return _ranges_of(_range_material(rows))
+
+
 def _recent_area_material(db, complex_no: str, cutoff: str | None = None):
-    """그 단지 최근 6개월 줄을 한 번 읽어 ({묶음: 가격 목록}, {묶음: API 꼴 거래 목록}, {묶음: 범위}) 셋 다 만든다."""
+    """그 단지 최근 6개월 줄을 한 번 읽어 ({묶음: 가격 목록}, {묶음: API 꼴 거래 목록}, {묶음: 범위}, {묶음: 범위 재료 거래 수})."""
     from db.models import ComplexAreaTradeStat
 
     cutoff = cutoff or _cutoff_month(AREA_PRICE_MONTHS)
@@ -152,10 +158,12 @@ def _recent_area_material(db, complex_no: str, cutoff: str | None = None):
         trades_out.setdefault(int(area_m2), []).extend(
             t for t in (api_trade(r) for r in _as_list(trades)) if t is not None
         )
+    material = _range_material(rows)
     return (
         {area: prices for area, prices in prices_out.items() if prices},
         {area: sort_api_trades(trades) for area, trades in trades_out.items() if trades},
-        area_ranges(rows),
+        _ranges_of(material),
+        {area: len(m) for area, m in material.items()},
     )
 
 
@@ -171,7 +179,7 @@ def recent_area_trades(db, complex_no: str, cutoff: str | None = None) -> dict[i
 
 def recent_area_prices_and_ranges(db, complex_no: str, cutoff: str | None = None):
     """(가격 목록, 범위) — 매물 상세·엑셀용, 표 조회 1번."""
-    prices, _trades, ranges = _recent_area_material(db, complex_no, cutoff)
+    prices, _trades, ranges, _counts = _recent_area_material(db, complex_no, cutoff)
     return prices, ranges
 
 
@@ -212,9 +220,10 @@ def summarize_area_prices(
 
 
 def jeonse_range(jeonse: int | None, rng: tuple[int, int] | None) -> tuple[float, float] | None:
-    """(전세÷최고 %, 전세÷최저 %) — 전세(또는 보증금)가 최저 이상이면 None(범위 전체가 100% 미만일 때만).
+    """매물 하나의 (보증금÷최고 %, 보증금÷최저 %) — 네이버 매물 보증금용. 보증금이 최저 이상이면 None(숨김).
 
     실제 비율이 100% 미만이므로 반올림이 100.0 을 만들면 99.9 로 낮춘다(세션 480).
+    단지 전세가율은 숨기지 않는 rent_rate_range 를 쓴다(세션 581).
     """
     if not jeonse or jeonse <= 0 or not rng:
         return None
@@ -224,46 +233,95 @@ def jeonse_range(jeonse: int | None, rng: tuple[int, int] | None) -> tuple[float
     return min(round(jeonse / high * 100, 1), 99.9), min(round(jeonse / low * 100, 1), 99.9)
 
 
-def _latest_rep_jeonse(db, complex_no: str, table, rep: int, cutoff: str) -> int | None:
-    """대표 묶음 평형들의 네이버 전세(B1 8자리 주간) 가장 최신 주 한 값 (세션 479 B29 설계 §2-3 · 검사관 🔴1).
+def _percent(part: float, whole: int) -> float:
+    """소수 첫째 자리 % — 참값이 100 미만인데 반올림이 100.0 이면 99.9(100% 가 아닌 것을 100% 로 보이지 않게)."""
+    rounded = round(part / whole * 100, 1)
+    return min(rounded, 99.9) if part < whole else rounded
 
-    그 주에 평형이 여럿이면 세대수 최다 평형(동률이면 작은 평형번호) · 세대수를 하나도 모르면 평균(반올림).
-    같은 주·같은 평형의 A1 줄과 같은 값이면 버린다(네이버 B1=A1 동일값 결함) — 다 버려지면 None.
+
+def rent_rate_range(deposit: float | None, rng: tuple[int, int] | None) -> tuple[float, float] | None:
+    """단지 전세가율 (신규 전세 가운데 값 ÷ 매매 최고 %, ÷ 최저 %) — 100% 를 넘어도 그대로 준다(사장님 결정 「다」, 세션 581).
+
+    정부 신고 자료라 네이버의 전세=매매 같은 값 결함이 없다. 매매 범위나 신규 전세가 없으면 None.
     """
-    from sqlalchemy import func
-
-    from db.models import ComplexPriceHistory
-
-    hh_by_pno = {str(pno): hh for pno, area, hh in table if area == rep}
-    if not hh_by_pno:
+    if not deposit or deposit <= 0 or not rng:
         return None
+    low, high = rng
+    if low <= 0:
+        return None
+    return _percent(deposit, high), _percent(deposit, low)
+
+
+def api_rent_deal(raw) -> dict | None:
+    """저장 꼴 {"p","d","f","t"} → API 꼴 {"deposit","date","floor","kind"}. 보증금을 못 읽으면 None(그 신고 버림).
+
+    kind = "신규"·"갱신", 그 밖은 None(구분 없음) — 신규로 치지 않는다.
+    """
+    base = api_trade(raw)   # 금액·날짜·층은 매매와 같은 칸·같은 규칙
+    if base is None:
+        return None
+    kind = raw.get("t")
+    return {
+        "deposit": base["price"], "date": base["date"], "floor": base["floor"],
+        "kind": kind if kind in (RENT_NEW, RENT_RENEW) else None,
+    }
+
+
+def _rent_row_material(deposits_new, raw_deals, new_count, renew_count, unknown_count):
+    """한 줄(한 달)의 (신규 보증금 목록, 신규·갱신·구분 없음 건수, API 꼴 신고 목록).
+
+    신고 목록이 있으면 셋 다 그 목록에서 센다(화면 목록과 건수가 늘 맞는다). 하나도 못 읽으면 저장된 보증금 목록·건수로.
+    """
+    deals = [d for d in (api_rent_deal(r) for r in _as_list(raw_deals)) if d is not None]
+    if deals:
+        kinds = [d["kind"] for d in deals]
+        deposits = [d["deposit"] for d in deals if d["kind"] == RENT_NEW]
+        return deposits, (len(deposits), kinds.count(RENT_RENEW), kinds.count(None)), deals
+    deposits = [t["price"] for t in (api_trade({"p": p}) for p in _as_list(deposits_new)) if t is not None]
+    return deposits, (len(deposits), renew_count or 0, unknown_count or 0), []
+
+
+def recent_area_rents(db, complex_no: str, ranges, sale_counts, rep_area_m2: int | None, cutoff: str) -> list[dict]:
+    """면적 묶음별 최근 6개월 정부 전세 신고 — 표 조회 1번 (세션 581).
+
+    달마다 나뉜 보증금을 합친 목록에서 가운데 값을 낸다(달별 가운데 값의 평균이 아님).
+    rate_min/max = 가운데 값 ÷ 같은 면적 매매 범위(ranges) · sale_low = 견준 매매 최저 · sale_count = 그 범위 재료 거래 수
+    (직거래 제외). 순서 = 대표 면적 먼저, 나머지는 신규 건수 많은 순(같으면 작은 면적).
+    """
+    from db.models import ComplexAreaRentStat as R
+
     rows = (
-        db.query(
-            ComplexPriceHistory.trade_type, ComplexPriceHistory.area_no,
-            ComplexPriceHistory.base_month, ComplexPriceHistory.price_avg,
-        )
-        .filter(
-            ComplexPriceHistory.complex_no == complex_no,
-            ComplexPriceHistory.trade_type.in_(("A1", "B1")),
-            ComplexPriceHistory.area_no.in_(sorted(hh_by_pno)),
-            func.length(ComplexPriceHistory.base_month) == 8,
-            func.substr(ComplexPriceHistory.base_month, 1, 6) >= cutoff,
-            ComplexPriceHistory.price_avg.isnot(None),
-        )
+        db.query(R.area_m2, R.deposits_new, R.deals, R.new_count, R.renew_count, R.unknown_count)
+        .filter(R.complex_no == complex_no, R.base_month >= cutoff)
         .all()
     )
-    b1_weeks = [m for t, _no, m, _p in rows if t == "B1"]
-    if not b1_weeks:
-        return None
-    week = max(b1_weeks)
-    a1 = {(no, p) for t, no, m, p in rows if t == "A1" and m == week}
-    picks = {no: p for t, no, m, p in rows if t == "B1" and m == week and (no, p) not in a1}
-    if not picks:
-        return None
-    if all(hh_by_pno.get(no, 0) <= 0 for no in picks):
-        return round(sum(picks.values()) / len(picks))
-    best = min(picks, key=lambda no: (-hh_by_pno.get(no, 0), int(no)))
-    return picks[best]
+    by_area: dict[int, tuple[list[int], list[int], list[dict]]] = {}
+    for area_m2, *stored in rows:
+        deposits, counts, deals = by_area.setdefault(int(area_m2), ([], [0, 0, 0], []))
+        row_deposits, row_counts, row_deals = _rent_row_material(*stored)
+        deposits.extend(row_deposits)
+        deals.extend(row_deals)
+        counts[:] = [a + b for a, b in zip(counts, row_counts)]
+    out = []
+    for area, (deposits, (new, renew, unknown), deals) in by_area.items():
+        middle = median(deposits) if deposits else None
+        rng = ranges.get(area)
+        rate = rent_rate_range(middle, rng)
+        out.append({
+            "area_m2": area,
+            "new_count": new, "renew_count": renew, "unknown_count": unknown,
+            "deposit_min": min(deposits) if deposits else None,
+            "deposit_max": max(deposits) if deposits else None,
+            "deposit_median": middle,
+            "rate_min": rate[0] if rate else None,
+            "rate_max": rate[1] if rate else None,
+            "sale_low": rng[0] if rng else None,
+            "sale_count": sale_counts.get(area, 0),
+            # 계약일 내림차순(날짜 없는 신고는 뒤) → 같은 날은 보증금 내림차순
+            "deals": sorted(deals, key=lambda d: (d["date"] or "", d["deposit"]), reverse=True),
+        })
+    out.sort(key=lambda r: (r["area_m2"] != rep_area_m2, -r["new_count"], r["area_m2"]))
+    return out
 
 
 def _legacy_range(db, complex_no: str) -> dict | None:
@@ -293,11 +351,12 @@ def _legacy_range(db, complex_no: str) -> dict | None:
 
 
 def complex_area_fields(db, c) -> dict:
-    """단지 상세·비교 응답에 덧붙이는 면적별 시세 — area_prices · area_price_source(옛 화면) · area_price_range_source
-    · jeonse_rate_min/max · legacy_range.
+    """단지 상세·비교 응답에 덧붙이는 면적별 시세 — area_prices · area_rents(면적별 정부 전세 신고, 세션 581)
+    · area_price_source(옛 화면) · area_price_range_source · jeonse_rate_min/max · rep_jeonse_new_count · legacy_range.
 
-    rep_area_m2 는 complexes 칸이라 complex_to_dict 가 싣는다. 조회 = 이 표 1번 + 평형표 1번
-    + 대표 면적 범위가 있으면 네이버 전세 최신 주 1번 · 옛 값 단지면 옛 정부 줄 1번.
+    rep_area_m2 는 complexes 칸이라 complex_to_dict 가 싣는다. 조회 = 매매 표 1번 + 전세 표 1번 + 평형표 1번
+    · 옛 값 단지면 옛 정부 줄 1번. jeonse_rate_min/max·rep_jeonse_new_count = 대표 면적의 area_rents 값
+    (대표 면적이 없으면 셋 다 None · 대표 면적에 전세 신고가 없으면 건수 0).
     평형표·거래가 다 없으면 area_prices = [] · 대표 면적이 없으면 source = None.
     """
     from crawler.area_group import load_pyeong_tables
@@ -309,14 +368,10 @@ def complex_area_fields(db, c) -> dict:
         if area is not None:
             households[area] = households.get(area, 0) + hh
     cutoff = _cutoff_month(AREA_PRICE_MONTHS)
-    by_area, by_area_trades, ranges = _recent_area_material(db, c.complex_no, cutoff)
-
-    jeonse_min = jeonse_max = None
-    rep_range = ranges.get(rep) if rep is not None else None
-    if rep_range:
-        rate = jeonse_range(_latest_rep_jeonse(db, c.complex_no, table, rep, cutoff), rep_range)
-        if rate:
-            jeonse_min, jeonse_max = rate
+    by_area, by_area_trades, ranges, sale_counts = _recent_area_material(db, c.complex_no, cutoff)
+    rents = recent_area_rents(db, c.complex_no, ranges, sale_counts, rep, cutoff)
+    rep_rent = next((r for r in rents if r["area_m2"] == rep), {})
+    rate_min = rep_rent.get("rate_min")
 
     legacy = None
     if rep is None and getattr(c, "nearby_median_price", None) is not None:
@@ -324,9 +379,11 @@ def complex_area_fields(db, c) -> dict:
 
     return {
         "area_prices": summarize_area_prices(by_area, households, rep, by_area_trades, ranges),
+        "area_rents": rents,
         "area_price_source": area_price_source(rep),
-        "area_price_range_source": area_price_range_source(rep),
-        "jeonse_rate_min": jeonse_min,
-        "jeonse_rate_max": jeonse_max,
+        "area_price_range_source": area_price_range_source(rep, rate_min is not None),
+        "jeonse_rate_min": rate_min,
+        "jeonse_rate_max": rep_rent.get("rate_max"),
+        "rep_jeonse_new_count": rep_rent.get("new_count", 0) if rep is not None else None,
         "legacy_range": legacy,
     }

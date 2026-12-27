@@ -33,6 +33,8 @@
 
 ## 공인중개사 검증 워크플로 (B2B 구독 모델)
 
+> **지금 꺼짐**(세션 583 · 2026-12-27) — 새 신청·자격증 올리기는 403, 아래 흐름은 `AGENT_VERIFY_ENABLED=true` 일 때만 돈다. 상태 보기·관리자 심사는 그대로(`config/agent_verify_flags.py`).
+
 ```
 /verify (FE) → POST /api/verify (sangji 사업자번호 10자리)
   ↓

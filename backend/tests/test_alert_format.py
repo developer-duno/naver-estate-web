@@ -235,6 +235,14 @@ def test_admin_link_without_frontend_url():
 # 로 오해. 본문도 "batch 합계 처리율" / "batch 시작 후 신규행" 으로 통일.
 
 
+def test_freshness_keeps_processed_line_even_when_zero():
+    """회차 기록이 있으면 0건이어도 「처리한 양」 줄이 남는다 — 돌았는데 하나도 못 한 것이 제일 알아야 할 숫자다."""
+    data = {"label": "매물 상세 내용 채우기", "status": "red", "spinning": True, "processed": 0, "total": 60,
+            "new_rows": None, "last_updated": None, "age_hours": 5, "link_path": "/admin#freshness"}
+    msg = format_issue_message("freshness", data, event="new", header_ctx=_ctx())
+    assert "이번에 처리한 양: 0/60 (0%)" in msg
+
+
 def test_freshness_body_uses_batch_language():
     """freshness 본문은 '한 회차 합계' 의미를 우리말로 표현 (세션 407).
 

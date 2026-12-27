@@ -8,7 +8,7 @@ import pytest
 
 from crawler import policy_news_alert as alert
 from crawler import service_policy_news as svc
-from crawler.plain_words import JOB_WORDS, UNKNOWN_ERROR_WORDS, explain_error
+from crawler.plain_words import JOB_WORDS, UNKNOWN_ERROR_WORDS, explain_error, explain_stored_error
 from db.models import CrawlJob, PolicyNews
 from tests.test_policy_news_boards import FakeBoards, LateNotice, LongNotice, fixture, viewer
 
@@ -94,10 +94,30 @@ def test_다시_받으면_제목_종류_번호만_고치고_나머지는_그대�
 
 
 def test_번호를_이미_읽은_공지는_상세를_다시_부르지_않는다(db, telegram):
-    seed(db, "molit-notice-7", agency="국토교통부", title=BIG, published_on=DAY, notice_no="국토교통부공고 제2026-1호")
+    seed(db, "molit-notice-7", agency="국토교통부", title=BIG, published_on=DAY, notice_no="국토교통부공고 제2026-1호",
+         area="서울특별시 용산구")
     f = FakeBoards({"molit-notice": [(7, BIG, DAY)]})
     svc.run_policy_news(fetcher=f, now=NOW)
     assert not any("DTL.jsp" in u for u in f.asked)
+
+
+def test_지역이_빈_최근_공지는_그날_첫_회차에만_다시_읽는다(db, telegram):
+    """못 읽은 날에도 한 글에 하루 한 번 — 이튿날 첫 회차에 읽히면 지역이 채워지고 더는 안 읽는다."""
+    seed(db)
+    for i, title, day in ((7, BIG, DAY), (8, BIG, date(2026, 12, 19)), (9, "주택 공급 공고", DAY)):
+        seed(db, f"molit-notice-{i}", agency="국토교통부", title=title, published_on=day, notice_no="국토교통부공고 제2026-1호")
+    rows = {"molit-notice": [(7, BIG, DAY), (8, BIG, date(2026, 12, 19)), (9, "주택 공급 공고", DAY)]}
+    good = {"idx=7": fixture("detail-270858"), "id=7&num=1": viewer("a"), "a.files/1.html": fixture("doc-270858")}
+    read = []
+    for at, docs in ((NOW, {}), (NOW + timedelta(hours=3), good), (NOW + timedelta(days=1), good), (NOW + timedelta(days=2), good)):
+        f = FakeBoards(rows, docs=docs)
+        svc.run_policy_news(days=30, fetcher=f, now=at)
+        read.append([u.rsplit("=", 1)[1] for u in f.asked if "DTL.jsp" in u])
+        if at == NOW:       # 8번은 8일 전 글, 9번은 지역 표가 없을 제목이라 세지도 않는다
+            assert last_job(db).error_message == "공고 1건은 지역 표를 못 읽어 비워 뒀어요"
+    assert read == [["7"], [], ["7"], []]
+    assert news(db, "molit-notice-7").area == "전남광주통합특별시 광산구·서구·남구"
+    assert last_job(db).error_message is None
 
 
 def test_같은_기관의_같은_제목_둘을_둘_다_저장한다(db, telegram):
@@ -175,15 +195,19 @@ def test_7일_넘게_밀린_글은_보내지_않고_표시만(db, telegram, monk
     with caplog.at_level("INFO"):
         run(morning=True)
     assert [bool(news(db, i).alerted_at) for i in ids] == [False] * 4      # 꺼져 있으면 아무 표시도 안 한다
+    assert last_job(db).error_message is None
     assert "이레 된 주택 소식" in caplog.text and "여드레" not in caplog.text      # 로그의 「보낼 글」도 켰을 때와 같다
 
     monkeypatch.setenv("POLICY_NEWS_SEND", "true")
     run()
     assert telegram == []
     assert [bool(news(db, i).alerted_at) for i in ids] == [True, True, False, False]
+    words = last_job(db).error_message
+    assert words == "게시일이 7일 넘은 글 2건은 알리지 않고 넘겼어요(큰 규제 1건 포함)" == explain_stored_error(words)
     run(morning=True)
     assert len(telegram) == 1
     assert "이레 된 주택 소식" in telegram[0] and "여드레" not in telegram[0]
+    assert last_job(db).error_message is None       # 넘긴 글이 없는 회차에는 안 적는다
 
 
 def test_글_하나가_이상해도_나머지는_저장되고_알려진다(db, telegram):
@@ -192,7 +216,8 @@ def test_글_하나가_이상해도_나머지는_저장되고_알려진다(db, t
             "a.files/1.html": fixture("doc-270858").replace('colspan="3"', 'colspan="0"', 1)}
     result = run({"molit-notice": [(1, BIG, DAY)], "molit-press": [(2, "주택\x00 통계", DAY), (3, "주택 " + "가" * 5000, DAY)]},
                  docs=docs, morning=True)
-    assert (result["status"], result["error"], result["saved"]) == ("completed", None, 3)
+    assert (result["status"], result["saved"]) == ("completed", 3)
+    assert result["error"] == "공고 1건은 지역 표를 못 읽어 비워 뒀어요"
     assert news(db, "molit-press-2").title == "주택 통계"
     assert news(db, "molit-notice-1").area is None
     assert "2건" in telegram[1] and "주택 통계" in telegram[1]
@@ -304,7 +329,7 @@ def test_쪽_상한에_걸리면_사유에_남는다(db, telegram):
     job = last_job(db)
     assert job.status == "completed"
     assert job.error_message == ("새 소식 게시판 2곳은 글이 많아 7일 치를 다 못 봄 — "
-                                 "국토교통부 보도자료 6쪽까지만 봄, 국토교통부 공지사항 12쪽까지만 봄")
+                                 "국토교통부 보도자료 6쪽까지만 봄, 국토교통부 공지사항 12쪽까지만 봄 · 공고 1건은 지역 표를 못 읽어 비워 뒀어요")
     assert explain_error(job.error_message) == job.error_message
     assert not any("[서버 알림]" in t for t in telegram)      # 못 연 것이 아니므로 고장 알림은 없다
 

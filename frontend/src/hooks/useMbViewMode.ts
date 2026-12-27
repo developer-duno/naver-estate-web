@@ -7,7 +7,7 @@ import { getMbViewMode, setMbViewMode, type MbViewMode } from "@/lib/storage";
 
 /**
  * 미분양 탭 보기 방식(목록/지도) localStorage 2-way sync.
- * useArticleViewPreferences 패턴 답습 — lazy initializer 로 storage 1회 읽기(SSR 안전),
+ * lazy initializer 로 storage 1회 읽기(SSR 안전),
  * setter 호출 시 state + storage 양쪽 갱신.
  *
  * 지도 SDK 미설정(MAP_ENABLED=false) 시 항상 "list" 강제 — localStorage 에 옛 "map" 이

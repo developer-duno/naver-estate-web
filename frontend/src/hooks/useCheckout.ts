@@ -3,7 +3,7 @@
  *
  * 흐름: 토큰 추출 → preparePayment(서버 금액결정) → PortOne.requestPayment(브라우저 결제창)
  *      → 성공 시 completePayment(서버 PAID 재검증) → paid_until 갱신.
- * useExport 패턴 답습 (useMutation 래핑 + status·error 노출).
+ * useMutation 래핑 + status·error 노출.
  *
  * 보안: 금액은 서버(PLAN_PRICES)가 결정하고 complete 가 PortOne 응답과 재대조하므로,
  * FE 는 결과 성공 여부만 신뢰하지 않고 항상 서버 complete 로 확정한다.

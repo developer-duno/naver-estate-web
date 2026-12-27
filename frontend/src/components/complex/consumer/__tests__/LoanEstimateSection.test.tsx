@@ -192,6 +192,13 @@ describe("LoanEstimateSection — 집값 단계(결정 12)", () => {
     expect(result()).toContain("1억 4,000만"); // 20000 × 0.7
   });
 
+  it("2년 기록을 받은 뒤에만 「거래가 없어」라고 적는다 — 받는 중·실패는 「직접 입력」만", () => {
+    const { rerender } = render(<LoanEstimateSection {...base} areaPrices={NO_RANGE} twoYear={null} twoYearReady />);
+    expect(screen.getByLabelText("집값 (최근 2년 중개 거래가 없어 직접 입력)")).toBeInTheDocument();
+    rerender(<LoanEstimateSection {...base} areaPrices={NO_RANGE} twoYear={null} twoYearReady={false} />);
+    expect(screen.getByLabelText("집값 (직접 입력)")).toBeInTheDocument();
+  });
+
   it("직접 입력 단계 + 공시가격 없음 → 참고 글자 없음(15111 같은 단지)", () => {
     render(<LoanEstimateSection {...base} areaPrices={[]} selected={null} twoYear={null} officialManwon={null} />);
     expect(screen.getByTestId("consumer-loan-manual")).toBeInTheDocument();

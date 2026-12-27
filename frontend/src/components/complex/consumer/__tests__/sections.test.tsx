@@ -180,20 +180,25 @@ describe("S1 최근 거래(옛 얼마짜리 집인가)", () => {
   });
 
   const empty = AREAS.map((a) => ({ ...a, price_min: null, price_max: null }));
-  it("6개월·2년 모두 없으면 '최근 2년 정부 실거래 기록 없음'", () => {
+  it("6개월·2년 모두 없으면 '최근 2년 중개 거래 기록 없음'", () => {
     render(<PriceRangeSection {...base} areaPrices={empty} selected={null} twoYear={null} />);
-    expect(screen.getByTestId("consumer-no-range").textContent).toBe("최근 2년 정부 실거래 기록 없음");
+    expect(screen.getByTestId("consumer-no-range").textContent).toBe("최근 2년 중개 거래 기록 없음");
     expect(screen.queryByTestId("consumer-range-bar")).toBeNull();
   });
 
   it("6개월 없고 2년 있으면 '최근 6개월 거래 없음 · 2년 범위' (보완 F5)", () => {
     render(<PriceRangeSection {...base} areaPrices={empty} selected={59} twoYear={{ min: 14700, max: 20000 }} />);
-    expect(screen.getByTestId("consumer-no-range").textContent).toBe("최근 6개월 거래 없음 · 2년 범위 1억 4,700만~2억");
+    expect(screen.getByTestId("consumer-no-range").textContent).toBe("전용 59㎡ · 최근 6개월 중개 거래 없음 · 2년 범위 1억 4,700만~2억");
+  });
+
+  it("고른 면적에만 2년 거래가 없으면 그 면적을 적는다 — 단지 전체에 없다고 읽히지 않게(B91)", () => {
+    render(<PriceRangeSection {...base} areaPrices={empty} selected={84} twoYear={null} />);
+    expect(screen.getByTestId("consumer-no-range").textContent).toBe("전용 84㎡ · 최근 2년 중개 거래 기록 없음");
   });
 
   it("2년 답을 받기 전엔 '2년 기록 없음'을 단정하지 않는다", () => {
     render(<PriceRangeSection {...base} areaPrices={empty} selected={59} twoYear={null} twoYearReady={false} />);
-    expect(screen.getByTestId("consumer-no-range").textContent).toBe("최근 6개월 거래 없음");
+    expect(screen.getByTestId("consumer-no-range").textContent).toBe("전용 59㎡ · 최근 6개월 중개 거래 없음");
   });
 
   it("오피스텔은 '정부 실거래 자료를 아직 받지 않아요' (보완 F4)", () => {

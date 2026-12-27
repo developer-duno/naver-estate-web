@@ -1,5 +1,7 @@
 """매물/단지 ORM → dict 직렬화"""
 
+import re
+
 from shared.constants import M2_TO_PYEONG
 
 
@@ -175,6 +177,15 @@ def _calc_jeonse_ratio_range(a, area_ranges: dict[int, tuple[int, int] | None] |
     return jeonse_range(a.numeric_price, area_ranges.get(group)) if group is not None else None
 
 
+# 글 어디에 있든 휴대전화 꼴(01x · 국가번호 82 포함 · 맨 앞 0 이 빠진 것까지) — 앞뒤에 숫자가 더 붙은 것은 다른 번호로 본다
+_MOBILE = re.compile(r"(?<!\d)(?:(?:\+|00)?82[\s().-]*)?(?:\(0\)|0)?1[016-9][\s().-]*\d{3,4}[\s.-]*\d{4}(?!\d)")
+
+
+def public_office_tel(raw: str | None) -> str | None:
+    """관리사무소 전화 — 개인 것일 수 있는 휴대전화가 섞이면 통째로 응답에 싣지 않는다(전국 11곳 · 세션 584). 나머지는 원문 그대로."""
+    return None if raw and _MOBILE.search(raw) else raw
+
+
 def kapt_cost_to_dict(cost, mapping) -> dict:
     """K-apt 관리비 1건 → 응답 dict (V051).
 
@@ -194,7 +205,7 @@ def kapt_cost_to_dict(cost, mapping) -> dict:
         "corridor_type": mapping.corridor_type,
         # K-apt 기본정보 다섯 칸(V079) — 정부 자료라 비로그인에도 나간다
         "builder": mapping.builder,
-        "office_tel": mapping.office_tel,
+        "office_tel": public_office_tel(mapping.office_tel),
         "heat_type": mapping.heat_type,
         "road_address": mapping.road_address,
         "top_floor": mapping.top_floor,

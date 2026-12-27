@@ -102,7 +102,7 @@ def _alert_scheduler_lock_error(path: str, err: Exception) -> None:
             "▸ 자료 받기·결제·정리 같은 예약 작업이 하나도 안 돌고 있어요\n"
             f"  까닭: {explain_error(str(err))}\n"
             "→ 손님 화면은 그대로 보입니다(예전에 받아둔 자료). 새 자료만 안 들어와요.\n"
-            "   서버를 다시 켜야 할 수 있으니 아침에 Claude 에게 알려주세요."
+            "   예약 일을 하는 컴퓨터(맥미니)를 봐야 할 수 있으니 아침에 Claude 에게 알려주세요."
         )
     except Exception:
         logger.warning("스케줄러 락 에러 텔레그램 알림 발송 실패", exc_info=True)

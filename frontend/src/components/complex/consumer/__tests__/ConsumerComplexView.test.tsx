@@ -28,6 +28,7 @@ const SEED = {
   breadcrumb: null,
   official_price: { year: OFFICIAL.year, items: OFFICIAL.items },
   subway: SUBWAY.stations,
+  trade_area: null as number | null,
 };
 
 const header = {
@@ -192,10 +193,19 @@ describe("ConsumerComplexView", () => {
   it("면적 자료가 하나도 없으면 B1 을 부르지 않지만 S4 는 직접 입력 단계로 보인다 · 큰 줄은 한도 숫자 없이(15111 같은 단지)", async () => {
     const c = makeComplex({ area_prices: [], rep_area_m2: null });
     renderView(c);
-    expect((await screen.findByTestId("consumer-no-range")).textContent).toBe("최근 2년 정부 실거래 기록 없음");
+    expect((await screen.findByTestId("consumer-no-range")).textContent).toBe("최근 2년 중개 거래 기록 없음");
     expect(api.getPublicPriceHistory).not.toHaveBeenCalled();
     expect(screen.getByTestId("consumer-loan-manual")).toBeInTheDocument();
     expect(screen.getByTestId("consumer-loan-headline").textContent).toBe("집값을 넣으면 한도를 계산해요");
+  });
+
+  it("2년 기록을 못 받으면 카드도 대출 칸도 「2년 거래 없음」이라 단정하지 않는다", async () => {
+    const { ApiError } = await vi.importActual<typeof import("@/lib/api/core")>("@/lib/api/core");
+    api.getPublicPriceHistory.mockRejectedValue(new ApiError("서버 오류", 503));
+    renderView(makeComplex({ area_prices: makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null })) }));
+    await waitFor(() => expect(api.getPublicPriceHistory).toHaveBeenCalled());
+    expect(await screen.findByLabelText("집값 (직접 입력)")).toBeInTheDocument();
+    expect(screen.getByTestId("consumer-no-range").textContent).not.toContain("2년 중개 거래 기록 없음");
   });
 
   it("6개월 범위가 없으면 대표 면적으로 B1 을 불러 2년 범위로 대출 판·S4 를 채운다(보완 F2·F5)", async () => {
@@ -203,7 +213,7 @@ describe("ConsumerComplexView", () => {
     renderView(c);
     await waitFor(() => expect(screen.getByTestId("consumer-loan-headline").textContent).toBe("추가로 가능한 담보대출 약 1억 290만"));
     expect(api.getPublicPriceHistory).toHaveBeenCalledWith("6139", 59);
-    expect(screen.getByTestId("consumer-no-range").textContent).toBe("최근 6개월 거래 없음 · 2년 범위 1억 4,700만~2억");
+    expect(screen.getByTestId("consumer-no-range").textContent).toBe("전용 59㎡ · 최근 6개월 중개 거래 없음 · 2년 범위 1억 4,700만~2억");
     expect(screen.getByTestId("consumer-loan-target").textContent).toBe("전용 59㎡ · 집값 1억 4,700만 기준");
     fireEvent.click(screen.getByRole("button", { name: "내 조건으로 계산하기" }));
     expect(screen.getByRole("button", { name: "보수적 1억 4,700만" })).toBeInTheDocument();
@@ -279,5 +289,20 @@ describe("ConsumerComplexView", () => {
     expect(defaultArea(makeComplex({ area_prices: [], rep_area_m2: null }))).toBeNull();
     const none = makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null }));
     expect(defaultArea(makeComplex({ area_prices: none, rep_area_m2: null }))).toBe(59);
+    // 6개월 범위가 하나도 없을 때만 서버가 준 2년 거래 면적을 쓴다(B91)
+    expect(defaultArea(makeComplex({ area_prices: none }), 84)).toBe(84);
+    expect(defaultArea(makeComplex(), 84)).toBe(59);
+  });
+
+  it("대표 면적엔 거래가 없고 다른 면적에 2년 거래가 있으면 그 면적으로 묻는다 — '한눈에 보기'와 같은 말(B91 · 22908)", async () => {
+    const none = makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null }));
+    render(
+      <TestQueryProvider>
+        <ConsumerComplexView complex={makeComplex({ area_prices: none })} seed={{ ...SEED, trade_area: 84 }} endYm={END_YM} {...header} />
+      </TestQueryProvider>,
+    );
+    await waitFor(() => expect(api.getPublicPriceHistory).toHaveBeenCalledWith("6139", 84));
+    expect(api.getPublicPriceHistory).not.toHaveBeenCalledWith("6139", 59);
+    await waitFor(() => expect(screen.getByTestId("consumer-no-range").textContent).toContain("전용 84㎡ · 최근 6개월 중개 거래 없음 · 2년 범위"));
   });
 });

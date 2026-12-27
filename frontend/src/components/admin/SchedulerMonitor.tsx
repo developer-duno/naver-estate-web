@@ -3,7 +3,7 @@
 /** 자동 작업 현황 — 작업별 실행 이력 + 다음 실행 시각 테이블 */
 
 const HELP_TEXT =
-  "자동으로 돌아가는 수집 작업들이 마지막에 언제 실행됐고, 다음에 언제 또 돌아갈지 보여줘요. 빨간색은 실패한 작업이에요. 작업이 돌긴 돌았는데 데이터가 진짜 들어왔는지는 아래 '데이터 신선도' 절에서 확인할 수 있어요. '처리' 열은 (처리한 건수)/(할 일 건수) 예요 — 0/0건은 그날 할 일이 없었다는 뜻이라 문제가 아니에요";
+  "자동으로 돌아가는 수집 작업들이 마지막에 언제 실행됐고, 다음에 언제 또 돌아갈지 보여줘요. 빨간색은 실패한 작업이에요. 작업이 돌긴 돌았는데 데이터가 진짜 들어왔는지는 아래 '데이터 신선도' 절에서 확인할 수 있어요. '처리' 열은 (처리한 건수)/(할 일 건수) 예요 — 0/0건은 그날 할 일이 없었다는 뜻이라 문제가 아니에요. '맥미니가 맡음'은 다른 컴퓨터(맥미니)가 돌리는 작업이에요 — 맥미니가 켜져 있는지는 이 표로 알 수 없으니 마지막 실행 시각을 보세요";
 
 /** 우리말 번역(error_plain)이 없을 때 본문에 보이는 문구 — 원문은 바로 아래 RawDetail('자세한 내용 보기')로 펼친다
  *  (휴대폰엔 마우스가 없으므로 문구에서 마우스 언급을 뺐다 — 세션 465 B6) */
@@ -60,7 +60,9 @@ export function formatKstShort(iso: string): string | null {
 }
 
 /** 폰에서 작업 이름 아래 한 줄 — "매일 06:20 · 다음 09-27 06:20" / 꺼진 잡은 "다음 실행 없음" */
-export function mobileScheduleLine(job: Pick<SchedulerJobStatus, "schedule" | "next_run_at">): string {
+export function mobileScheduleLine(job: Pick<SchedulerJobStatus, "schedule" | "next_run_at" | "elsewhere">): string {
+  // 다른 컴퓨터가 돌리는 일은 이 서버가 다음 시각을 모른다 — 「다음 실행 없음」이라 하면 거짓이다(B92)
+  if (job.elsewhere && !job.next_run_at) return job.schedule;
   const next = job.next_run_at ? formatKstShort(job.next_run_at) : null;
   return `${job.schedule} · ${next ? `다음 ${next}` : "다음 실행 없음"}`;
 }
@@ -180,7 +182,9 @@ function JobRow({
           <div>
             <span className="text-gray-800">{job.name}</span>
             {!job.enabled && (
-              <span className="ml-1 text-[10px] text-gray-400 border border-gray-200 rounded px-1">꺼짐</span>
+              <span className="ml-1 text-[10px] text-gray-400 border border-gray-200 rounded px-1 whitespace-nowrap">
+                {job.elsewhere ? "맥미니가 맡음" : "꺼짐"}
+              </span>
             )}
           </div>
           {/* 폰(sm 미만)에서는 주기·다음 실행 칸이 숨으므로 이름 아래 한 줄로 보인다. sm 이상은 숨김 */}

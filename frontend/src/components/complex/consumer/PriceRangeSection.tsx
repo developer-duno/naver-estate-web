@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import type { AreaPrice, OfficialPriceResponse } from "@/types";
 import BrandCard from "@/components/brand/BrandCard";
 import { formatKoreanPrice } from "@/lib/format";
@@ -68,11 +68,17 @@ interface Props {
   onRetry?: () => void;
 }
 
-/** 6개월 범위가 없을 때 본문 한 줄(보완 F4·F5) */
-function noRangeText(officetel: boolean, twoYear: { min: number; max: number } | null, ready: boolean): string {
+/** 6개월 범위가 없을 때 본문 한 줄(보완 F4·F5) — 고른 면적 하나만 본 말이라 면적을 적고, 직거래는 빼고 세므로 「중개 거래」라 적는다(B91) */
+function noRangeText(
+  officetel: boolean, area: number | null, twoYear: { min: number; max: number } | null, ready: boolean,
+): ReactNode {
   if (officetel) return "오피스텔은 정부 실거래 자료를 아직 받지 않아요";
-  if (twoYear) return `최근 6개월 거래 없음 · 2년 범위 ${priceRangeText(twoYear.min, twoYear.max)}`;
-  return ready ? "최근 2년 정부 실거래 기록 없음" : "최근 6개월 거래 없음";
+  const head = area != null ? `전용 ${area}㎡ · ` : "";
+  if (twoYear) {
+    // 금액은 줄 가운데서 끊기지 않게 묶는다
+    return <>{head}최근 6개월 중개 거래 없음 · 2년 범위 <span className="whitespace-nowrap">{priceRangeText(twoYear.min, twoYear.max)}</span></>;
+  }
+  return `${head}${ready ? "최근 2년 중개 거래 기록 없음" : "최근 6개월 중개 거래 없음"}`;
 }
 
 /** 거래 목록 처음에 보이는 줄 수 — 나머지는 「N건 모두 보기」로 펼친다(세션 524 B40 PR 1) */
@@ -172,7 +178,7 @@ export default function PriceRangeSection({
           )}
         </>
       ) : (
-        <p className="text-sm text-brand-navy" data-testid="consumer-no-range">{noRangeText(officetel, twoYear, twoYearReady)}</p>
+        <p className="text-sm text-brand-navy" data-testid="consumer-no-range">{noRangeText(officetel, selected, twoYear, twoYearReady)}</p>
       )}
       {off && (
         <div className="bg-brand-bg rounded-[10px] p-2.5" data-testid="consumer-official-box">

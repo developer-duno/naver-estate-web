@@ -98,7 +98,7 @@ export default function ComplexGlance({ summary: s }: { summary: PublicSummary }
       )}
       {areas.length === 0 && (
         <p className="text-sm text-brand-navy">
-          {officetel ? "오피스텔은 정부 실거래 자료를 아직 받지 않아요" : "최근 2년 정부 실거래 기록 없음"}
+          {officetel ? "오피스텔은 정부 실거래 자료를 아직 받지 않아요" : "최근 2년 중개 거래 기록 없음"}
         </p>
       )}
       {facts.length > 0 && (

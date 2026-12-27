@@ -200,6 +200,7 @@ describe("ConsumerComplexView", () => {
   });
 
   it("2년 기록을 못 받으면 카드도 대출 칸도 「2년 거래 없음」이라 단정하지 않는다", async () => {
+    const { ApiError } = await vi.importActual<typeof import("@/lib/api/core")>("@/lib/api/core");
     api.getPublicPriceHistory.mockRejectedValue(new ApiError("서버 오류", 503));
     renderView(makeComplex({ area_prices: makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null })) }));
     await waitFor(() => expect(api.getPublicPriceHistory).toHaveBeenCalled());

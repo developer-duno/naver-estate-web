@@ -17,6 +17,9 @@ vi.mock("@/lib/supabase", () => ({
   }),
 }));
 
+const { markSignup } = vi.hoisted(() => ({ markSignup: vi.fn() }));
+vi.mock("@/lib/visit-stats/goals", () => ({ markSignup }));
+
 import SignupPage from "../(auth)/signup/page";
 
 describe("SignupPage", () => {
@@ -57,6 +60,23 @@ describe("SignupPage", () => {
     // 가입하면 실제로 되는 것만 — 없어진 중개사 인증·매물·엑셀을 약속하지 않는다(세션 583)
     expect(screen.getByText(/로그인한 채로 의견을 보내면 답장을 가입한 이메일로 받습니다/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/중개사 인증|매물|엑셀/);
+  });
+
+  it("가입이 받아들여졌을 때만 방문 통계의 가입 표시를 남긴다", async () => {
+    render(<SignupPage />);
+    fireEvent.change(screen.getByLabelText("이메일"), { target: { value: "test@example.com" } });
+    fireEvent.change(screen.getByLabelText("비밀번호"), { target: { value: "Strong1!@#" } });
+    fireEvent.change(screen.getByLabelText("비밀번호 확인"), { target: { value: "Strong1!@#" } });
+    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    markSignup.mockClear();
+    mockSignUp.mockResolvedValueOnce({ error: { message: "User already registered" } });
+    fireEvent.click(screen.getByRole("button", { name: "가입 신청" }));
+    expect(await screen.findByText("이미 등록된 이메일입니다.")).toBeInTheDocument();
+    expect(markSignup).not.toHaveBeenCalled();
+    mockSignUp.mockResolvedValueOnce({ error: null });
+    fireEvent.click(screen.getByRole("button", { name: "가입 신청" }));
+    expect(await screen.findByText("가입 신청이 접수되었습니다")).toBeInTheDocument();
+    expect(markSignup.mock.calls).toEqual([[]]);
   });
 
   it("마케팅 동의 체크 시 signUp options.data.agree_marketing=true 전달", async () => {

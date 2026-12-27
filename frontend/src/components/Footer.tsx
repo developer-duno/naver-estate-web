@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
+import VisitStatsSettings from "@/components/visit-stats/VisitStatsSettings";
 import { REGION_PAGES_ENABLED } from "@/lib/seo/complex-page";
 
 export default function Footer() {
@@ -139,6 +140,7 @@ export default function Footer() {
             >
               도움말
             </Link>
+            <VisitStatsSettings />
           </nav>
           <div className="space-y-1 text-xs">
             <p>운영: 이로움기획 · 이 홈페이지는 집을 중개하지 않습니다</p>

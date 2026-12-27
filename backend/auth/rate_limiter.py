@@ -199,7 +199,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         started = time.perf_counter()
 
         rate_key = f"rl:{ip}:{path.split('/')[2] if len(path.split('/')) > 2 else 'api'}"
-        if path == "/api/auth/login" or (path == "/api/signup" and request.method == "POST"):
+        if path == "/api/auth/login" or (
+            path in ("/api/signup", "/api/visit-stats/forget") and request.method == "POST"
+        ):
             max_req, window = LOGIN_RATE_LIMIT
         elif _is_ssr_request(request):
             max_req, window = SSR_RATE_LIMIT

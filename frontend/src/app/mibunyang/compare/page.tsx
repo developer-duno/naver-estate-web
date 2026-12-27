@@ -9,6 +9,7 @@ import { getMbApartmentDetail, getMbUnsoldHistory } from "@/lib/api";
 import { MB_COMPARE_ROWS, formatCellValue } from "@/lib/mb-compare-utils";
 import { exportMbCompareToXlsx } from "@/lib/mb-compare-export";
 import { isUnsoldHidden } from "@/lib/mb-unsold-hidden";
+import { trackGoal } from "@/lib/visit-stats/track";
 import { useSmartBack } from "@/hooks/useSmartBack";
 import { useMbCompareHistory } from "@/hooks/useMbCompareHistory";
 import { useMbCompareBookmarks } from "@/hooks/useMbCompareBookmarks";
@@ -152,6 +153,7 @@ function CompareContent() {
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
+      trackGoal("share");
       setCopied(true);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 2000);

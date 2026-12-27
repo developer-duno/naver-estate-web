@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Providers from "@/components/Providers";
 import OpinionButton from "@/components/opinion/OpinionButton";
+import VisitStats from "@/components/visit-stats/VisitStats";
 import { WebSiteJsonLd } from "@/components/StructuredData";
 import { SITE_URL } from "@/lib/constants";
 
@@ -110,6 +111,8 @@ export default function RootLayout({
         >
           본문으로 건너뛰기
         </a>
+        {/* 화면 맨 아래에 뜨지만 키보드·화면 읽기로는 먼저 닿게 여기 둔다 */}
+        <VisitStats />
         <Providers>
           <Header />
           <ErrorBoundary>

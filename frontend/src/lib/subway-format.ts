@@ -1,11 +1,9 @@
 /**
  * 인근 지하철역 표시 문자열 포맷 (순수 함수 — DOM·네트워크 의존 0).
  *
- * ComplexBasicInfo 의 "가까운 지하철" 행 값을 만든다. 순수 함수로 분리한 이유는
+ * 단지 화면의 지하철 줄(NeighborhoodSection·ComplexGlance)이 쓴다. 순수 함수로 분리한 이유는
  * 역명 suffix·거리 표기 경계(999/1000)를 컴포넌트 렌더 없이 단위 테스트하기 위함.
  */
-
-import type { SubwayStationNear } from "@/types";
 
 /**
  * 역명에 "역" 접미사를 붙인다. 이미 "역"으로 끝나면 그대로 둔다.
@@ -47,20 +45,4 @@ export function normalizeLineName(lineName: string): string {
   // 빈 문자열이 되거나 노선 토큰이 사라지면 원본 유지
   if (!stripped || !/(\d+호선|선$)/.test(stripped)) return original;
   return stripped;
-}
-
-/** 역 1건 — `강남역 (2호선·신분당선) 320m`. 노선이 없으면 괄호부를 생략한다. */
-export function formatStation(station: SubwayStationNear): string {
-  const name = formatStationName(station.station_name);
-  const lines =
-    station.lines.length > 0 ? ` (${station.lines.map(normalizeLineName).join("·")})` : "";
-  return `${name}${lines} ${formatDistance(station.distance_m)}`;
-}
-
-/**
- * 여러 역을 ` · ` 로 이어 한 줄로 만든다.
- * 빈 배열이면 빈 문자열 — 호출부가 이를 보고 행 자체를 생략한다.
- */
-export function formatSubwayStations(stations: SubwayStationNear[]): string {
-  return stations.map(formatStation).join(" · ");
 }

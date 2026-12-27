@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase";
  * "승인 필요" 잠금 카드가 뜬다(세션 395 사후검증 CONFIRMED).
  *
  * useExport·useCrawlAction 은 각자 내부에서 독립 getSession() 호출 유지.
- * 본 훅은 PriceChartSection·ComplexDashboard·ArticleDetail 의 accessToken prop 용도.
+ * 본 훅은 매물 상세(ArticleDetail)의 토큰과 단지 화면의 로그인 확인 실패 알림 용도.
  */
 export function useSessionToken(): {
   sessionToken: string | undefined;

@@ -3,7 +3,7 @@
  * 실행: npx vitest run src/components/complex/consumer/__tests__/AboutSection.test.tsx
  */
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { KaptInfo } from "@/types";
 import AboutSection, { hasAboutCard } from "../AboutSection";
 import { cityRoadAddress, kaptFact, telText } from "../consumer-format";
@@ -17,7 +17,7 @@ describe("AboutSection", () => {
   it("여섯 칸이 정한 차례로 · 층·전화·주소는 읽기 좋은 모양 · 제목과 출처", () => {
     view();
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("이 단지는");
-    // 관리비 금액은 위 「한눈에 보기」 표 몫 — 이 상자에 다시 적지 않는다
+    // KAPT 는 공용·개별·합계가 비어 있다 — 그런 단지엔 관리비 자세히 보기도, 한 세대 금액도 이 상자에 없다
     expect(KAPT.cost_per_household).toBe(190_000);
     expect(document.body.textContent).not.toMatch(/관리비|190,?000|19만/);
     expect(pairs()).toEqual([
@@ -52,6 +52,61 @@ describe("AboutSection", () => {
       const { container } = render(<AboutSection kapt={kapt} />);
       expect(container).toBeEmptyDOMElement();
     }
+  });
+});
+
+/**
+ * 한 달 관리비 자세히 보기(세션 583) — 가짜 단지 200세대, 한 달 3,800만원(공용 1,500만 + 개별 2,300만) → 한 세대 19만원.
+ * 「한눈에 보기」의 한 달 관리비는 서버가 준 cost_per_household 라, 그 값과 어긋나면 상자를 안 그린다.
+ */
+describe("한 달 관리비 자세히 보기", () => {
+  const COST = {
+    household_count: 200, total_cost: 38_000_000, common_cost: 15_000_000, individual_cost: 23_000_000, cost_per_household: 190_000,
+  } satisfies Partial<KaptInfo>;
+  const details = () => screen.queryByTestId("consumer-cost-details") as HTMLDetailsElement | null;
+
+  it("접힌 채 시작 · 공용·개별·합계를 한 세대 몫으로 · 기준월과 평균 안내", () => {
+    view(COST);
+    const box = details()!;
+    expect(box.open).toBe(false);
+    expect(box.querySelector("summary")).toHaveTextContent("한 달 관리비 자세히 보기");
+    expect(within(box).getAllByRole("definition", { hidden: true }).map((d) => d.textContent)).toEqual(["7.5만원", "11.5만원", "19만원"]);
+    expect(box).toHaveTextContent("200세대 평균");
+    expect(box).toHaveTextContent("2026년 7월분 · 한 세대 평균이라 집마다 다릅니다");
+  });
+
+  it("종이에는 접힌 상자를 빼고, 펼친 상자는 접힘 표시(세모) 없이", () => {
+    view(COST);
+    expect(details()!.className).toContain("print:[&:not([open])]:hidden");
+    expect(details()!.querySelector("summary")!.className).toContain("print:list-none");
+  });
+
+  it.each([
+    // 나머지 하나가 합계와 같아 「공용+개별이 합계와 어긋남」에는 안 걸리는 자료 — 빈 값 조건만으로 막혀야 한다
+    ["공용이 없음(개별 = 합계)", { common_cost: null, individual_cost: 38_000_000 }],
+    ["개별이 없음(공용 = 합계)", { individual_cost: null, common_cost: 38_000_000 }],
+    ["공용이 0(개별 = 합계)", { common_cost: 0, individual_cost: 38_000_000 }],
+    ["합계가 없음", { total_cost: null }],
+    ["세대수가 0", { household_count: 0 }],
+    ["세대수가 없음", { household_count: null }],
+    ["기준월이 없음", { cost_month: null }],
+    ["한 달 관리비(서버 값)가 없음", { cost_per_household: null }],
+    ["합계가 한 달 관리비보다 1,001원 많음", { cost_per_household: 188_999 }],
+    ["합계가 한 달 관리비보다 1,001원 적음", { cost_per_household: 191_001 }],
+    ["공용+개별이 합계보다 1% 넘게 적음", { individual_cost: 22_619_999 }],
+    ["공용+개별이 합계보다 1% 넘게 많음", { individual_cost: 23_380_001 }],
+  ] as [string, Partial<KaptInfo>][])("%s → 안 그린다(여섯 칸은 그대로)", (_name, o) => {
+    view({ ...COST, ...o });
+    expect(details()).toBeNull();
+    expect(cells()).toHaveLength(6);
+  });
+
+  it.each([
+    ["한 달 관리비와 딱 1천 원 차이", { cost_per_household: 189_000 }],
+    ["공용+개별이 합계와 딱 1% 차이", { individual_cost: 22_620_000 }],
+  ] as [string, Partial<KaptInfo>][])("%s → 그린다(경계)", (_name, o) => {
+    view({ ...COST, ...o });
+    expect(details()).not.toBeNull();
   });
 });
 

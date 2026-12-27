@@ -2,11 +2,10 @@ import { test, expect } from "@playwright/test";
 import { applyPublicMocks } from "./fixtures/public-mocks";
 
 /**
- * 비로그인 단지 화면 (세션 481 공개 전환 → 세션 482 PR 1b 소비자 화면 「C 질문형」) — 시각 회귀 장 아님(스크린샷 없음).
+ * 비로그인 단지 화면 (세션 481 공개 전환 → 세션 482 PR 1b 「C 질문형」 → 세션 583 누구에게나 같은 화면) — 시각 회귀 장 아님(스크린샷 없음).
  * 단지 상세는 BE 가 비로그인 응답에서 네이버 재료 칸을 뺀 모양으로, 공개 자료(공개 가격 기록·지역 흐름·공시가격·
- * 관리비·지하철·동네)는 200, 매물·평형·호가·그래프는 401 로 mock.
- * 기대(휴대폰 390 · 데스크톱 1280): 로그인 화면으로 튕기지 않고 200 · 질문 4개 제목 · 필터 바·데이터 갱신·엑셀 없음 ·
- * 맨 아래 잠금 카드 1장.
+ * 관리비·지하철·동네)는 200 또는 404, 그 밖(매물·평형·호가)은 401 로 mock — 부르면 안 되는 주소다.
+ * 기대(휴대폰 390 · 데스크톱 1280): 로그인 화면으로 튕기지 않고 200 · 질문 4개 제목 · 인쇄 단추 · 매물·잠금 카드 없음.
  */
 const PUBLIC_OK: Record<string, unknown> = {
   "public-price-history": {
@@ -30,7 +29,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
   test.describe(`비로그인 단지 화면 ${viewport.width}px (세션 482)`, () => {
     test.use({ viewport });
 
-    test("/complex/<no> 200 · 질문 4개 · 필터·갱신·엑셀 없음 · 잠금 카드 1장", async ({ page }) => {
+    test("/complex/<no> 200 · 질문 4개 · 인쇄 단추 · 매물·잠금 카드 없음 · 매물·실시간 주소를 안 부른다", async ({ page }) => {
       await page.route("**/api/complexes/**", async (route) => {
         const sub = new URL(route.request().url()).pathname.split("/").filter(Boolean)[3];
         if (!sub) {
@@ -74,7 +73,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
           body: JSON.stringify({ detail: "인증이 필요합니다" }),
         });
       });
-      await page.route("**/api/live/**", (route) => route.fulfill({ status: 401, body: "{}" }));
+      const naver: string[] = [];
+      page.on("request", (r) => { if (/\/articles|\/api\/live\/|pyeong/.test(r.url())) naver.push(r.url()); });
 
       // 세션 483 PR 3b: 서버 렌더 — 단지명 h1·'한눈에 보기'는 가짜 API 서버(fixtures/public-summary-mocks.mjs "100001")가 준다
       const res = await page.goto("/complex/100001");
@@ -97,11 +97,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
       // 가까운 단지(결정 27) — 가짜 API 서버가 가까운 순 + 거리로 준다
       await expect(page.getByRole("heading", { level: 2, name: "가까운 단지" })).toBeVisible();
       await expect(page.getByTestId("nearby-complexes")).toContainText("320m");
-      await expect(page.getByText("매물과 호가는 로그인하면 볼 수 있어요")).toBeVisible();
-      await expect(page.getByText(/로그인하면 볼 수 있어요/)).toHaveCount(1);
-      await expect(page.getByText(/필터 접기|필터 펼치기/)).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "데이터 갱신" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "엑셀 내보내기" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "인쇄" })).toBeVisible();
+      await expect(page.getByText(/로그인하면 볼 수 있어요/)).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "매물", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /데이터 갱신|엑셀 내보내기/ })).toHaveCount(0);
+      await page.waitForLoadState("networkidle");
+      expect(naver).toEqual([]);
       expect(new URL(page.url()).pathname).toBe("/complex/100001");
       // 가로 스크롤 없음(휴대폰 폭에서 카드가 넘치지 않는다) — 페이지 전체와 거래 표 자체 둘 다
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

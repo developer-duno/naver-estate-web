@@ -50,7 +50,7 @@ const NEARBY = [
 
 /** 번호 → 요약(없으면 null = 404) */
 export const PUBLIC_SUMMARIES = {
-  // complex-mocks.ts COMPLEX(중개사 작업 화면 시각 회귀 · complex-visual.spec.ts)
+  // complex-mocks.ts COMPLEX(단지 화면 시각 회귀 · complex-visual.spec.ts)
   "100000": base("100000", {
     area_ranges: [
       { area_key: 59, exclusive_area: 59, recent6: { min: 118000, max: 126000, count: 3 }, recent24: { min: 110000, max: 128000, count: 11 } },
@@ -63,7 +63,7 @@ export const PUBLIC_SUMMARIES = {
     nearby_scope: "near",
     nearby_total: 2,
   }),
-  // public-flow.spec.ts 비로그인 소비자 화면(대전 유성구 봉명동)
+  // public-flow.spec.ts 비로그인 단지 화면(대전 유성구 봉명동)
   "100001": base("100001", {
     name: "공개단지",
     household_count: 199,

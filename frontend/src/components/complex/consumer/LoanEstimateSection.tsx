@@ -191,7 +191,7 @@ export default function LoanEstimateSection({
           aria-expanded={calcOpen}
           aria-controls={calcId}
           onClick={() => setCalcOpen((v) => !v)}
-          className="!mt-3 flex min-h-12 w-full items-center justify-between rounded-[10px] bg-brand-navy px-4 text-[15px] font-bold text-white"
+          className="no-print !mt-3 flex min-h-12 w-full items-center justify-between rounded-[10px] bg-brand-navy px-4 text-[15px] font-bold text-white"
           data-testid="consumer-loan-toggle"
         >
           <span>{calcOpen ? "계산기 접기" : "내 조건으로 계산하기"}</span>
@@ -296,7 +296,7 @@ export default function LoanEstimateSection({
         type="button"
         aria-expanded={notesOpen}
         onClick={() => setNotesOpen((v) => !v)}
-        className="text-xs text-brand-navy underline"
+        className="no-print text-xs text-brand-navy underline"
         data-testid="consumer-loan-notes-toggle"
       >
         {notesOpen ? "금융사 조건 비교 안내 접기" : "금융사 조건 비교 안내 보기"}

@@ -1,5 +1,5 @@
 /**
- * ComplexHeader 회귀 가드 — Badge 적용 후 단지 유형 라벨 표시 + 즐겨찾기 토글
+ * 단지 화면 머리 회귀 가드 — 뒤로·유형 배지 줄 + 즐겨찾기·비교 단추
  * 실행: npx vitest run src/components/complex/__tests__/ComplexHeader.test.tsx
  */
 import { describe, it, expect, vi } from "vitest";
@@ -16,100 +16,70 @@ const baseComplex: Complex = {
 };
 
 describe("ComplexHeader", () => {
-  it("단지명 + 매물유형 Badge 표시", () => {
-    render(
-      <ComplexHeader complex={baseComplex} starred={false} onBack={() => {}} onToggleFavorite={() => {}} />
-    );
-    expect(screen.getByText("래미안테스트")).toBeInTheDocument();
+  it("뒤로 단추 + 매물유형 Badge — 이름·★·비교는 이 줄에 없다(이름은 서버 h1, ★·비교는 그 옆 자리)", () => {
+    render(<ComplexHeader complex={baseComplex} onBack={() => {}} />);
     expect(screen.getByText("아파트")).toBeInTheDocument();
+    expect(screen.queryByText("래미안테스트")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", { name: "이전 페이지" })]);
   });
 
-  it("즐겨찾기 별 클릭 → onToggleFavorite 호출", async () => {
-    const onToggle = vi.fn();
-    render(
-      <ComplexHeader complex={baseComplex} starred={false} onBack={() => {}} onToggleFavorite={onToggle} />
-    );
-    await userEvent.click(screen.getByRole("button", { name: /즐겨찾기 추가/ }));
-    expect(onToggle).toHaveBeenCalled();
-  });
-
-  it("뒤로가기 클릭 → onBack 호출", async () => {
+  it("뒤로가기 클릭 → onBack 호출 · 종이에는 안 찍힌다(no-print)", async () => {
     const onBack = vi.fn();
-    render(
-      <ComplexHeader complex={baseComplex} starred={false} onBack={onBack} onToggleFavorite={() => {}} />
-    );
-    await userEvent.click(screen.getByRole("button", { name: /이전 페이지/ }));
+    render(<ComplexHeader complex={baseComplex} onBack={onBack} />);
+    const back = screen.getByRole("button", { name: /이전 페이지/ });
+    expect(back.className).toContain("no-print");
+    await userEvent.click(back);
     expect(onBack).toHaveBeenCalled();
   });
 
   it("real_estate_type_name 없으면 Badge 미렌더", () => {
-    const noType: Complex = { complex_no: "C002", complex_name: "이름만" };
-    render(
-      <ComplexHeader complex={noType} starred={false} onBack={() => {}} onToggleFavorite={() => {}} />
-    );
+    render(<ComplexHeader complex={{ complex_no: "C002", complex_name: "이름만" }} onBack={() => {}} />);
     expect(screen.queryByText("아파트")).not.toBeInTheDocument();
+  });
+
+  it("매물을 받은 시각이 와도 「매물 업데이트」를 그리지 않는다(세션 583 — 단지 화면에 매물이 없다)", () => {
+    const at = new Date(Date.now() - 3 * 60 * 60_000).toISOString();
+    render(<ComplexHeader complex={{ ...baseComplex, articles_crawled_at: at, last_crawled_at: at }} onBack={() => {}} />);
+    expect(document.body.textContent).toBe("←아파트");
   });
 });
 
-describe("ComplexHeader 비교 담기 (세션 296)", () => {
-  it("onToggleCompare 미전달 시 비교 버튼 미렌더 (기존 호출처 안전)", () => {
-    render(
-      <ComplexHeader complex={baseComplex} starred={false} onBack={() => {}} onToggleFavorite={() => {}} />
-    );
+describe("FavoriteCompareButtons — 즐겨찾기·비교 담기 (세션 296)", () => {
+  const props = { name: "래미안테스트", starred: false, onToggleFavorite: () => {} };
+
+  it("즐겨찾기 별 클릭 → onToggleFavorite 호출 · onToggleCompare 를 안 주면 비교 버튼 없음", async () => {
+    const onToggle = vi.fn();
+    render(<FavoriteCompareButtons {...props} onToggleFavorite={onToggle} />);
     expect(screen.queryByText("+ 비교")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /즐겨찾기 추가/ }));
+    expect(onToggle).toHaveBeenCalled();
   });
 
   it("비교 버튼 클릭 → onToggleCompare 호출", async () => {
     const onCompare = vi.fn();
-    render(
-      <ComplexHeader complex={baseComplex} starred={false} onBack={() => {}} onToggleFavorite={() => {}} isCompared={false} compareFull={false} onToggleCompare={onCompare} />
-    );
+    render(<FavoriteCompareButtons {...props} isCompared={false} compareFull={false} onToggleCompare={onCompare} />);
     await userEvent.click(screen.getByRole("button", { name: /래미안테스트 비교 추가/ }));
     expect(onCompare).toHaveBeenCalled();
   });
 
   it("isCompared=true → '✓ 비교중' 표시 + 해제 라벨", () => {
-    render(
-      <ComplexHeader complex={baseComplex} starred={false} onBack={() => {}} onToggleFavorite={() => {}} isCompared={true} compareFull={false} onToggleCompare={() => {}} />
-    );
+    render(<FavoriteCompareButtons {...props} isCompared compareFull={false} onToggleCompare={() => {}} />);
     expect(screen.getByText("✓ 비교중")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /래미안테스트 비교 해제/ })).toBeEnabled();
   });
 
   it("가득 참(compareFull) + 미포함 → disabled (silent no-op 차단)", () => {
-    render(
-      <ComplexHeader complex={baseComplex} starred={false} onBack={() => {}} onToggleFavorite={() => {}} isCompared={false} compareFull={true} onToggleCompare={() => {}} />
-    );
+    render(<FavoriteCompareButtons {...props} isCompared={false} compareFull onToggleCompare={() => {}} />);
     expect(screen.getByRole("button", { name: /비교 목록 가득 참/ })).toBeDisabled();
-  });
-
-  it("크롤 시각 배지는 사용자 언어 '매물 업데이트:' 로 표시 — 기준은 articles_crawled_at (세션 448)", () => {
-    const withCrawl: Complex = {
-      ...baseComplex,
-      articles_crawled_at: new Date(Date.now() - 3 * 60 * 60_000).toISOString(),
-    };
-    render(
-      <ComplexHeader complex={withCrawl} starred={false} onBack={() => {}} onToggleFavorite={() => {}} />
-    );
-    expect(screen.getByText("매물 업데이트: 3시간 전")).toBeInTheDocument();
-    expect(screen.queryByText(/마지막 크롤링/)).not.toBeInTheDocument();
-  });
-
-  it("last_crawled_at 만 있고 articles_crawled_at 이 없으면 배지를 그리지 않는다 (세션 448)", () => {
-    const otherCollectorOnly: Complex = { ...baseComplex, last_crawled_at: new Date().toISOString() };
-    render(
-      <ComplexHeader complex={otherCollectorOnly} starred={false} onBack={() => {}} onToggleFavorite={() => {}} />
-    );
-    expect(screen.queryByText(/매물 업데이트:/)).not.toBeInTheDocument();
   });
 });
 
 /**
- * 남색 띠 안 단추(세션 524 B40 PR 1 · 설계 D4) — tone 기본값은 지금 모양 그대로(중개사 머리),
+ * 남색 띠 안 단추(세션 524 B40 PR 1 · 설계 D4) — tone 기본값은 띠 자리가 없을 때의 모양,
  * navy 는 글자 붙은 테두리 단추(높이 44px = min-h-11) · 누르면 글자·라벨이 바뀐다.
  */
 describe("FavoriteCompareButtons tone", () => {
-  it("기본 = 지금 모양(별 글자만 · 작은 비교 단추) — 중개사 머리 픽셀 변화 0", () => {
+  it("기본 = 지금 모양(별 글자만 · 작은 비교 단추)", () => {
     render(<FavoriteCompareButtons name="래미안테스트" starred={false} onToggleFavorite={() => {}} isCompared={false} compareFull={false} onToggleCompare={() => {}} />);
     const star = screen.getByRole("button", { name: "즐겨찾기 추가" });
     expect(star.textContent).toBe("☆");

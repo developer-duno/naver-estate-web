@@ -6,16 +6,8 @@ import { describe, it, expect } from "vitest";
 import {
   formatStationName,
   formatDistance,
-  formatStation,
-  formatSubwayStations,
   normalizeLineName,
 } from "@/lib/subway-format";
-import type { SubwayStationNear } from "@/types";
-
-/** 테스트용 역 팩토리 — 필요한 필드만 덮어쓴다 */
-function makeStation(overrides: Partial<SubwayStationNear> = {}): SubwayStationNear {
-  return { station_name: "강남", lines: ["2호선"], distance_m: 320, ...overrides };
-}
 
 describe("formatStationName — 역 접미사", () => {
   it("'역'으로 끝나지 않으면 '역'을 붙인다", () => {
@@ -95,65 +87,5 @@ describe("normalizeLineName — 표시용 노선명 정규화 (규칙 기반)", 
   it("빈 문자열·공백만 있으면 원본을 그대로 반환한다 (크래시 없음)", () => {
     expect(normalizeLineName("")).toBe("");
     expect(normalizeLineName("   ")).toBe("   ");
-  });
-});
-
-describe("formatStation — 역 1건 표시", () => {
-  it("환승역은 노선을 · 로 연결한다", () => {
-    const s = makeStation({ lines: ["2호선", "신분당선"] });
-    expect(formatStation(s)).toBe("강남역 (2호선·신분당선) 320m");
-  });
-
-  it("단일 노선은 괄호 안에 하나만 표시", () => {
-    const s = makeStation({ station_name: "역삼", lines: ["2호선"], distance_m: 540 });
-    expect(formatStation(s)).toBe("역삼역 (2호선) 540m");
-  });
-
-  it("노선 배열이 비면 괄호부를 생략한다", () => {
-    const s = makeStation({ lines: [] });
-    expect(formatStation(s)).toBe("강남역 320m");
-  });
-
-  it("1km 이상 역은 km 표기로 나온다", () => {
-    const s = makeStation({ station_name: "선릉", lines: ["2호선"], distance_m: 1200 });
-    expect(formatStation(s)).toBe("선릉역 (2호선) 1.2km");
-  });
-
-  it("장황한 노선명은 정규화되어 표시된다 (normalizeLineName 경로 연결 확인)", () => {
-    const s = makeStation({
-      station_name: "당산",
-      lines: ["서울 도시철도 9호선"],
-      distance_m: 320,
-    });
-    expect(formatStation(s)).toBe("당산역 (서울 9호선) 320m");
-  });
-
-  it("환승역의 여러 노선이 각각 정규화된다", () => {
-    const s = makeStation({
-      station_name: "당산",
-      lines: ["2호선", "서울 도시철도 9호선"],
-      distance_m: 320,
-    });
-    expect(formatStation(s)).toBe("당산역 (2호선·서울 9호선) 320m");
-  });
-});
-
-describe("formatSubwayStations — 여러 역 연결", () => {
-  it("여러 역을 ' · ' 로 이어 붙인다", () => {
-    const stations = [
-      makeStation({ station_name: "강남", lines: ["2호선", "신분당선"], distance_m: 320 }),
-      makeStation({ station_name: "역삼", lines: ["2호선"], distance_m: 540 }),
-    ];
-    expect(formatSubwayStations(stations)).toBe(
-      "강남역 (2호선·신분당선) 320m · 역삼역 (2호선) 540m",
-    );
-  });
-
-  it("빈 배열이면 빈 문자열 — 호출부가 행을 생략하는 신호", () => {
-    expect(formatSubwayStations([])).toBe("");
-  });
-
-  it("역 1건이면 구분자 없이 그 역만", () => {
-    expect(formatSubwayStations([makeStation()])).toBe("강남역 (2호선) 320m");
   });
 });

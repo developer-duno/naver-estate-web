@@ -56,7 +56,7 @@ export default async function NewsDetailPage({ params }: Props) {
     <div className="-mb-16 bg-brand-bg pb-16">
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
         {/* 누르는 높이 44px(글자 20 + 위아래 12씩) — 늘어난 만큼 음수 여백으로 되돌려 보이는 간격은 그대로 */}
-        <nav aria-label="지금 위치" className="-my-3 text-sm text-brand-muted">
+        <nav aria-label="지금 위치" className="-mb-2.5 -mt-3 text-sm text-brand-muted">
           <Link href="/news" prefetch={false} className="inline-block py-3 hover:underline">
             새 소식
           </Link>

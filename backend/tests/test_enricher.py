@@ -127,20 +127,36 @@ class TestEnrichComplexDetail:
         cpx = db.query(ComplexModel).filter(ComplexModel.complex_no == "99999").first()
         assert (cpx.heat_method_type, cpx.heat_fuel_type) == (stored, stored_fuel)
 
+    @pytest.mark.parametrize("fuel", ["HF002", "HF001"])  # 연료만 알아도 이름을 「(도시가스)」로 덮지 않는다
     @patch("services.enricher.NaverEstateAPI")
-    def test_unknown_heat_code_keeps_stored_name(self, mock_api, db):
+    def test_unknown_heat_code_keeps_stored_name(self, mock_api, db, fuel):
         """방식 이름을 모르는 응답이 이미 있는 난방 이름을 지우지 않는다. 글자 이름이 null 이어도 멈추지 않는다."""
         upsert_complex_from_search(db, _make_complex_data())
         q = db.query(ComplexModel).filter(ComplexModel.complex_no == "99999")
         q.update({"heat_method_type": "지역난방"})
         db.commit()
         detail = _make_detail_response()
-        detail["complexDetail"].update({"heatMethodTypeCode": "HT005", "heatMethodTypeName": None, "heatFuelTypeCode": "HF002"})
+        detail["complexDetail"].update({"heatMethodTypeCode": "HT005", "heatMethodTypeName": None, "heatFuelTypeCode": fuel})
         mock_api.get_complex_detail.return_value = detail
 
         from services.enricher import enrich_complex_detail
         assert enrich_complex_detail(db, "99999") is True
         assert (q.one().heat_method_type, q.one().construction_company) == ("지역난방", "삼성물산")
+
+    @patch("services.enricher.NaverEstateAPI")
+    def test_unknown_fuel_clears_old_lpg(self, mock_api, db):
+        """방식은 알고 연료를 모르면 옛 표가 남긴 거짓 「LPG」를 비운다."""
+        upsert_complex_from_search(db, _make_complex_data())
+        q = db.query(ComplexModel).filter(ComplexModel.complex_no == "99999")
+        q.update({"heat_method_type": "중앙난방 (LPG)", "heat_fuel_type": "LPG"})
+        db.commit()
+        detail = _make_detail_response()
+        detail["complexDetail"].update({"heatMethodTypeCode": "HT001", "heatFuelTypeCode": "HF002"})
+        mock_api.get_complex_detail.return_value = detail
+
+        from services.enricher import enrich_complex_detail
+        assert enrich_complex_detail(db, "99999") is True
+        assert (q.one().heat_method_type, q.one().heat_fuel_type) == ("개별난방", None)
 
     @patch("services.enricher.NaverEstateAPI")
     def test_api_failure_no_crash(self, mock_api, db):

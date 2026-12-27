@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { KaptInfo } from "@/types";
 import AboutSection, { hasAboutCard } from "../AboutSection";
-import { cityRoadAddress, telText } from "../consumer-format";
+import { cityRoadAddress, kaptFact, telText } from "../consumer-format";
 import { ABOUT, KAPT } from "./fixtures";
 
 const view = (o: Partial<KaptInfo> = {}) => render(<AboutSection kapt={{ ...KAPT, ...ABOUT, ...o }} />);
@@ -52,6 +52,38 @@ describe("AboutSection", () => {
       const { container } = render(<AboutSection kapt={kapt} />);
       expect(container).toBeEmptyDOMElement();
     }
+  });
+});
+
+describe("kaptFact — 채우려고 적은 글은 비우기", () => {
+  it.each([
+    ["모름", null], [" 없음 ", null], ["미상", null], ["기타", null], ["해당 없음", null], ["해당없음", null], ["확인불가", null],
+    ["1212121212", null], ["147", null], ["-", null], [".", null], ["", null], [null, null], [undefined, null],
+    ["우인건설주식회사 115911-0014060", "우인건설주식회사"],
+    ["115911-0014060", null],
+    // 진짜 값은 글자 그대로 — 숫자나 「기타」가 섞여 있어도 지우지 않는다
+    ["우성건설(1,2동), 현대산업개발(3,4동)", "우성건설(1,2동), 현대산업개발(3,4동)"],
+    ["개별난방+기타", "개별난방+기타"],
+    ["롯데건설 외", "롯데건설 외"],
+    ["kcc", "kcc"],
+    [" 대우 ", "대우"],
+  ])("%s → %s", (raw, shown) => expect(kaptFact(raw)).toBe(shown));
+});
+
+describe("쓸모없는 값이 온 단지", () => {
+  it("그 칸만 빠지고 나머지는 그대로", () => {
+    view({ builder: "모름", heat_type: "기타", corridor_type: "기타", top_floor: 1 });
+    expect(pairs().map(([label]) => label)).toEqual(["관리사무소", "도로명 주소"]);
+  });
+
+  it("2층부터는 그린다", () => {
+    view({ top_floor: 2 });
+    expect(pairs()).toContainEqual(["가장 높은 층", "2층"]);
+  });
+
+  it("새 다섯 칸이 모두 쓸모없으면 상자를 안 그린다", () => {
+    const { container } = view({ builder: "없음", heat_type: "기타", top_floor: 1, office_tel: null, road_address: null });
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

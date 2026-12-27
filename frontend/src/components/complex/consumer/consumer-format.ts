@@ -158,6 +158,12 @@ export function telText(raw: string): string {
   return m ? m.slice(1).join("-") : tel;
 }
 
+/** 관리사무소가 칸을 채우려고 적은 글(「모름」·「없음」·「1212121212」)은 정보가 아니라 null — 회사 이름 뒤 법인번호도 뗀다 */
+export function kaptFact(raw: string | null | undefined): string | null {
+  const text = (raw ?? "").replace(/\s*\d{6}-\d{7}$/, "").trim();
+  return /^(?:[\d\s.\-]*|모름|미상|없음|해당\s?없음|기타|미정|확인\s?불가)$/.test(text) ? null : text;
+}
+
 const SIDO_WORD = /^(?:.+(?:특별시|광역시|자치시|도)|(?:서울|부산|대구|인천|광주|대전|울산|세종)시?|경기|강원|[충전경][남북]|제주)$/;
 
 /** 맨 앞 시·도를 뺀 도로명 주소 — "충청남도 아산시 …" → "아산시 …". 둘째 낱말이 시·군·구가 아니면(세종) 그대로 */

@@ -1,15 +1,16 @@
 import type { KaptInfo } from "@/types";
 import BrandCard from "@/components/brand/BrandCard";
-import { cityRoadAddress, telText } from "./consumer-format";
+import { cityRoadAddress, kaptFact, telText } from "./consumer-format";
 
 type Kapt = KaptInfo | null | undefined;
 
 /** 새 다섯 칸 — 이 가운데 하나라도 있어야 상자를 그린다(복도는 전부터 있던 칸이라 세지 않는다) */
 function basisFacts(kapt: KaptInfo) {
   return {
-    builder: kapt.builder?.trim(),
-    heat: kapt.heat_type?.trim(),
-    floor: kapt.top_floor ? `${kapt.top_floor}층` : null,
+    builder: kaptFact(kapt.builder),
+    heat: kaptFact(kapt.heat_type),
+    // 1층은 안 채운 기본값이다 — 실측(12-27) 1층이라 적힌 11곳이 모두 우리 자료로는 3층 이상이거나 모름
+    floor: kapt.top_floor && kapt.top_floor > 1 ? `${kapt.top_floor}층` : null,
     tel: kapt.office_tel?.trim() ? telText(kapt.office_tel) : null,
     road: kapt.road_address?.trim() ? cityRoadAddress(kapt.road_address) : null,
   };
@@ -30,7 +31,7 @@ export default function AboutSection({ kapt }: { kapt: Kapt }) {
   const facts = [
     { label: "시공사", value: builder },
     { label: "난방", value: heat },
-    { label: "복도", value: kapt.corridor_type?.trim() },
+    { label: "복도", value: kaptFact(kapt.corridor_type) },
     { label: "가장 높은 층", value: floor },
     { label: "관리사무소", value: tel },
     { label: "도로명 주소", value: road },

@@ -63,7 +63,7 @@ describe("useComplexPrefetch", () => {
     expect(mockGetArticles).not.toHaveBeenCalled();
   });
 
-  /** 단지 화면이 쓰는 칸에 담는다 — 비교·관심이 쓰는 complex 칸(네이버 칸 있음)에는 넣지 않는다(세션 583) */
+  /** 단지 화면·비교가 쓰는 칸에 담는다 — 토큰을 실은 답의 complex 칸(네이버 칸 있음)에는 넣지 않는다(세션 583) */
   it("미리 받은 단지 정보는 publicComplex 칸에만 들어간다", async () => {
     const client = new QueryClient();
     const { result } = renderHook(() => useComplexPrefetch("12345"), {

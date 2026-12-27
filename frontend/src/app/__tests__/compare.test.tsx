@@ -79,7 +79,7 @@ function makeStats(no: string) {
 }
 
 vi.mock("@/lib/api", () => ({
-  getComplex: vi.fn().mockImplementation((no: string) => Promise.resolve(makeComplex(no))),
+  getPublicComplex: vi.fn().mockImplementation((no: string) => Promise.resolve(makeComplex(no))),
   getPriceStats: vi.fn().mockImplementation((no: string) => Promise.resolve(makeStats(no))),
   getPublicPriceHistory: vi.fn().mockImplementation(() => Promise.resolve({ area_m2: null, months: [], two_year: null, basis: null })),
 }));
@@ -107,12 +107,12 @@ describe("단지 비교 — 에러 분기", () => {
   beforeEach(() => {
     mockPush.mockClear();
     // 정상 케이스 복원
-    vi.mocked(api.getComplex).mockImplementation((no: string) => Promise.resolve(makeComplex(no)));
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) => Promise.resolve(makeComplex(no)));
     vi.mocked(api.getPriceStats).mockImplementation((no: string) => Promise.resolve(makeStats(no)));
   });
 
   it("4개 중 2개 fail 시 배너 + 헤더 count 가 표시된다", async () => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       no === "B" || no === "D"
         ? Promise.reject(new Error("backend down"))
         : Promise.resolve(makeComplex(no)),
@@ -125,7 +125,7 @@ describe("단지 비교 — 에러 분기", () => {
   });
 
   it("전체 fail 시 본문 대체 안내 + 재시도 버튼이 표시된다", async () => {
-    vi.mocked(api.getComplex).mockImplementation(() =>
+    vi.mocked(api.getPublicComplex).mockImplementation(() =>
       Promise.reject(new Error("backend down")),
     );
     renderPage("ids=A,B");
@@ -256,7 +256,7 @@ describe("단지 비교 — 값과 출처만 (판정 표시 없음)", () => {
   beforeEach(() => {
     mockPush.mockClear();
     // 두 단지 값이 갈라져야 옛 ★ 가 한쪽에만 붙는다 — 같은 값이면 판정 유무를 구분하지 못한다
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve(
         no === "A"
           ? { ...makeComplex(no), total_household_count: 1500, high_floor: 45, floor_area_ratio: "180" }
@@ -278,6 +278,12 @@ describe("단지 비교 — 값과 출처만 (판정 표시 없음)", () => {
   });
 
   it("맨 아래에 자료 출처 각주가 있다", async () => {
+    // 시세 출처는 시세가 있는 단지가 하나라도 있을 때 적는다(세션 583)
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
+      Promise.resolve({ ...makeComplex(no), rep_area_m2: 59,
+        area_prices: [{ area_m2: 59, trade_count: 1, price_min: 15700, price_max: 15700,
+          trades: [{ price: 15700, date: "2026-06-26", floor: 4, direct: false }] }] }),
+    );
     renderPage("ids=A,B");
     const footer = await screen.findByTestId("compare-sources-footer");
     expect(footer).toHaveTextContent("출처:");
@@ -288,7 +294,7 @@ describe("단지 비교 — 값과 출처만 (판정 표시 없음)", () => {
   });
 
   it("전세가율 행 = '이 단지' + 바로 아래 '시군구 전세가율(부동산원)' · 각주 (세션 473)", async () => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve({ ...makeComplex(no), region_jeonse_ratio: no === "A" ? 79.4 : null, region_jeonse_period: "2026.01" }),
     );
     renderPage("ids=A,B");
@@ -306,7 +312,7 @@ describe("단지 비교 — 값과 출처만 (판정 표시 없음)", () => {
 // 세션 493 — 사장님 11-02 "이름표 붙이기": 위쪽 표 면적은 공급면적(네이버 단지 정보 min/max_supply_area_m2)
 describe("단지 비교 — 면적 행 이름 = 공급면적 (세션 493)", () => {
   beforeEach(() => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve({ ...makeComplex(no), min_supply_area_m2: 113, max_supply_area_m2: 145 }),
     );
     vi.mocked(api.getPriceStats).mockImplementation((no: string) => Promise.resolve(makeStats(no)));
@@ -347,7 +353,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   const trade = (price: number, date: string, floor: number) => ({ price, date, floor, direct: false });
 
   it("E — 대표 면적 최저~최고 + (N건) N = 거래 목록 길이 · 전세가율 범위 · 중위 글자 없음 (세션 489 B29)", async () => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve(
         no === "A"
           // 옛 응답 칸(B29 #807 로 사라짐) — 남아 와도 화면에 안 나오는지 가드 — A 중위 17200 · 두 단지 jeonse_rate 61
@@ -376,7 +382,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   });
 
   it("E — 직거래만 있는 단지(범위 null · 거래 목록 있음)는 '59㎡ — (직거래만 2건)'", async () => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve({ ...makeComplex(no), rep_area_m2: 59,
         // 옛 응답 칸(B29 #807 로 사라짐) — 남아 와도 화면에 안 나오는지 가드 — 중위 16000
         area_prices: [{ area_m2: 59, price_median: 16000, trade_count: 2, price_min: null, price_max: null,
@@ -390,7 +396,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   });
 
   it("E·A' — 옛 값 단지: legacy_range 범위 + 작은 줄(직거래 포함) · 전세가율 '-'", async () => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       // 옛 응답 칸(B29 #807 로 사라짐) — 남아 와도 화면에 안 나오는지 가드 — jeonse_rate 53.6
       Promise.resolve({ ...makeComplex(no), nearby_median_price: 15000, jeonse_rate: 53.6, price_basis: "legacy_mixed" as const,
         jeonse_rate_min: null, jeonse_rate_max: null, legacy_range: { lower: 12000, upper: 18000, month: "202503" } }),
@@ -405,7 +411,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   });
 
   it("H — 정부 전세 건수 칸이 없는 옛 서버 응답이면 '이 단지' 전세가율 행도 그 출처도 그리지 않고 시군구 행만 (세션 581)", async () => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) => {
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) => {
       // 새 화면 + 아직 재시작 안 한 서버 — 옛 전세가율(네이버 전세)이 와도 「정부 신고」 출처를 붙여 보이면 안 된다
       const c: Partial<ReturnType<typeof makeComplex>> = { ...makeComplex(no) };
       delete c.rep_jeonse_new_count;
@@ -422,7 +428,7 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   });
 
   it("H — 칸은 있는데 값이 null 이면 행은 있고 칸은 '-'", async () => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve({ ...makeComplex(no), jeonse_rate_min: null, jeonse_rate_max: null }),
     );
     const { container } = renderPage("ids=A,B");
@@ -458,7 +464,7 @@ describe("단지 비교 — 비로그인·로그인·승인 중개사가 같은 
   const fetchSpy = vi.fn();
 
   beforeEach(() => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) => Promise.resolve(makeComplex(no)));
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) => Promise.resolve(makeComplex(no)));
     vi.mocked(api.getPriceStats).mockClear();
     fetchSpy.mockReset();
     vi.stubGlobal("fetch", fetchSpy);
@@ -489,6 +495,18 @@ describe("단지 비교 — 비로그인·로그인·승인 중개사가 같은 
     // 매물·호가 추이·평형 주소를 화면이 직접 부르는 길도 없다
     const urls = fetchSpy.mock.calls.map((c) => String(c[0]));
     expect(urls.filter((u) => /articles|price-stats|price-history|pyeong|api\/live/.test(u))).toEqual([]);
+  });
+
+  it("휴대폰 탭 셋을 합치면 표의 17칸이 빠짐없이 나온다 — 시설 = 주차 둘 · 용적률 · 건폐율", async () => {
+    await renderAs(undefined, null);
+    const seen: Record<string, string[]> = {};
+    for (const name of ["기본", "가격", "시설"]) {
+      await userEvent.click(screen.getByRole("tab", { name }));
+      const card = screen.getByRole("tabpanel").querySelector("dl")!; // 첫 단지 카드
+      seen[name] = Array.from(card.querySelectorAll("dt")).map((dt) => dt.textContent ?? "");
+    }
+    expect(seen["시설"]).toEqual(["총 주차", "세대당 주차", "용적률", "건폐율"]);
+    expect([...seen["기본"], ...seen["시설"], ...seen["가격"]]).toEqual(KEPT_LABELS);
   });
 
   it("네 경우의 화면 글자가 한 글자도 다르지 않다", async () => {
@@ -524,10 +542,17 @@ describe("단지 비교 — 실거래가 추이 (세션 491 · 세션 583 부터
     " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)";
   // 대표 면적이 있는 단지(면적 고르기 = 단지 화면 defaultArea)
   const REP: Record<string, number> = { A: 84, B: 59, C: 84 };
-  const withRep = (no: string) => ({ ...makeComplex(no), rep_area_m2: REP[no] ?? 84 });
+  const withRep = (no: string) => {
+    const area = REP[no] ?? 84;
+    return {
+      ...makeComplex(no), rep_area_m2: area,
+      area_prices: [{ area_m2: area, trade_count: 1, price_min: 80000, price_max: 80000,
+        trades: [{ price: 80000, date: "2026-07-01", floor: 3, direct: false }] }],
+    };
+  };
 
   beforeEach(() => {
-    vi.mocked(api.getComplex).mockImplementation((no: string) => Promise.resolve(withRep(no)));
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) => Promise.resolve(withRep(no)));
     vi.mocked(api.getPublicPriceHistory).mockClear();
     vi.mocked(api.getPublicPriceHistory).mockImplementation((no: string) => {
       if (no === "A") return Promise.resolve(history(84, 79000, 86000));
@@ -574,7 +599,7 @@ describe("단지 비교 — 실거래가 추이 (세션 491 · 세션 583 부터
 
   it("대표 면적이 없어도 범위 있는 면적으로 부른다(단지 화면 defaultArea) · 고를 면적이 없으면 호출 0", async () => {
     mockSession.sessionToken = undefined;
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve(
         no === "A"
           ? {
@@ -598,7 +623,7 @@ describe("단지 비교 — 실거래가 추이 (세션 491 · 세션 583 부터
 
   it("아파트+오피스텔 섞임: 오피스텔 칸은 안 그리고 공개 창구도 안 부른다", async () => {
     mockSession.sessionToken = undefined;
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve(no === "B" ? { ...withRep(no), real_estate_type_code: "OPST" } : withRep(no)),
     );
     renderPage("ids=A,B");
@@ -615,7 +640,7 @@ describe("단지 비교 — 실거래가 추이 (세션 491 · 세션 583 부터
 
   it("전부 오피스텔: 카드 없음 · 호출 0 · 출처 줄에서 '실거래가 추이' 낱말만 빠진다", async () => {
     mockSession.sessionToken = undefined;
-    vi.mocked(api.getComplex).mockImplementation((no: string) =>
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) =>
       Promise.resolve({ ...withRep(no), real_estate_type_name: "오피스텔" }),
     );
     renderPage("ids=A,B");
@@ -623,6 +648,24 @@ describe("단지 비교 — 실거래가 추이 (세션 491 · 세션 583 부터
     expect(screen.queryByTestId("compare-public-trend")).toBeNull();
     expect(api.getPublicPriceHistory).not.toHaveBeenCalled();
     expect(footer.textContent).toBe(SHORT_FOOTER);
+  });
+
+  // 운영의 오피스텔 = 대표 면적도 시세도 없다(정부 실거래를 받지 않음)
+  const officetel = (no: string) => ({ ...makeComplex(no), real_estate_type_code: "OPST", rep_area_m2: null, area_prices: [] });
+
+  it("시세 칸이 전부 '-' 인 오피스텔끼리: 출처에서 '대표 면적 시세 = 국토교통부' 가 빠진다 (세션 583)", async () => {
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) => Promise.resolve(officetel(no)));
+    const { container } = renderPage("ids=A,B");
+    const footer = await screen.findByTestId("compare-sources-footer");
+    const row = Array.from(container.querySelectorAll("tbody tr")).find((tr) => tr.querySelector("td")?.textContent === "대표 면적 시세");
+    expect(Array.from(row!.querySelectorAll("td")).slice(1).map((td) => td.textContent)).toEqual(["-", "-"]);
+    expect(footer.textContent).toBe(SHORT_FOOTER.replace(" · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)", ""));
+  });
+
+  it("한 단지라도 시세가 있으면 시세 출처를 적는다 (세션 583)", async () => {
+    vi.mocked(api.getPublicComplex).mockImplementation((no: string) => Promise.resolve(no === "A" ? withRep(no) : officetel(no)));
+    renderPage("ids=A,B");
+    expect(await screen.findByTestId("compare-sources-footer")).toHaveTextContent("대표 면적 시세");
   });
 
   it("한 단지 응답이 늦으면 먼저 온 칸도 회색 자리 — 다 받은 뒤 모든 칸을 같은 눈금으로", async () => {

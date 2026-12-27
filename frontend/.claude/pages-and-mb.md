@@ -11,7 +11,7 @@
 | `/search` → `/` 리다이렉트 | SearchExperience 공용 — 옛 `/search` 는 쿼리 보존하며 홈으로 redirect (직접 링크 6곳 잔존) | (동일) |
 | `/complex/[no]` | 서버 = `loadSummary()`(공개 요약 → 남색 띠·'한눈에 보기'·가까운 단지 · ISR) / 클라이언트(누구에게나 같은 화면 · 세션 583) = `getPublicComplex()`(로그인해도 토큰을 안 실음 — 정지·만료 손님도 같은 화면 · 저장 칸 `publicComplex` 는 비교·관심의 `complex` 와 따로) + 공개 자료(공시가격·K-apt·지하철·동네·공개 가격 기록·지역 흐름)로 「최근 거래 → 전세 → 2년 → 대출 판 → 이 단지는 → 주변」(구조 = `ui-patterns.md` §단지 화면 새 틀) + useFavoriteStatus·useCompare·인쇄. 매물(`/articles`)·실시간(`/api/live/*`)은 부르지 않는다 | `/api/complexes/{no}/public-summary`, `/api/complexes/{no}`, `/api/complexes/{no}/{official-prices,kapt,subway,neighborhood,public-price-history,region-trend}` |
 | `/region` · `/region/[sigungu5]` · `/region/[sigungu5]/[dong10]` | 서버 = `loadRegionIndex()`(정적 이름표 · BE 0) · `loadHub()` · `loadDong()`(ISR 하루 · 쿠키 안 읽음) · 클라이언트 = 허브 `DongTabs` 만(그 동만 보기 · 자료 요청 0) · 세션 526 B40 PR 2b 새 틀 — 구조 = `ui-patterns.md` §지역 3장 새 틀 · 없어진 동 장 = 허브 `#동코드` 307 | `/api/regions/{시군구}/hub`, `/api/regions/{시군구}/dongs/{동}` |
-| `/compare` | 누구에게나 같은 표(세션 583) = `getComplex()` x N (useQueries 병렬) + `usePublicTrend()`(정부 실거래가 추이) + 인쇄/엑셀 — 가격 통계·매물·평형 주소는 부르지 않는다 | `/api/complexes/{no}`, `/api/complexes/{no}/public-price-history` |
+| `/compare` | 누구에게나 같은 표(세션 583) = `getPublicComplex()` x N(토큰 없음 · 단지 화면과 같은 `publicComplex` 칸) (useQueries 병렬) + `usePublicTrend()`(정부 실거래가 추이) + 인쇄/엑셀 — 가격 통계·매물·평형 주소는 부르지 않는다 | `/api/complexes/{no}`, `/api/complexes/{no}/public-price-history` |
 
 ### 미분양 영역 (mibunyang)
 | 페이지 | API 호출 | 백엔드 라우터 |

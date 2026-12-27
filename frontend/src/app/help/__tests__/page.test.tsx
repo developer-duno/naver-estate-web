@@ -56,6 +56,25 @@ describe("도움말", () => {
     for (const name of [...labels, "한 달 관리비 자세히 보기", "공용 관리비", "개별 사용료"]) expect(desc).toContain(name);
   });
 
+  it("「한눈에 보기」 설명 — 면적마다 나오는 것은 실거래가뿐이라고 적는다", () => {
+    render(<HelpPage />);
+    const desc = screen.getByText("한눈에 보기").nextElementSibling?.textContent;
+    expect(desc).toMatch(/^면적마다 최근 6개월 실거래가의 최저~최고와 건수를 보여 주고/);
+    expect(desc).toContain("공시가격은 대표 면적 하나의 값이고, 한 달 관리비와 가까운 역은 단지에 하나씩 나옵니다.");
+  });
+
+  it("자료 출처 다섯 줄 — 관리비·「이 단지는」은 K-apt, 단지 기본 정보만 네이버에서 받아 둔 값", () => {
+    render(<HelpPage />);
+    const section = screen.getByRole("heading", { level: 2, name: /자료 출처와 한계/ }).closest("section")!;
+    expect(Array.from(section.querySelectorAll("li")).map((li) => li.textContent)).toEqual([
+      "실거래가·전월세·공시가격: 국토교통부",
+      "관리비와 「이 단지는」: K-apt(공동주택관리정보시스템)",
+      "지역 매매가·전세가율: 한국부동산원",
+      "동네 통계: 국가데이터처",
+      "단지 이름·세대수·주차 같은 기본 정보: 네이버 부동산에서 받아 둔 값(2026.12.23까지)",
+    ]);
+  });
+
   it("메타 — 제목·설명이 llms.txt 줄과 같고 og 그림이 있다", () => {
     const llms = readFileSync(resolve(ROOT, "public/llms.txt"), "utf-8");
     expect(llms).toContain(`[${metadata.title} | 그집얼마](https://xn--2i0b17tjtjo6d.com/help): ${metadata.description}`);

@@ -32,11 +32,8 @@ export async function searchComplexes(keyword: string, signal?: AbortSignal, typ
   try {
     let url = `/api/live/search?q=${encodeURIComponent(keyword)}`;
     if (types) url += `&types=${encodeURIComponent(types)}`;
-    // 로그인이면 토큰을 실어야 매물 수가 담긴 응답을 받는다(비로그인은 BE 가 걷어냄, 세션 481)
-    return await fetchApi<SearchResponse>(
-      url,
-      { signal, timeoutMs: SEARCH_TIMEOUT_MS, headers: await optionalAuthHeaders() } as RequestInit & { timeoutMs?: number },
-    );
+    // 토큰을 싣지 않는다(세션 583) — 검색 화면은 매물 수를 쓰지 않고, 정지(403)·만료(401) 손님도 막히지 않는다. 지역 조회도 같다
+    return await fetchApi<SearchResponse>(url, { signal, timeoutMs: SEARCH_TIMEOUT_MS });
   } catch {
     return direct.searchComplexesDirect(keyword);
   }
@@ -52,7 +49,7 @@ export async function getComplexesByRegion(sido: string, sigungu?: string, dong?
     if (effectiveSigungu) path += `&sigungu=${encodeURIComponent(effectiveSigungu)}`;
     if (dong) path += `&dong=${encodeURIComponent(dong)}`;
     if (types) path += `&types=${encodeURIComponent(types)}`;
-    return await fetchApi<SearchResponse>(path, { signal, timeoutMs: SEARCH_TIMEOUT_MS, headers: await optionalAuthHeaders() } as RequestInit & { timeoutMs?: number });
+    return await fetchApi<SearchResponse>(path, { signal, timeoutMs: SEARCH_TIMEOUT_MS });
   } catch {
     return direct.getComplexesByRegionDirect(sido, sigungu, dong);
   }
@@ -65,7 +62,7 @@ export async function getComplex(complexNo: string) {
 }
 
 /**
- * 단지 상세 — 로그인해도 토큰을 싣지 않는다(단지 화면용, 세션 583). 누구나 비로그인과 같은 답을 받아
+ * 단지 상세 — 로그인해도 토큰을 싣지 않는다(단지 화면·비교용, 세션 583). 누구나 비로그인과 같은 답을 받아
  * 정지(403)·만료(401) 손님도 막히지 않는다. getComplex 와 칸이 달라(네이버 칸 없음) 저장 칸을 따로 쓴다 —
  * queryKeys.publicComplex.
  */

@@ -215,10 +215,10 @@ describe("그대로 남는 것", () => {
 });
 
 describe("받아 둔 자료", () => {
-  it("비교·관심이 쓰는 저장 칸(complex)을 건드리지 않는다 — 단지 화면을 거쳐도 비교표 값이 그대로", async () => {
+  it("토큰을 실은 답의 저장 칸(complex)을 건드리지 않는다", async () => {
     h.token = "tok-member";
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const full = { ...COMPLEX, article_count: 42 }; // 비교 화면이 로그인 토큰으로 받아 둔 답
+    const full = { ...COMPLEX, article_count: 42 }; // 로그인 토큰으로 받아 둔 답
     client.setQueryData(queryKeys.complex("6139"), full);
     render(<QueryClientProvider client={client}><ComplexClientView complexNo="6139" glance={GLANCE} /></QueryClientProvider>);
     await settled();
@@ -226,7 +226,7 @@ describe("받아 둔 자료", () => {
     expect(client.getQueryData(queryKeys.publicComplex("6139"))).toEqual(COMPLEX);
   });
 
-  it("단지 화면만 본 뒤에는 complex 칸이 비어 있다 — 비교 화면이 자기 답을 새로 받는다", async () => {
+  it("단지 화면만 본 뒤에는 complex 칸이 비어 있다 — 토큰 없이 받은 답은 publicComplex 칸에만", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><ComplexClientView complexNo="6139" glance={GLANCE} /></QueryClientProvider>);
     await settled();

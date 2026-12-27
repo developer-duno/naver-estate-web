@@ -3,7 +3,7 @@
 import { Fragment, Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useQueries } from "@tanstack/react-query";
-import { getComplex } from "@/lib/api";
+import { getPublicComplex } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { M2_TO_PYEONG } from "@/lib/constants";
 import { complexPriceText, jeonseRateText } from "@/lib/range-price";
@@ -102,10 +102,13 @@ const MOBILE_TAB_LABELS: Record<MobileTab, string> = {
  * 전세가율 = 정부 전세 신고의 신규 계약(complex_area_rent_stats) ÷ 정부 실거래 최저~최고(backend db/area_price_queries.py rent_rate_range).
  */
 const COMPARE_SOURCES_FOOTER_TEXT =
-  "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 네이버 부동산에서 받아 둔 값(2026.12.23까지) · 대표 면적 시세·실거래가 추이 = 국토교통부 실거래가(공공데이터포털)";
-// 실거래가 추이 카드를 안 그렸을 때(전부 오피스텔 등) — 그 낱말만 빠진다
-const COMPARE_SOURCES_FOOTER_NO_TREND_TEXT =
-  "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 네이버 부동산에서 받아 둔 값(2026.12.23까지) · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)";
+  "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 네이버 부동산에서 받아 둔 값(2026.12.23까지)";
+
+/** 국토교통부 출처 — 화면에 값이 있는 것만 적는다(시세가 전부 "-" 이거나 추이 카드가 없으면 그 낱말이 빠지고, 둘 다 없으면 빈 글자) */
+function tradeSourceText(hasPrice: boolean, hasTrend: boolean): string {
+  const names = [hasPrice && "대표 면적 시세", hasTrend && "실거래가 추이"].filter(Boolean).join("·");
+  return names && ` · ${names} = 국토교통부 실거래가(공공데이터포털)`;
+}
 
 // 이 단지 전세가율 행을 그릴 때만 위·아래 각주 끝에 붙는다(정부 자료, 세션 581)
 const COMPARE_JEONSE_SOURCE_TEXT =
@@ -125,8 +128,9 @@ function CompareContent() {
 
   const queries = useQueries({
     queries: ids.map((id) => ({
-      queryKey: queryKeys.complex(id),
-      queryFn: () => getComplex(id),
+      // 단지 화면과 같은 저장 칸·같은 답 — 토큰을 싣지 않아 정지·만료 손님도 막히지 않고 옛 값이 회원에게만 보이지도 않는다
+      queryKey: queryKeys.publicComplex(id),
+      queryFn: () => getPublicComplex(id),
       enabled: !!id,
     })),
   });
@@ -150,7 +154,7 @@ function CompareContent() {
     const area = isOfficetel(c) ? null : defaultArea(c);
     return area == null ? [] : [{ complex_no: c.complex_no, complex_name: c.complex_name, area }];
   });
-  // 기록 없는 단지는 칸을 안 그린다(사장님 11-01) — 그릴 칸이 하나도 없으면 카드도 없고 출처는 짧은 글자
+  // 기록 없는 단지는 칸을 안 그린다(사장님 11-01) — 그릴 칸이 하나도 없으면 카드도 없고 출처에서 그 낱말도 빠진다
   const publicTrend = usePublicTrend(trendTargets, complexes.length >= 2);
   const publicTrendShown = complexes.length >= 2 && publicTrend.cells.length > 0;
 
@@ -159,6 +163,9 @@ function CompareContent() {
     () => BASE_ROWS.filter((r) => !(jeonseHidden && r.label === JEONSE_ROW_LABEL)),
     [jeonseHidden],
   );
+
+  // 오피스텔끼리 비교하면 시세 칸이 전부 "-" — 그때는 시세 출처를 적지 않는다
+  const hasPrice = complexes.some((c) => complexPriceText(c, true) != null);
 
   /* ── 인쇄/엑셀 ── */
   const [isExporting, setIsExporting] = useState(false);
@@ -356,7 +363,8 @@ function CompareContent() {
 
       {/* 값의 자료 출처 각주 (세션 472 PR 3) */}
       <p className="mt-8 text-xs leading-relaxed text-gray-500" data-testid="compare-sources-footer">
-        {publicTrendShown ? COMPARE_SOURCES_FOOTER_TEXT : COMPARE_SOURCES_FOOTER_NO_TREND_TEXT}
+        {COMPARE_SOURCES_FOOTER_TEXT}
+        {tradeSourceText(hasPrice, publicTrendShown)}
         {!jeonseHidden && COMPARE_JEONSE_SOURCE_TEXT}
       </p>
       <p className="mt-1 text-xs leading-relaxed text-gray-500" data-testid="compare-region-footnote">

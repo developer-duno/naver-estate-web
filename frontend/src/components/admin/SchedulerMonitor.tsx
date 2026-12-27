@@ -60,7 +60,9 @@ export function formatKstShort(iso: string): string | null {
 }
 
 /** 폰에서 작업 이름 아래 한 줄 — "매일 06:20 · 다음 09-27 06:20" / 꺼진 잡은 "다음 실행 없음" */
-export function mobileScheduleLine(job: Pick<SchedulerJobStatus, "schedule" | "next_run_at">): string {
+export function mobileScheduleLine(job: Pick<SchedulerJobStatus, "schedule" | "next_run_at" | "elsewhere">): string {
+  // 다른 컴퓨터가 돌리는 일은 이 서버가 다음 시각을 모른다 — 「다음 실행 없음」이라 하면 거짓이다(B92)
+  if (job.elsewhere && !job.next_run_at) return job.schedule;
   const next = job.next_run_at ? formatKstShort(job.next_run_at) : null;
   return `${job.schedule} · ${next ? `다음 ${next}` : "다음 실행 없음"}`;
 }

@@ -28,6 +28,7 @@ class _FakeConn:
     def __init__(self, errors: dict[str, BaseException]):
         self.errors = errors
         self.log: list[str] = []
+        self.isolation: list[str] = []
 
     def _run(self, sql: str):
         self.log.append(sql)
@@ -41,7 +42,7 @@ class _FakeConn:
         self._run(sql)
 
     def execution_options(self, **kw):
-        assert kw == {"isolation_level": "AUTOCOMMIT"}
+        self.isolation.append(kw.get("isolation_level", ""))
         return self
 
     def invalidate(self):
@@ -66,6 +67,8 @@ def run(db, monkeypatch):
         monkeypatch.setattr(fake_db, "STATEMENT_TIMEOUT_MS", timeout_ms, raising=False)
         monkeypatch.setattr("services.telegram_health.check_telegram_channel", lambda: None)
         result = vm.run_vacuum_maintenance()
+        # 트랜잭션 안이면 VACUUM 은 둘 다 실패한다 — 설정을 통째로 빼도 순서 기록만으로는 안 보인다
+        assert conn.isolation == ["AUTOCOMMIT"]
         job = db.query(CrawlJob).filter(CrawlJob.job_type == "vacuum_maintenance").one()
         return conn.log, result, job
 

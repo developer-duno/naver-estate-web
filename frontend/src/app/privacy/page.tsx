@@ -276,7 +276,7 @@ export default function PrivacyPage() {
         <h2 className="text-lg font-semibold text-gray-900">4-1. 개인정보의 국외 이전</h2>
         <p>아래 정보는 네트워크를 통해 국외로 전송됩니다. 보내는 때와 근거는 줄마다 적었습니다.</p>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-xs" data-testid="privacy-overseas-table">
+          <table className="w-full min-w-[720px] border-collapse text-xs" data-testid="privacy-overseas-table">
             <thead>
               <tr className="border-b text-left text-gray-900">
                 <th className="py-2 pr-3 font-semibold">받는 자 · 연락처</th>

@@ -215,6 +215,32 @@ def test_gate_town_complex_rejects_wrong_ri(db, monkeypatch, rows, household):
     assert db.query(KaptComplexMap).count() == 0
 
 
+def test_gate_our_code_is_cut_to_town_too(db, monkeypatch):
+    """우리 쪽 번호에 리가 적혀 있어도 읍·면으로 잘라 견준다."""
+    _make_complex(db, name="천상동아", cortar_no="3171025626", households=435)
+    monkeypatch.setattr(service_kapt, "_fetch_all_kapt", lambda *a, **k: ([_kapt(name="천상동아", bjd="3171025627")], True))
+    monkeypatch.setattr(service_kapt, "fetch_apt_basis_info", lambda code: {"kaptdaCnt": 435})
+    assert match_kapt_complexes()["matched"] == 1
+
+
+@pytest.mark.parametrize(("name", "ours", "theirs", "matched"), [
+    ("당진 송산 세안아파트", "20160501", "19930101", 0),  # 덜 닮은 이름 + 23년 차이 = 남의 단지
+    ("당진 송산 세안아파트", "201605", "20180101", 0),    # 2년 차이부터 막는다
+    ("당진 송산 세안아파트", "20160501", "20170101", 1),  # 1년 차이는 신고 시점 차이로 본다
+    ("당진 송산 세안아파트", None, "19930101", 1),        # 모르면 판단하지 않는다
+    ("당진 송산 세안아파트", "20160501", "", 1),
+    ("당진송산청광", "20160501", "19930101", 1),          # 이름이 같으면 연도로 막지 않는다
+])
+def test_gate_approve_year(db, monkeypatch, name, ours, theirs, matched):
+    """이름이 덜 닮은 짝은 준공 연도까지 맞아야 붙는다 — 세대수가 우연히 비슷한 남의 단지를 막는다."""
+    cpx = _make_complex(db, name="당진송산청광", cortar_no="4427039000", households=299)
+    cpx.use_approve_ymd = ours
+    db.commit()
+    monkeypatch.setattr(service_kapt, "_fetch_all_kapt", lambda *a, **k: ([_kapt(name=name, bjd="4427039021")], True))
+    monkeypatch.setattr(service_kapt, "fetch_apt_basis_info", lambda code: {"kaptdaCnt": 290, "kaptUsedate": theirs})
+    assert match_kapt_complexes()["matched"] == matched
+
+
 def test_match_success_persists_with_basis_info(db, monkeypatch):
     """정상 매칭 — 확정분만 기본정보를 보강해 저장."""
     _make_complex(db)

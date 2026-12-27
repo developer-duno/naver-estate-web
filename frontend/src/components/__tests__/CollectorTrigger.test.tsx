@@ -272,8 +272,8 @@ describe("CollectorTrigger — 누르기 전 확인창", () => {
     vi.mocked(window.confirm).mockReturnValue(false);
     renderIt();
     fireEvent.click(btn("관리비 단지 연결하기"));
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("약 6시간 걸리고"));
-    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("그동안(약 6시간) 관리비 받기는 쉬어요."));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("약 7시간 30분 걸리고"));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("그동안(약 7시간 30분) 관리비 받기는 쉬어요."));
     await act(async () => {});
     expect(mockTrigger).not.toHaveBeenCalled();
   });

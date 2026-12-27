@@ -158,7 +158,7 @@ def past_evening_stop(now_kst: datetime) -> bool:
 def kapt_costs_running(db) -> bool:
     """정기 K-apt 관리비·매칭 회차(kapt_costs · kapt_match) 중 하나라도 running 이면 True.
 
-    매칭(`kapt_match`, 매월 21일 14:50 — 세션 426)도 같은 K-apt 창구를 1.5초 간격으로 약 6시간
+    매칭(`kapt_match`, 매월 21일 14:50 — 세션 426)도 같은 K-apt 창구를 1.5초 간격으로 약 7.5시간
     쓴다. 이 스크립트의 시작 허용 창(15:00~20:30)과 겹치므로, 같이 돌면 합쳐서 창구 속도 한계를
     넘는다(세션 425). 이름은 기존 시험·stop_reason 과 맞추려 그대로 둔다.
     """

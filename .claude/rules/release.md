@@ -11,14 +11,19 @@
 
 | 할 일 | 명령 | 기대 |
 |---|---|---|
-| 상태 | `run.sh --check` | 「스위치 켜짐 · 서버 대답함 · 코드 <합친 해시>」 |
+| 상태 | `run.sh --check` | 「스위치 켜짐 · 서버 대답함 · 코드 <합친 해시>」 + 다음 줄 「스케줄러 시작됨」의 시각이 **방금 다시 켠 뒤** |
 | 지금 다시 켜도 되나 | `run.sh --gate` | 끝 코드 0 = 됨 · 1 = 기다림(까닭을 찍음) |
-| 새 코드·부품 받고 다시 켜기 | `run.sh --update`(문지기를 스스로 봄) | 위 「상태」 줄 |
+| 새 코드·부품 받고 다시 켜기 | `run.sh --update`(문지기를 스스로 봄) | 끝 코드 0 + 위 「상태」 두 줄 |
 
-- **`backend/**` 코드가 바뀌면 기본은 둘 다**(본체 재시작 + 맥 `--update`) — 관리자 손 버튼은 본체에서 `crawler/*` 를 부르고, 예약 일은 맥에서 `services`·`db`·`shared` 를 함께 쓴다. 본체만으로 되는 때 = `routers/*` 만 바뀐 때.
+- **`backend/**` 코드가 바뀌면 기본은 둘 다**(본체 재시작 + 맥 `--update`) — 관리자 손 버튼은 본체에서 `crawler/*` 를 부르고, 예약 일은 맥에서 `services`·`db`·`shared` 를 함께 쓴다. `routers/*` 만 바뀌어도 둘 다다 — 맥의 「서버 일감 점검」·자동 결제·매물 수집이 `routers` 코드를 가져다 쓴다(`crawler/monitor.py`·`billing_charge.py`·`service_discover.py`).
+- **`--check` 의 해시는 폴더에 받아 둔 코드지 도는 코드가 아니다** — 부품 설치나 다시 켜기가 실패하면 옛 프로세스가 도는데 새 해시가 찍힌다. 그래서 「스케줄러 시작됨」 시각까지 봐야 반영이다.
+- `--update` 끝 코드: 1 = 지금은 안 됨(찍힌 일이 끝난 뒤 다시 부른다 · 스스로 되풀이하지 않는다) · 12 = 새 코드 못 받음 · 13 = 맥 사본에 손댄 흔적(지우지 말고 무엇인지 먼저 본다) · 15 = 부품 설치 실패(맥이 저절로 다시 켜지면 새 코드와 옛 부품이 섞인다 → 그 자리에서 까닭을 풀고 다시) · 16 = 다시 켜기 실패 · 17 = 1분 안에 대답 없음(아직 켜지는 중일 수 있다 → 몇 분 뒤 `--check`, 바로 또 켜지 않는다).
+- **설정 파일(`.env`)도 두 벌이고 저절로 맞춰지지 않는다** — 맥 것 = `~/services/naver-estate-web/backend/.env`(`naver-sched` 쪽은 그 파일로 가는 바로가기). 예약 일이 읽는 스위치는 맥 것을, 화면과 예약이 함께 읽는 값(`PAYMENT_ENABLED` 등)은 **두 곳 다** 고친다. 고치는 손은 양쪽 모두 👤. 맥 것을 바꾼 뒤엔 `--gate` 가 0 일 때 `launchctl kickstart -k gui/$(id -u)/com.dduno.naver-sched` 로 다시 켠다. `SCHEDULER_ENABLED`·`DB_POOL_*` 는 맥 `run.sh` 안의 값이 `.env` 보다 먼저다(원본 = 본체 `D:/desktop_setting/scripts/mac-naver-sched/run.sh`).
+- **DB 칸을 바꿀 때** 두 곳의 코드가 잠깐 다르다: 더하기 = DB 먼저 → 두 곳 배포 · 지우기·이름 바꾸기 = 두 곳 모두 새 코드인 것을 확인한 **뒤** DB.
+- 맥이 꺼져 있었으면(정전 등) 켜진 뒤 `crawl_jobs` 에서 빠진 주간·월간 회차를 찾아, 다음 회차를 기다릴지 손으로 받을지 정한다.
 - 예약 일의 로그는 맥 `~/services/naver-sched-mac/server.log` 에 있다(본체 `scripts/backend.log` 에는 없다).
 - **맥 서버가 켜질 때 5분 넘게 `running` 인 일을 전부 취소로 적는다** — 본체에서 손으로 돌리는 긴 일도 걸린다. 긴 수동 실행 중에는 `--update` 하지 않고, 「취소」로 적혔으면 실제로 멈췄는지부터 본다.
-- ⛔ 본체 `.env` 의 `SCHEDULER_ENABLED` 줄을 그냥 지우지 않는다(두 곳이 겹쳐 돈다). 되돌리기 = 맥 `ON` 파일 지우기 → 맥 서버 끄기 → 그 **뒤** 본체 줄 지우고 재시작.
+- ⛔ 본체 `.env` 의 `SCHEDULER_ENABLED` 줄을 그냥 지우지 않는다(두 곳이 겹쳐 돈다). 되돌리기(👤 허락 뒤) = 맥 `rm ~/services/naver-sched-mac/ON` → `launchctl kill TERM gui/$(id -u)/com.dduno.naver-sched`(실행기 코드로 읽은 명령 · 아직 해 보지 않음) → `--check` 가 「꺼짐 · 꺼져 있음」인 것을 본 **뒤** 본체 줄 지우기(👤 손)와 재시작. `ON` 을 지우면 30분쯤 뒤 「수집 스위치가 꺼져 있음」 알림이 오는 것은 정상이다.
 
 ### 1. 트리거 (의무 적용)
 
@@ -67,7 +72,7 @@ FE 만 변경된 PR (frontend/*) 은 본 룰 면제.
 |---|---|---|
 | **orchestrator.pid mtime** | `ls -la scripts/orchestrator.pid` 또는 `stat -c '%y' scripts/orchestrator.pid` | 머지 시각 이후 |
 | **backend.log 첫 줄 시각** | `head -1 scripts/backend.log` (uvicorn 부팅 시각) | 머지 시각 이후 |
-| **crawl_jobs 최신 row** | 해당 PR 변경한 잡의 최신 row 가 새 코드 기대 동작 일치 (예: PR #61 = `complex_metric` total=1000) · 예약 일은 맥에서 도니 먼저 맥 `--check` 의 코드 해시(§0) | 새 코드 동작 |
+| **crawl_jobs 최신 row** | 해당 PR 변경한 잡의 최신 row 가 새 코드 기대 동작 일치 (예: PR #61 = `complex_metric` total=1000) · 예약 일은 맥에서 도니 먼저 맥 `--check` 의 해시와 시작 시각(§0) | 새 코드 동작 |
 | **관리자 화면 표시값(라이브 GET)** | 시험 관리자 계정 qa-admin 을 켜고(사장님 PowerShell 1줄 — 메모리 `project_qa_admin_account`) 그 계정으로 로그인한 세션에서 `GET /api/admin/scheduler-status` → `jobs[].schedule`(2026-12-28 부터 본체 기준이라 전부 「꺼짐」이 정상 — 예약이 켜졌는지는 §0 `--check`) · 끝나면 반드시 끔. ⛔ `.env` 비밀값으로 admin 토큰을 직접 서명하는 길은 쓰지 않는다(10-27 가짜 관리자 정리로 승인된 관리자 줄 없음 · 운영 로그인 만들어 내기 금지 — 아래 §3-0 「10-27 이후엔 관리자 줄이 없어」 문장과 같은 사정) | 새 코드 표시값 (정적 분석·pytest 로 대체 불가 — 라이브만 ground truth, §5-1 답습) |
 
 위 지표가 머지 시각 이후로 모두 갱신되어야 새 코드 반영 확정. ⚠ 표시값 변경 PR (예: SSOT 자동생성) 은 trigger 동작이 새값이어도 **화면 표시는 표시 모듈 본문이 옛 코드라 옛값 잔존** 가능 — 4번째 지표(라이브 GET) 필수 (세션 257 사고).
@@ -75,6 +80,8 @@ FE 만 변경된 PR (frontend/*) 은 본 룰 면제.
 ⚠ **"4중" 은 PR 성격에 따라 줄어든다** (세션 301 정정). 3번째(crawl_jobs)는 *스케줄러 잡 변경* PR 전용, 4번째(관리자 표시값)는 *표시값 변경* PR 전용. **정렬·쿼리 로직만 바꾼 PR (예: PR #167 mb 정렬)** 은 스케줄러 잡도 표시값도 아니라 3·4번째 부적용 → 적용 지표 = ①orchestrator.pid/PID ②backend.log 부팅시각 ③**해당 PR 이 바꾼 API 의 라이브 GET 동작** = 3중. crawl_jobs 새 row 가 안 생기는 게 정상이지 zombie 아님.
 
 (상세: .claude/rules-detail/release.md §거짓양성 차단 — prod DB 직접 실측 (세션 301))
+
+⚠ **전국 자료를 크게 새로 받았으면 화면 저장본도 가른다** — `frontend/src/lib/server/public-summary.ts` 의 `DATA_EDITION` 날짜를 올려 배포한다. 안 하면 하루 넘게 옛말이 남는다(세션 583).
 
 ### 3. zombie 발견 시 처리 절차
 
@@ -84,7 +91,7 @@ FE 만 변경된 PR (frontend/*) 은 본 룰 면제.
 
 **3-0. 재시작 직전 확인 (세션 397 절차 누락)**
 
-> **2026-12-28 부터 본체 재시작은 예약 일을 끊지 않는다**(예약은 맥 · §0). 본체를 다시 켜기 전에 볼 것 = 관리자 손 버튼이나 손으로 돌린 일이 `running` 인가 하나다. 아래 절차와 시각표는 **맥을 다시 켤 때** 의 기준이며, 맥에서는 `--gate`(running·최근 90초·앞으로 10분)가 대신 본다.
+> **2026-12-28 부터 본체 재시작은 예약 일을 끊지 않는다**(예약은 맥 · §0). 본체를 다시 켜기 전에 볼 것 = 관리자 손 버튼이나 손으로 돌린 일이 `running` 인가 하나다. ⚠ 본체 재시작 게이트(`restart_gate.py`)는 예약이 꺼진 본체의 부팅 시각을 못 찾아 **늘 WAIT** 를 낸다(세션 584 실측) — 고치기 전에는 `restart_window*.sh` 로 재시작되지 않는다(백로그 B92 ③). 아래 절차와 시각표는 **맥을 다시 켤 때** 의 기준이며, 맥에서는 `--gate`(running·최근 90초·앞으로 10분)가 대신 본다.
 > 본체용 `restart_gate.py` 는 아직 이 사실을 몰라 예약표 때문에 괜히 기다릴 수 있다(고칠 것 = 백로그 B92).
 
 재시작은 **돌고 있는 잡을 끊는다**(부팅 스윕이 running 잡을 cancelled 처리). 명령을 치기 전에
@@ -209,6 +216,7 @@ do {
 "before=$before after=$after"                                 # 기대: 서로 다른 값 (같으면 재시작 미발생)
 Get-Content D:\naver-estate-web\scripts\startup.log -Tail 8 -Encoding UTF8   # 기대: 새 "백엔드 정상 시작 완료" (BOM 없는 UTF-8 — 빼면 PowerShell 5.1 에서 한글이 깨진다)
 Get-Content D:\naver-estate-web\scripts\orchestrator.pid      # 기대: 새 PID
+Select-String -Path D:\naver-estate-web\scripts\backend.log -Pattern 'SCHEDULER_ENABLED=false' | Select-Object -Last 1   # 기대: 1줄. 없으면 본체도 예약을 켠 것 = 맥과 겹쳐 돈다 → 바로 👤
 curl.exe -s https://api.2u.pe.kr/health/db                    # 기대: {"status":"ok","db":"ok"}
 ```
 

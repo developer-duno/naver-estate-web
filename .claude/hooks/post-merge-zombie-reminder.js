@@ -45,6 +45,7 @@ try {
         "  ① port 8002 PID 가 직전과 다른 새 값인지 (PID 변경 = ground truth)\n" +
         "  ② backend.log 첫 줄 부팅시각 + orchestrator.pid mtime 이 머지 시각 이후인지\n" +
         "  ③ 해당 API 라이브 GET 으로 새 동작 실측 (정적분석·pytest 로 대체 불가)\n" +
+        "  ④ 예약 수집은 맥미니가 돈다 — 맥도 run.sh --update 뒤 --check (release.md §0)\n" +
         "  → release-verify 스킬 발동. 옛 시각/PID 면 zombie → PC 재부팅 안내."
     );
   } else {

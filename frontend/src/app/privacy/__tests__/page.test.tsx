@@ -25,13 +25,16 @@ describe("/privacy 개인정보 처리방침", () => {
     expect(date).toMatch(/^\d{4}년 \d{1,2}월 \d{1,2}일$/);
     const notice = screen.getByText(/^개정 예고: /);
     expect(notice).toHaveTextContent(`${date}부터 적용됩니다`);
-    expect(notice).toHaveTextContent("그 전에는 방문 통계를 모으지 않습니다");
+    expect(notice).toHaveTextContent("그 전에는 방문 통계를 모으지 않으며");
+    expect(notice).toHaveTextContent("그 전까지는 2026년 12월 27일 방침이 적용");
   });
 
   it("방문 통계 — 모으는 것·보관·철회·삭제·쿠키를 각 절에 적는다(세션 584)", () => {
     render(<PrivacyPage />);
     expect(sectionText("1. 수집하는 개인정보")).toContain("방문 통계에 동의하신 경우에만");
     expect(within(screen.getByTestId("privacy-analytics-items")).getAllByRole("listitem")).toHaveLength(6);
+    expect(screen.getByTestId("privacy-analytics-items")).toHaveTextContent("운영체제와 브라우저(판 번호 포함)");
+    expect(sectionText("2. 개인정보의 이용 목적")).toContain("화면과 홍보를 고치는 데");
     expect(sectionText("3. 개인정보의 보유 기간")).toContain("방문자별 기록은 14개월 뒤 지워지고");
     expect(sectionText("4. 개인정보의 제3자 제공 및 처리 위탁")).toMatch(/구글 애널리틱스\(방문 통계 · 동의하신\s+분만\)/);
     expect(sectionText("7. 정보주체의 권리와 행사 방법")).toContain("「방문 통계 설정」에서 바로 철회");
@@ -88,7 +91,7 @@ describe("/privacy 개인정보 처리방침", () => {
     const consentRows = within(table).getAllByRole("row").filter((row) => row.textContent?.includes("별도 동의"));
     expect(consentRows).toHaveLength(1);
     expect(consentRows[0]).toHaveTextContent("Google Analytics");
-    expect(consentRows[0]).toHaveTextContent("동의한 뒤 화면을 볼 때마다");
+    expect(consentRows[0]).toHaveTextContent("동의한 뒤 화면을 보거나 기능을 쓸 때마다");
     expect(within(table).getAllByText(/제28조의8 제1항 제3호/)).toHaveLength(5);
   });
 

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import ConsumerComplexView, { CONSUMER_SOURCE_LINE, defaultArea } from "../ConsumerComplexView";
-import { END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
+import { ABOUT, END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/complex/6139" }));
 
@@ -100,6 +100,41 @@ describe("ConsumerComplexView", () => {
     expect(headings).toEqual(["최근 거래", "전세는 얼마인가", "2년 동안 어떻게 변했나", "이 집을 담보로", "주변은 어떤가"]);
     expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(6,auto)_1fr]");
     expect(screen.getByTestId("consumer-loan-col").className).toContain("lg:row-start-1 lg:row-span-7");
+  });
+
+  it.each([
+    { jeonse: false, about: false, rows: 5, span: 6 },
+    { jeonse: true, about: false, rows: 6, span: 7 },
+    { jeonse: false, about: true, rows: 6, span: 7 },
+    { jeonse: true, about: true, rows: 7, span: 8 },
+  ])("왼쪽 행·대출 판 걸침 — 전세 $jeonse · 이 단지는 $about → $rows·$span(세션 583)", async ({ jeonse, about, rows, span }) => {
+    api.getComplexKapt.mockResolvedValue(about ? { ...KAPT, ...ABOUT } : KAPT);
+    renderView(makeComplex(jeonse ? { ...REGION, area_rents: [makeRent()] } : {}));
+    await screen.findByTestId("consumer-region-sentence");
+    if (about) await screen.findByText("이 단지는");
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(titles).toEqual([
+      "최근 거래", ...(jeonse ? ["전세는 얼마인가"] : []), "2년 동안 어떻게 변했나", "이 집을 담보로", ...(about ? ["이 단지는"] : []), "주변은 어떤가",
+    ]);
+    const grid = screen.getByTestId("consumer-grid");
+    expect(grid.children).toHaveLength(rows + 1); // 왼쪽 카드 수 + 대출 판
+    expect(grid.className).toContain(`lg:grid-rows-[repeat(${rows},auto)_1fr]`);
+    expect(screen.getByTestId("consumer-loan-col").className).toMatch(new RegExp(`lg:row-span-${span}$`));
+  });
+
+  it("K-apt 자료가 없거나(404 → null) 못 받거나 받는 중이면 「이 단지는」 없이 나머지는 그대로 · 다시 시도 단추도 없다(세션 583)", async () => {
+    const never = new Promise<never>(() => {});
+    for (const answer of [() => Promise.resolve(null), () => Promise.reject(new Error("서버 오류")), () => never]) {
+      api.getComplexKapt.mockReset().mockImplementation(answer);
+      const { unmount } = renderView();
+      await screen.findByTestId("consumer-region-sentence");
+      await waitFor(() => expect(api.getComplexKapt).toHaveBeenCalledWith("6139"));
+      expect(screen.queryByText("이 단지는")).toBeNull();
+      expect(screen.getByText("주변은 어떤가")).toBeInTheDocument();
+      expect(screen.queryByTestId("consumer-load-retry")).toBeNull();
+      expect(screen.getByTestId("consumer-loan-col").className).toContain("lg:row-span-6");
+      unmount();
+    }
   });
 
   it("전세 카드는 최근 거래 카드에서 고른 면적을 따라 바뀐다(세션 581)", async () => {
@@ -201,7 +236,7 @@ describe("ConsumerComplexView", () => {
     await waitFor(() => expect(api.getRegionTrend.mock.calls.length).toBe(before + 1));
   });
 
-  it("서버 요약(seed)이 있으면 공시가격·지하철은 initialData — 브라우저가 다시 부르지 않는다 · 관리비는 부르지 않는다(세션 483 PR 3b)", async () => {
+  it("서버 요약(seed)이 있으면 공시가격·지하철은 initialData — 브라우저가 다시 부르지 않는다(세션 483 PR 3b) · K-apt 는 「이 단지는」 상자 몫으로 한 번만(세션 583)", async () => {
     render(
       <TestQueryProvider>
         <ConsumerComplexView complex={makeComplex()} seed={SEED} {...header} />
@@ -211,7 +246,7 @@ describe("ConsumerComplexView", () => {
     expect(screen.getByText("갑천역")).toBeInTheDocument(); // 지하철 = seed 값
     expect(api.getOfficialPrices).not.toHaveBeenCalled();
     expect(api.getComplexSubway).not.toHaveBeenCalled();
-    expect(api.getComplexKapt).not.toHaveBeenCalled();
+    expect(api.getComplexKapt.mock.calls).toEqual([["6139"]]);
     // 띠 그래프 마지막 달 = 서버 기준월(basis_ym "2026-08" → 26.08) — currentYm() 이 아니다
     expect(screen.getByTestId("consumer-bands").textContent).toContain("26.08");
     expect(screen.getByTestId("consumer-bands").textContent).not.toContain("26.10");

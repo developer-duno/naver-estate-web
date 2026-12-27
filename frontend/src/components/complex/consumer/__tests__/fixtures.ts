@@ -118,6 +118,15 @@ export const KAPT: KaptInfo = {
   household_count: 199,
 };
 
+/** K-apt 기본정보 새 다섯 칸(세션 583) — KAPT 에는 일부러 없다(옛 서버 응답 = 복도만). 가짜 값 */
+export const ABOUT = {
+  builder: "가나건설",
+  office_tel: "0410004033",
+  heat_type: "개별난방",
+  road_address: "충청남도 아산시 배방읍 가나로 1-2",
+  top_floor: 27,
+} satisfies Partial<KaptInfo>;
+
 export const SUBWAY: SubwayNearResponse = {
   stations: [
     { station_name: "갑천", lines: ["대전1호선"], distance_m: 1100 },

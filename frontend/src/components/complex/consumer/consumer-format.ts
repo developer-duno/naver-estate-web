@@ -150,3 +150,18 @@ export function dateDot(d: string | null | undefined): string | null {
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
   return d.replace(/-/g, ".");
 }
+
+/** "0415314033" → "041-531-4033" · "15881234" → "1588-1234" — 숫자만 온 국내 번호 꼴만, 나머지(0505 등)는 원문 그대로 */
+export function telText(raw: string): string {
+  const tel = raw.trim();
+  const m = /^(02|01\d|0[3-6][1-5]|0[78]0)(\d{3,4})(\d{4})$/.exec(tel) ?? /^(1[5-8]\d{2})(\d{4})$/.exec(tel);
+  return m ? m.slice(1).join("-") : tel;
+}
+
+const SIDO_WORD = /^(?:.+(?:특별시|광역시|자치시|도)|(?:서울|부산|대구|인천|광주|대전|울산|세종)시?|경기|강원|[충전경][남북]|제주)$/;
+
+/** 맨 앞 시·도를 뺀 도로명 주소 — "충청남도 아산시 …" → "아산시 …". 둘째 낱말이 시·군·구가 아니면(세종) 그대로 */
+export function cityRoadAddress(raw: string): string {
+  const words = raw.trim().split(/\s+/);
+  return SIDO_WORD.test(words[0]) && /[시군구]$/.test(words[1] ?? "") ? words.slice(1).join(" ") : words.join(" ");
+}

@@ -50,11 +50,10 @@ export const PERMIT_ZONE_NOTICE_1691: { facts: NewsFact[]; sourceUrl: string } =
   sourceUrl: molitNoticeUrl(270963),
 };
 
-/** 토지거래허가구역 소식에서 이어지는 화면 */
+/** 토지거래허가구역 소식에서 이어지는 화면 — 「다가오는 날짜」는 그 날짜가 /broker 에 있는 소식에만 따로 붙인다 */
 const PERMIT_ZONE_RELATED: NewsDetail["related"] = [
   { label: "매매 계약 전 체크 목록", href: "/checklist/sale-buyer" },
   { label: "추가 대출 한도 계산", href: "/tools/second-mortgage" },
-  { label: "다가오는 날짜 모아 보기", href: "/broker" },
 ];
 
 /** 2027년 표준지공시지가(안)·표준단독주택가격(안) 공고 둘이 같이 쓰는 칸 */
@@ -77,7 +76,7 @@ export const NEWS_DETAILS: NewsDetail[] = [
     ),
     sourceUrl: PERMIT_ZONE_NOTICE_1691.sourceUrl,
     checkedAt: "2026-12-27",
-    related: PERMIT_ZONE_RELATED,
+    related: [...PERMIT_ZONE_RELATED, { label: "다가오는 날짜 모아 보기", href: "/broker" }],
   },
   {
     id: "molit-notice-270859",

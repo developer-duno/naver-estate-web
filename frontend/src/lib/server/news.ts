@@ -11,6 +11,8 @@ import { ssrKeyHeaders } from "./public-summary";
 
 /** 새로 받는 주기(초) */
 export const NEWS_REVALIDATE_SEC = 600;
+/** 서버가 대답 없이 붙잡고 있을 때 기다리는 한도 — 넘으면 다른 실패처럼 throw */
+const NEWS_TIMEOUT_MS = 5_000;
 
 export async function fetchNews({
   kind,
@@ -27,6 +29,7 @@ export async function fetchNews({
   const res = await fetch(`${base}/api/news?${query}`, {
     headers: ssrKeyHeaders(),
     next: { revalidate: NEWS_REVALIDATE_SEC },
+    signal: AbortSignal.timeout(NEWS_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`새 소식을 받지 못했어요 (HTTP ${res.status})`);
   const body = (await res.json()) as NewsResponse | null;

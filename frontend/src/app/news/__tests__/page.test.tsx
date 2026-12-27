@@ -5,7 +5,7 @@
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { makeNews } from "@/lib/news/__tests__/news-fixture";
+import { makeNews, stubHangingServer } from "@/lib/news/__tests__/news-fixture";
 import type { NewsItem } from "@/types/news";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -95,6 +95,13 @@ describe("/news 목록", () => {
     }
   });
 
+  it("서버가 대답 없이 멈춰도 못 받음 화면이 나온다", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    stubHangingServer(fetchMock);
+    await show();
+    expect(screen.getByRole("alert")).toHaveTextContent("소식을 불러오지 못했습니다");
+  });
+
   it("진짜 0건 = 「아직 실린 소식이 없습니다」 · 알림 없음 · 종류는 「전체」만", async () => {
     serve([]);
     await show();
@@ -143,6 +150,21 @@ describe("/news 목록", () => {
     // 끝을 넘은 쪽은 「실린 소식이 없다」고 말하지 않는다
     await show({ page: "9" });
     expect(screen.getByText("더 볼 소식이 없습니다")).toBeInTheDocument();
+  });
+
+  it("마지막 쪽이 딱 50건으로 차도 「더 보기」가 없다", async () => {
+    const list = Array.from({ length: 100 }, (_, i) => makeNews({ id: `x-${i}`, title: `소식 ${i}` }));
+    serve(list.slice(0, 50));
+    const { unmount } = await show();
+    expect(rows()).toHaveLength(50);
+    expect(screen.queryByRole("navigation", { name: "쪽 넘기기" })).not.toBeInTheDocument();
+    unmount();
+
+    serve(list);
+    await show({ page: "2" });
+    expect(rows()).toHaveLength(50);
+    const nav = screen.getByRole("navigation", { name: "쪽 넘기기" });
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["← 앞 소식"]);
   });
 
   it("쪽 값이 이상하면 1쪽", async () => {

@@ -74,6 +74,12 @@ describe("NEWS_DETAILS 자료", () => {
     for (const r of d.related) expect(screenExists(r.href), r.href).toBe(true);
   });
 
+  it("「다가오는 날짜」로 잇는 소식은 그 공고가 /broker 의 날짜 목록에 있는 것뿐이다", () => {
+    const linked = NEWS_DETAILS.filter((d) => d.related.some((r) => r.href === "/broker"));
+    expect(linked.map((d) => d.id)).toEqual(["molit-notice-270963"]);
+    for (const d of linked) expect(UPCOMING_DATES.map((u) => u.sourceUrl)).toContain(d.sourceUrl);
+  });
+
   it("양성 대조 — 없는 화면은 없다고 판정한다", () => {
     expect(screenExists("/checklist/none")).toBe(false);
     expect(screenExists("/no-such-page")).toBe(false);

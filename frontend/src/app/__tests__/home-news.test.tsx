@@ -6,11 +6,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
-import { makeNews } from "@/lib/news/__tests__/news-fixture";
+import { makeNews, stubHangingServer } from "@/lib/news/__tests__/news-fixture";
 
+/** 참이면 useSearchParams 가 기다리게 한다 — Suspense 대기 화면(첫 HTML)이 그려진다 */
+const nav = vi.hoisted(() => ({ waiting: false }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => {
+    if (nav.waiting) throw new Promise(() => {});
+    return new URLSearchParams();
+  },
   usePathname: () => "/",
 }));
 vi.mock("@/lib/api", () => ({
@@ -23,9 +28,9 @@ vi.mock("@/lib/supabase", () => ({
   createClient: () => ({ auth: { getSession: () => Promise.resolve({ data: { session: null } }) } }),
 }));
 
-import HomePage from "../page";
-import HomeFallback from "@/components/home/HomeFallback";
-import HomeNews from "@/components/home/HomeNews";
+import HomePage, { revalidate } from "../page";
+import { HOME_FALLBACK_ID } from "@/components/home/HomeFallback";
+import { NEWS_REVALIDATE_SEC } from "@/lib/server/news";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
@@ -35,6 +40,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-12-27T12:00:00+09:00") });
 });
 afterEach(() => {
+  nav.waiting = false;
   vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -87,11 +93,25 @@ describe("홈 새 소식", () => {
     expect(h2s(container).slice(0, 2)).toEqual([LOAN, "지역별 실거래가"]);
   });
 
-  it("먼저 그리는 판(첫 HTML)도 같은 자리에 같은 칸", () => {
-    const cards = [{ id: "a", kind: "임대" as const, agency: "국토교통부", publishedOn: "2026-12-23", title: "소식 가", href: "https://www.molit.go.kr/a" }];
-    const { container } = render(<HomeFallback news={<HomeNews cards={cards} />} />);
+  it("서버가 대답 없이 멈춰도 칸만 없다", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    stubHangingServer(fetchMock);
+    const { container } = render(await HomePage(), { wrapper: TestQueryProvider });
+    expect(h2s(container).slice(0, 2)).toEqual([LOAN, "지역별 실거래가"]);
+  });
+
+  it("먼저 그리는 판(첫 HTML)도 같은 자리에 같은 칸 — 홈 장이 대기 화면에도 넘긴다", async () => {
+    nav.waiting = true;
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({ items: [makeNews()], total: 1 }), { status: 200 }));
+    const { container } = render(await HomePage(), { wrapper: TestQueryProvider });
+    // 움직이는 판이 아니라 대기 화면을 보고 있다는 확인
+    expect(container.querySelector(`#${HOME_FALLBACK_ID}`)).not.toBeNull();
     const order = h2s(container);
     expect(order.indexOf("부동산 새 소식")).toBe(order.indexOf(LOAN) + 1);
     expect(screen.getByText("2026. 12. 23.")).toBeInTheDocument();
+  });
+
+  it("홈을 다시 그리는 주기 = 소식을 새로 받는 주기", () => {
+    expect(revalidate).toBe(NEWS_REVALIDATE_SEC);
   });
 });

@@ -4,6 +4,7 @@
  * 실행: npx vitest run src/app/__tests__/sitemap.test.ts
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { stubHangingServer } from "@/lib/news/__tests__/news-fixture";
 import sitemap from "../sitemap";
 
 const API = "http://test-api:8000";
@@ -26,6 +27,7 @@ afterEach(() => {
   fetchMock.mockReset();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("sitemap /updates lastModified", () => {
@@ -161,6 +163,11 @@ describe("sitemap — 새 소식 (세션 582)", () => {
       new Response(JSON.stringify({ items: [{ id: "fsc-1", published_on: "2026-12-30" }], total: 1 }), { status: 200 }),
     );
     expect(await news()).toEqual([["/news", "2026-12-30"], ...DETAILS]);
+  });
+
+  it("서버가 대답 없이 멈춰도 못 받은 때와 같다", async () => {
+    stubHangingServer(fetchMock);
+    expect(await news()).toEqual([["/news", "2026-12-27"], ...DETAILS]);
   });
 
   it("못 받거나 소식이 더 오래됐으면 정리한 날", async () => {

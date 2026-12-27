@@ -55,12 +55,13 @@ export default async function NewsDetailPage({ params }: Props) {
   return (
     <div className="-mb-16 bg-brand-bg pb-16">
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14">
-        <nav aria-label="지금 위치" className="-my-1 text-sm text-brand-muted">
-          <Link href="/news" prefetch={false} className="inline-block py-1 hover:underline">
+        {/* 누르는 높이 44px(글자 20 + 위아래 12씩) — 늘어난 만큼 음수 여백으로 되돌려 보이는 간격은 그대로 */}
+        <nav aria-label="지금 위치" className="-my-3 text-sm text-brand-muted">
+          <Link href="/news" prefetch={false} className="inline-block py-3 hover:underline">
             새 소식
           </Link>
           {" › "}
-          <Link href={`/news?kind=${encodeURIComponent(detail.kind)}`} prefetch={false} className="inline-block py-1 hover:underline">
+          <Link href={`/news?kind=${encodeURIComponent(detail.kind)}`} prefetch={false} className="inline-block py-3 hover:underline">
             {detail.kind}
           </Link>
         </nav>

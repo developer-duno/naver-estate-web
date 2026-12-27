@@ -4,7 +4,7 @@
  * 실행: npx vitest run src/lib/server/__tests__/news.test.ts
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeNews } from "@/lib/news/__tests__/news-fixture";
+import { makeNews, stubHangingServer } from "@/lib/news/__tests__/news-fixture";
 import { fetchNews, loadHomeNews, pickHomeNews } from "../news";
 
 const fetchMock = vi.fn();
@@ -32,7 +32,7 @@ describe("fetchNews", () => {
     expect(Object.fromEntries(urls[0].searchParams)).toEqual({ limit: "50", offset: "0" });
     expect(Object.fromEntries(urls[1].searchParams)).toEqual({ kind: "대출", limit: "50", offset: "100" });
     for (const [, init] of fetchMock.mock.calls) {
-      expect(init).toEqual({ headers: { "X-SSR-Key": "test-ssr-key-not-real" }, next: { revalidate: 600 } });
+      expect(init).toEqual({ headers: { "X-SSR-Key": "test-ssr-key-not-real" }, next: { revalidate: 600 }, signal: expect.any(AbortSignal) });
     }
   });
 
@@ -46,10 +46,20 @@ describe("fetchNews", () => {
     await expect(fetchNews({ limit: 50 })).rejects.toThrow("fetch failed");
     fetchMock.mockImplementation(async () => json(200, { items: null }));
     await expect(fetchNews({ limit: 50 })).rejects.toThrow("꼴");
+    fetchMock.mockImplementation(async () => json(200, { items: [], total: "3" }));
+    await expect(fetchNews({ limit: 50 })).rejects.toThrow("꼴");
     vi.stubEnv("NEXT_PUBLIC_API_URL", "");
     fetchMock.mockClear();
     await expect(fetchNews({ limit: 50 })).rejects.toThrow("백엔드 주소");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("멈춘 서버", () => {
+  it("5초 한도로 끊고 throw", async () => {
+    const timeout = stubHangingServer(fetchMock);
+    await expect(fetchNews({ limit: 50 })).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(timeout.mock.calls).toEqual([[5000]]);
   });
 });
 

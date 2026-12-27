@@ -7,7 +7,7 @@
 --   이 문을 쓰는 코드는 없다 — 프론트에 storage 직접 호출 0건(2026-12-27 grep), 서버 올리기는 service key 라
 --   정책과 무관(services/storage.py). 인증을 다시 켜도(AGENT_VERIFY_ENABLED=true) 이 정책은 필요 없다.
 --   받아 둔 파일은 건드리지 않는다.
--- 적용: 운영 DB 에 직접 실행(BEGIN → DROP → pg_policies 에 storage.objects 정책 0건 확인 → COMMIT). 사장님 허락 뒤.
+-- 적용: 운영 DB 에 직접 실행(BEGIN → DROP → pg_policies 전/후 목록에서 이 1건만 사라진 것 확인 → COMMIT). 사장님 허락 뒤.
 -- 적용 뒤 의무: mibunyang 권한 지문 기준선 재승인 요청(.claude/rules/infra.md
 --   §권한·정책·뷰·함수를 바꾸는 마이그) — 기대 차이 = 이 정책 1건 삭제뿐.
 -- 되돌리기:

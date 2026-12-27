@@ -8,6 +8,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from html import escape
 
+from config import agent_verify_flags as flags
+
 logger = logging.getLogger(__name__)
 
 
@@ -68,6 +70,8 @@ def build_approval_email(user_email: str) -> tuple[str, str]:
 def build_rejection_email(user_email: str, reason: str) -> tuple[str, str]:
     """거부 알림 이메일 제목+본문 반환. reason은 HTML 이스케이프됨."""
     safe_reason = escape(reason)
+    # 신청 길이 닫혀 있으면(세션 583) 막힌 재신청 대신 닫힌 사실을 알린다
+    next_step = "사유 확인 후 재신청이 가능합니다." if flags.AGENT_VERIFY_ENABLED else f"{flags.AGENT_VERIFY_DISABLED_DETAIL}."
     subject = "[그집얼마] 중개사 인증이 반려되었습니다"
     html = f"""\
 <div style="max-width:480px;margin:0 auto;font-family:sans-serif">
@@ -77,7 +81,7 @@ def build_rejection_email(user_email: str, reason: str) -> tuple[str, str]:
     <p style="margin:0;font-weight:600;color:#991b1b">반려 사유</p>
     <p style="margin:4px 0 0;color:#7f1d1d">{safe_reason}</p>
   </div>
-  <p>사유 확인 후 재신청이 가능합니다.</p>
+  <p>{next_step}</p>
   <hr style="border:none;border-top:1px solid #eee;margin:24px 0">
   <p style="color:#888;font-size:12px">본 메일은 자동 발송되었습니다.</p>
 </div>"""

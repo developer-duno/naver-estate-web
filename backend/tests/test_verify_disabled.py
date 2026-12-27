@@ -15,7 +15,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from sqlalchemy import func, select
@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from config import agent_verify_flags
 from db.models import AgentVerification, AuditLog, UserProfile
 from routers import verify as verify_mod
+from services.email import build_rejection_email
 from tests.conftest import make_auth_headers
 
 DETAIL = "지금은 공인중개사 인증을 받지 않습니다"
@@ -178,10 +179,22 @@ def test_approved_member_keeps_permission(client, db, closed):
     assert (me["role"], me["is_approved_broker"]) == ("expert", True)
 
 
+@pytest.mark.parametrize("enabled,shown,hidden", [
+    (False, "지금은 공인중개사 인증을 받지 않습니다.", "재신청"),
+    (True, "사유 확인 후 재신청이 가능합니다.", "받지 않습니다"),
+])
+def test_rejection_mail_does_not_point_to_closed_door(enabled, shown, hidden):
+    """반려 메일이 막힌 재신청을 안내하지 않는다 — 켜져 있을 때만 재신청 글"""
+    with patch.object(agent_verify_flags, "AGENT_VERIFY_ENABLED", enabled):
+        _, html = build_rejection_email("a@example.com", "사유")
+    assert shown in html
+    assert hidden not in html
+
+
 # ── 코드 기본값 ──
 
 
-@pytest.mark.parametrize("value,expected", [(None, "False"), ("", "False"), ("false", "False"), ("true", "True")])
+@pytest.mark.parametrize("value,expected", [(None, "False"), ("", "False"), ("false", "False"), ("1", "False"), ("true", "True"), ("True", "True")])
 def test_default_is_closed(value, expected):
     """환경 변수가 없으면 꺼짐 — conftest 의 켜짐이 안 닿는 새 프로세스에서 본다"""
     env = {k: v for k, v in os.environ.items() if k != "AGENT_VERIFY_ENABLED"}

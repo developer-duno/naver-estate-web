@@ -19,7 +19,7 @@ from services.storage import upload_license_doc
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# 신청하는 길에만 건다(상태 보기 제외). 적힌 순서대로 돈다 — 비로그인은 401 그대로, 로그인 회원은 본문 검사보다 먼저 403.
+# 신청하는 길에만 건다(상태 보기 제외). 적힌 순서대로 돈다 — 비로그인은 401 그대로, 로그인 회원은 칸 검사보다 먼저 403.
 _APPLY_GATE = [Depends(get_current_user), Depends(require_agent_verify_enabled)]
 
 BUSINESS_NUMBER_RE = re.compile(r"^\d{10}$")

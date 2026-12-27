@@ -428,14 +428,14 @@ def household_within_tolerance(ours: int | None, theirs: int | None) -> bool | N
 def approve_year_conflicts(ours: str | None, theirs: str | None, ratio: float) -> bool:
     """이름이 덜 닮은 짝(0.85 미만)의 준공 연도가 2년 이상 다르면 True — 남의 단지다.
 
-    한쪽이라도 연도를 모르면 False(판단하지 않는다). 세대수가 우연히 비슷한 남의 단지를 잡는다:
+    한쪽이라도 연도를 모르면("00000000" 같은 채움값 포함) False(판단하지 않는다). 세대수가 우연히 비슷한 남의 단지를 잡는다:
     당진송산청광(299세대·2016) ↔ 당진 송산 세안(290세대·1993)이 앞 게이트를 다 지났다(2026-12-27 실측).
     같은 날 기존 연결 표본 33곳(0.85 미만)은 연도 차이가 모두 0 이었다.
     """
     a, b = str(ours or "").strip()[:4], str(theirs or "").strip()[:4]
     if ratio >= _NAME_RATIO_MIN_NO_HOUSEHOLD or not (a.isdigit() and b.isdigit()):
         return False
-    return len(a) == len(b) == 4 and abs(int(a) - int(b)) > 1
+    return all(1930 <= int(y) <= 2100 for y in (a, b)) and abs(int(a) - int(b)) > 1
 
 
 def strict_name_gate_passes(ours: str | None, theirs: str | None, ratio: float) -> bool:

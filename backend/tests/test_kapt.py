@@ -229,6 +229,8 @@ def test_gate_our_code_is_cut_to_town_too(db, monkeypatch):
     ("당진 송산 세안아파트", "20160501", "20170101", 1),  # 1년 차이는 신고 시점 차이로 본다
     ("당진 송산 세안아파트", None, "19930101", 1),        # 모르면 판단하지 않는다
     ("당진 송산 세안아파트", "20160501", "", 1),
+    ("당진 송산 세안아파트", "20160501", "00000000", 1),  # 채움값은 모르는 것이다
+    ("당진 송산 세안아파트", "20160501", "99991231", 1),
     ("당진송산청광", "20160501", "19930101", 1),          # 이름이 같으면 연도로 막지 않는다
 ])
 def test_gate_approve_year(db, monkeypatch, name, ours, theirs, matched):
@@ -239,6 +241,12 @@ def test_gate_approve_year(db, monkeypatch, name, ours, theirs, matched):
     monkeypatch.setattr(service_kapt, "_fetch_all_kapt", lambda *a, **k: ([_kapt(name=name, bjd="4427039021")], True))
     monkeypatch.setattr(service_kapt, "fetch_apt_basis_info", lambda code: {"kaptdaCnt": 290, "kaptUsedate": theirs})
     assert match_kapt_complexes()["matched"] == matched
+
+
+def test_gate_approve_year_name_boundary():
+    """이름 점수 0.85 부터는 연도로 막지 않는다 — 경계 바로 아래와 경계를 함께 지킨다."""
+    assert service_kapt.approve_year_conflicts("2016", "1993", 0.8499) is True
+    assert service_kapt.approve_year_conflicts("2016", "1993", 0.85) is False
 
 
 def test_match_success_persists_with_basis_info(db, monkeypatch):

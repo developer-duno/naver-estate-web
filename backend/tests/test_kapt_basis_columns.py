@@ -103,6 +103,7 @@ def test_extract_phone_keeps_original_text(raw):
     (0, None), (0.0, None), ("0", None), (-3, None), (27.5, None), ("27.5", None), (0.5, None),
     ("", None), ("-", None), ("27층", None), (None, None),
     (float("nan"), None), (float("inf"), None),
+    (200, 200), (201, None), (3_000_000_000, None),  # 정수 칸을 넘는 값이 그 단지 저장 전체를 깨지 않게
 ])
 def test_extract_top_floor_rules(raw, expected):
     """층은 1 이상 정수만 — 1층은 살리고 0·음수·소수·글자는 None."""

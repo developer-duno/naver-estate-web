@@ -429,12 +429,12 @@ def _basis_text(raw) -> str | None:
 
 
 def _basis_floor(raw) -> int | None:
-    """층수 칸 — 1 이상 정수(글자 "27"·27.0 포함)만, 아니면 None."""
+    """층수 칸 — 1~200 정수(글자 "27"·27.0 포함)만, 아니면 None(국내 가장 높은 건물이 123층)."""
     try:
         floor = float(raw)
     except (TypeError, ValueError, OverflowError):
         return None
-    return int(floor) if floor >= 1 and floor.is_integer() else None
+    return int(floor) if 1 <= floor <= 200 and floor.is_integer() else None
 
 
 def basis_extra_columns(basis: dict | None) -> dict:

@@ -118,7 +118,7 @@
     </text>
     <g font-family="'Pretendard', sans-serif" fill="#FFFFFF">
       <text x="60" y="532" font-size="16" font-weight="600">대표 면적 시세 · 추이 = 국토교통부 실거래가</text>
-      <text x="60" y="560" font-size="16" font-weight="600">시군구 전세가율 = 한국부동산원</text>
+      <text x="60" y="560" font-size="16" font-weight="600">시군구 전세가율 = 한국부동산원 · 단지 정보 = 네이버 부동산</text>
     </g>
     <text x="60" y="592" font-family="'Pretendard', sans-serif" font-size="14" fill="#FFFFFF" opacity="0.7">
       그림 속 숫자는 보기용으로 지어낸 값

@@ -430,6 +430,7 @@ def mois_page(pinned: list[tuple[int, int]], rest: list[tuple[int, int]]) -> str
     ([(1, 0)], [(2, 15), (3, 16)], True),       # 새 고정 글이 멈춘 목록을 가리지 못한다
     ([(1, 400)], [(2, 0), (3, 16)], False),     # 묵은 고정 글이 맨 위여도 정상
     ([(1, 0)], [(1, 0), (3, 16)], False),       # 고정 글이 보통 목록에도 있으면 새 글로 센다
+    ([(1, 0)], [], False),                      # 고정 글뿐이면 그것으로라도 본다
 ])
 def test_목록이_멈췄는지는_고정_글을_빼고_본다(pinned, rest, stale):
     f = PagedFetcher({1: mois_page(pinned, rest), 2: mois_page([], [(9, 60)])})

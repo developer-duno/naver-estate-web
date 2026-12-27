@@ -14,7 +14,8 @@
   * 표가 비어 있던 첫 회차는 보내지 않고 담은 글 전부에 표시만 한다(옛 글 30일치가 쏟아지지 않게).
   * POLICY_NEWS_SEND=true 가 아니면 보낼 글을 로그에만 남기고 표시도 찍지 않는다.
 공지 지역
-  * 지역 표를 못 읽은 공고는 건수를 잡 사유에 남기고, 게시일 7일 안이면 이튿날부터 그날 첫 회차에 한 번씩 다시 읽는다.
+  * 지역 표를 못 읽은 공고는 건수를 잡 사유에 남기고, 게시일 7일 안이면 이튿날부터 하루 한 번(그날 공지 게시판이
+    처음 열린 회차에) 다시 읽는다. 첨부가 PDF 뿐인 공고는 미리보기가 쪽마다 그림이라 다시 읽어도 빈다.
 total_items = 받은 글 수(고르기 전), processed_items = 저장한 글 수.
 """
 
@@ -55,6 +56,7 @@ _LOCK_TRIES = 6
 _LOCK_WAIT_S = 5
 _HISTORY_ROWS = 200
 _FAIL_HEAD = "새 소식 게시판"
+_NOTICE_LABEL = next(b.label for b in BOARDS if b.key == MOLIT_NOTICE)
 _NOTIFIED = "안 열림 알림 보냄: "
 _NO_TABLE_WORDS = "새 소식 표가 아직 없어 받지 않고 멈췄어요 — 표를 만든 뒤 다음 회차가 받아요"
 _CRASH_WORDS = "새 소식 받기 중에 문제가 생겨 멈췄어요(자세한 내용은 서버 기록에 남아 있어요)"
@@ -147,9 +149,9 @@ def _short_words(short: list[tuple[str, int]], days: int) -> str | None:
     return f"{_FAIL_HEAD} {len(short)}곳은 글이 많아 {days}일 치를 다 못 봄 — {names}"
 
 
-def _notice_words(read: list[Post]) -> str | None:
-    """이번 회차에 읽었는데 지역이 빈 공고 — 못 읽음이 「지역 없음」으로 조용히 남지 않게."""
-    empty = sum(1 for p in read if wants_area(p.title) and not p.area)
+def _notice_words(read: list[Post], known: set[str]) -> str | None:
+    """이번 회차에 읽었는데 지역이 빈 공고 — 못 읽음이 「지역 없음」으로 조용히 남지 않게. known = 표에 지역이 이미 있는 글."""
+    empty = sum(1 for p in read if wants_area(p.title) and not p.area and p.id not in known)
     return f"공고 {empty}건은 지역 표를 못 읽어 비워 뒀어요" if empty else None
 
 
@@ -273,9 +275,13 @@ def run_policy_news(
 
         got = collect_posts(fetcher, today, days, [tuple(s[:4]) for s in stored])
         numbered = {s.id for s in stored if s.notice_no}
-        if all(day != today for day, _ in past):        # 그날 첫 회차 — 지역이 빈 최근 공고를 다시 읽는다(한 글에 하루 한 번)
+        with_area = {s.id for s in stored if s.area}
+        # 오늘 공지 게시판을 받은 회차가 아직 없으면 지역이 빈 최근 공고를 다시 읽는다(한 글에 하루 한 번)
+        if all(day != today or _failed_in(message, _NOTICE_LABEL) for day, message in past):
             retry_from = today - timedelta(days=AREA_RETRY_DAYS)
-            numbered -= {s.id for s in stored if not s.area and s.published_on >= retry_from and wants_area(s.title)}
+            numbered -= {
+                s.id for s in stored if s.id not in with_area and s.published_on >= retry_from and wants_area(s.title)
+            }
         read = [p for p in got.picked if p.board == MOLIT_NOTICE and p.id not in numbered]
         for p in read:
             fill_notice(fetcher, p)
@@ -285,7 +291,7 @@ def run_policy_news(
             db.execute(update(PolicyNews).where(PolicyNews.id.in_([p.id for p in got.picked])).values(alerted_at=now))
         db.commit()   # 받은 자료를 먼저 굳힌다 — 알림이 실패해도 남는다
 
-        reasons = [_failure_words(got.failures), _short_words(got.short, days), _notice_words(read)]
+        reasons = [_failure_words(got.failures), _short_words(got.short, days), _notice_words(read, with_area)]
         reasons += _alert_words(morning, now, {p.id: p.period for p in got.picked if p.period})
         reasons.append(_report_broken(boards_to_report(got.failures, past, today)))
         status = "failed" if len(got.failures) == len(BOARDS) else "completed"

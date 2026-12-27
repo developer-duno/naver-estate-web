@@ -104,20 +104,41 @@ def test_번호를_이미_읽은_공지는_상세를_다시_부르지_않는다(
 def test_지역이_빈_최근_공지는_그날_첫_회차에만_다시_읽는다(db, telegram):
     """못 읽은 날에도 한 글에 하루 한 번 — 이튿날 첫 회차에 읽히면 지역이 채워지고 더는 안 읽는다."""
     seed(db)
-    for i, title, day in ((7, BIG, DAY), (8, BIG, date(2026, 12, 19)), (9, "주택 공급 공고", DAY)):
+    posts = [(7, BIG, DAY), (8, BIG, date(2026, 12, 19)), (9, "주택 공급 공고", DAY), (10, BIG, date(2026, 12, 20))]
+    for i, title, day in posts:
         seed(db, f"molit-notice-{i}", agency="국토교통부", title=title, published_on=day, notice_no="국토교통부공고 제2026-1호")
-    rows = {"molit-notice": [(7, BIG, DAY), (8, BIG, date(2026, 12, 19)), (9, "주택 공급 공고", DAY)]}
+    rows = {"molit-notice": posts}
     good = {"idx=7": fixture("detail-270858"), "id=7&num=1": viewer("a"), "a.files/1.html": fixture("doc-270858")}
     read = []
     for at, docs in ((NOW, {}), (NOW + timedelta(hours=3), good), (NOW + timedelta(days=1), good), (NOW + timedelta(days=2), good)):
         f = FakeBoards(rows, docs=docs)
         svc.run_policy_news(days=30, fetcher=f, now=at)
         read.append([u.rsplit("=", 1)[1] for u in f.asked if "DTL.jsp" in u])
-        if at == NOW:       # 8번은 8일 전 글, 9번은 지역 표가 없을 제목이라 세지도 않는다
-            assert last_job(db).error_message == "공고 1건은 지역 표를 못 읽어 비워 뒀어요"
-    assert read == [["7"], [], ["7"], []]
+        if at == NOW:       # 8번은 8일 전 글, 9번은 지역 표가 없을 제목이라 세지도 않는다(10번은 꼭 7일 전)
+            assert last_job(db).error_message == "공고 2건은 지역 표를 못 읽어 비워 뒀어요"
+    assert read == [["7", "10"], [], ["7"], []]
     assert news(db, "molit-notice-7").area == "전남광주통합특별시 광산구·서구·남구"
     assert last_job(db).error_message is None
+
+
+def test_공지_게시판이_막힌_회차는_다시_읽은_것으로_치지_않는다(db, telegram):
+    seed(db)
+    seed(db, "molit-notice-7", agency="국토교통부", title=BIG, published_on=DAY, notice_no="국토교통부공고 제2026-1호")
+    read = []
+    for hour, broken in enumerate(({"molit-notice": "답이 늦음"}, {"nts": "답이 늦음"}, None)):
+        f = FakeBoards({"molit-notice": [(7, BIG, DAY)]}, broken)
+        svc.run_policy_news(fetcher=f, now=NOW + timedelta(hours=hour))
+        read.append(sum("DTL.jsp" in u for u in f.asked))
+    assert read == [0, 1, 0]        # 막힘 → 열린 첫 회차에 읽음 → 그날은 더 안 읽음
+
+
+def test_표에_지역이_있는_공고는_못_읽었다고_세지_않는다(db, telegram):
+    seed(db, "molit-notice-7", agency="국토교통부", title=BIG, published_on=DAY, area="서울특별시 용산구")
+    f = FakeBoards({"molit-notice": [(7, BIG, DAY)]})
+    svc.run_policy_news(fetcher=f, now=NOW)
+    assert any("DTL.jsp" in u for u in f.asked)         # 번호가 비어 있어 상세는 읽었다(못 받음)
+    assert last_job(db).error_message is None
+    assert news(db, "molit-notice-7").area == "서울특별시 용산구"
 
 
 def test_같은_기관의_같은_제목_둘을_둘_다_저장한다(db, telegram):

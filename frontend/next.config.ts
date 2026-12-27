@@ -80,7 +80,8 @@ const nextConfig: NextConfig = {
 // Turbopack 호환을 위해 plugin 을 문자열로 전달 (함수 직렬화 불가).
 const withMDX = createMDX({
   options: {
-    remarkPlugins: [["remark-gfm", {}]],
+    // 물결표 하나(16~31일 … 9월 16~30일)를 가운데 줄로 그리지 않는다 — 두 개(~~)만 줄(세션 582)
+    remarkPlugins: [["remark-gfm", { singleTilde: false }]],
     rehypePlugins: [],
   },
 });

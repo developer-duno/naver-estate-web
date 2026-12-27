@@ -2,10 +2,24 @@
  * /broker 「중개 실무」 페이지 — 제목·카드·링크 주소(세션 511 PR 1)
  * 실행: npx vitest run src/app/__tests__/broker.test.tsx
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import BrokerHubPage, { metadata } from "../broker/page";
+import BrokerHubPage, { metadata, revalidate } from "../broker/page";
 import { UPCOMING_DATES } from "@/lib/broker/upcoming-dates";
+
+// 「다가오는 날짜」는 오늘(한국 날짜)에 따라 줄어든다 — 시각을 고정하지 않으면 2027-01-05 부터 시험이 깨진다
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-27T03:00:00Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** 「다가오는 날짜」 카드의 날짜들 — 카드가 없으면 null */
+function shownDates(): (string | null)[] | null {
+  const card = screen.queryByRole("region", { name: "다가오는 날짜" });
+  return card && Array.from(card.querySelectorAll("time")).map((t) => t.getAttribute("dateTime"));
+}
 
 describe("/broker 페이지", () => {
   it("h1 「중개 실무」 1개와 카드 제목 6개(「내 거래 신고 기한」은 「다가오는 날짜」 바로 아래 · 세션 519)", () => {
@@ -39,6 +53,30 @@ describe("/broker 페이지", () => {
       expect(a).toHaveAttribute("target", "_blank");
       expect(a.getAttribute("rel")).toContain("noopener");
     });
+  });
+
+  it("다가오는 날짜 — 한국 자정을 넘기면 어제 항목이 빠진다(그날은 보임)", () => {
+    // 2027-01-04 23:59:59 KST
+    vi.setSystemTime(new Date("2027-01-04T14:59:59Z"));
+    const first = render(<BrokerHubPage />);
+    expect(shownDates()).toEqual(["2027-01-04", "2027-01-04", "2027-01-25", "2027-06-30", "2027-12-31", "2027-12-31"]);
+    first.unmount();
+    // 2027-01-05 00:00:00 KST(세계 표준시로는 아직 4일)
+    vi.setSystemTime(new Date("2027-01-04T15:00:00Z"));
+    render(<BrokerHubPage />);
+    expect(shownDates()).toEqual(["2027-01-25", "2027-06-30", "2027-12-31", "2027-12-31"]);
+  });
+
+  it("다가오는 날짜 — 모두 지나면 카드가 통째로 없고 나머지 카드는 그대로", () => {
+    vi.setSystemTime(new Date("2027-12-31T15:00:00Z")); // 2028-01-01 00:00 KST
+    render(<BrokerHubPage />);
+    expect(shownDates()).toBeNull();
+    expect(screen.queryByText("다가오는 날짜")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(5);
+  });
+
+  it("지난 날짜가 빠지게 한 시간마다 새로 그린다", () => {
+    expect(revalidate).toBe(3600);
   });
 
   it("거래 유형별 체크 목록 — checklists.ts 중개사용 유형마다 버튼(「전세 →」 /broker/jeonse · 「월세 →」 /broker/wolse(세션 517) · 「매매 →」 /broker/sale — 세션 516)", () => {

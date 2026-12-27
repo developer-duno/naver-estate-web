@@ -31,6 +31,7 @@ import { fetchNews } from "@/lib/server/news";
  *   /broker(토지거래허가구역 6개월 연장 날짜) = 2026-12-27.
  *   /(「부동산 새 소식」 칸) = 2026-12-27 · /news/<id> = details.ts checkedAt(이 표에 두지 않는다).
  *   /tools/transfer-tax(2027년 시행 소득세법 반영) = 2026-12-27.
+ *   /tools/property-tax(2027년 종합부동산세 안내 상자) = 2026-12-27.
  * /news 는 newsLastModified(), /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
@@ -43,7 +44,7 @@ const STATIC_PAGE_LASTMOD = {
   "/tools/brokerage-fee": "2026-12-22",
   "/tools/acquisition-tax": "2026-12-22",
   "/tools/transfer-tax": "2026-12-27",
-  "/tools/property-tax": "2026-12-22",
+  "/tools/property-tax": "2026-12-27",
   "/tools/area-converter": "2026-12-22",
   "/help": "2026-10-06",
   "/terms": "2026-12-20",

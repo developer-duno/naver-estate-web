@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PropertyTaxCalculator from "./PropertyTaxCalculator";
+import PropertyTax2027Note from "./PropertyTax2027Note";
 import HowItWorks from "@/components/tools/HowItWorks";
 import { howItWorks } from "./how-it-works";
 
@@ -38,6 +39,7 @@ export default function PropertyTaxToolPage() {
         <div className="mt-2 p-3 sm:p-4 bg-blue-50 border border-blue-200 rounded-lg text-left text-xs sm:text-sm text-blue-900">
           <strong>납부 일정:</strong> 재산세 7월 16~31일·9월 16~30일 분납 (50:50). 종합부동산세 12월 1~15일.
         </div>
+        <PropertyTax2027Note />
         <div className="mt-2 p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-lg text-left text-xs sm:text-sm text-gray-600">
           <strong>면책:</strong> 표준 계산 참고치입니다. <strong>공동명의·합산배제·법인 단일세율·부부 공동명의 1주택자 특례 + 1세대1주택 재산세 공정시장가액비율 차등(§109) + 종부세 공제할 재산세액(시행령 §4의3) 모두 반영 완료 — 산식 추정 0건 박제</strong>. 향교/종교는 산식 영향 없는 신고 절차 특례라 별도 처리 불필요. 정확한 세액은 세무사 상담 권장.
           <br />

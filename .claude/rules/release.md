@@ -4,6 +4,22 @@
 
 ## 룰 본문
 
+### 0. 서버 코드는 두 곳에서 돈다 — 배포도 두 번 (2026-12-28 00:22 부터)
+
+예약 수집은 **맥미니**가, 손님 화면·API 와 관리자 손 버튼은 **본체(집 서버)**가 돈다(본체 `SCHEDULER_ENABLED=false`). 맥은 새 코드를 스스로 받지 않는다.
+맥에 명령 보내기 = 본체에서 `echo '<명령>' | bash ~/.claude/scripts/mac_ssh.sh`, 실행기 = `~/services/naver-sched-mac/run.sh`:
+
+| 할 일 | 명령 | 기대 |
+|---|---|---|
+| 상태 | `run.sh --check` | 「스위치 켜짐 · 서버 대답함 · 코드 <합친 해시>」 |
+| 지금 다시 켜도 되나 | `run.sh --gate` | 끝 코드 0 = 됨 · 1 = 기다림(까닭을 찍음) |
+| 새 코드·부품 받고 다시 켜기 | `run.sh --update`(문지기를 스스로 봄) | 위 「상태」 줄 |
+
+- **`backend/**` 코드가 바뀌면 기본은 둘 다**(본체 재시작 + 맥 `--update`) — 관리자 손 버튼은 본체에서 `crawler/*` 를 부르고, 예약 일은 맥에서 `services`·`db`·`shared` 를 함께 쓴다. 본체만으로 되는 때 = `routers/*` 만 바뀐 때.
+- 예약 일의 로그는 맥 `~/services/naver-sched-mac/server.log` 에 있다(본체 `scripts/backend.log` 에는 없다).
+- **맥 서버가 켜질 때 5분 넘게 `running` 인 일을 전부 취소로 적는다** — 본체에서 손으로 돌리는 긴 일도 걸린다. 긴 수동 실행 중에는 `--update` 하지 않고, 「취소」로 적혔으면 실제로 멈췄는지부터 본다.
+- ⛔ 본체 `.env` 의 `SCHEDULER_ENABLED` 줄을 그냥 지우지 않는다(두 곳이 겹쳐 돈다). 되돌리기 = 맥 `ON` 파일 지우기 → 맥 서버 끄기 → 그 **뒤** 본체 줄 지우고 재시작.
+
 ### 1. 트리거 (의무 적용)
 
 다음 PR 머지 시 본 룰 발동:
@@ -51,8 +67,8 @@ FE 만 변경된 PR (frontend/*) 은 본 룰 면제.
 |---|---|---|
 | **orchestrator.pid mtime** | `ls -la scripts/orchestrator.pid` 또는 `stat -c '%y' scripts/orchestrator.pid` | 머지 시각 이후 |
 | **backend.log 첫 줄 시각** | `head -1 scripts/backend.log` (uvicorn 부팅 시각) | 머지 시각 이후 |
-| **crawl_jobs 최신 row** | 해당 PR 변경한 잡의 최신 row 가 새 코드 기대 동작 일치 (예: PR #61 = `complex_metric` total=1000) | 새 코드 동작 |
-| **관리자 화면 표시값(라이브 GET)** | 시험 관리자 계정 qa-admin 을 켜고(사장님 PowerShell 1줄 — 메모리 `project_qa_admin_account`) 그 계정으로 로그인한 세션에서 `GET /api/admin/scheduler-status` → `jobs[].schedule` · 끝나면 반드시 끔. ⛔ `.env` 비밀값으로 admin 토큰을 직접 서명하는 길은 쓰지 않는다(10-27 가짜 관리자 정리로 승인된 관리자 줄 없음 · 운영 로그인 만들어 내기 금지 — 아래 §3-0 「10-27 이후엔 관리자 줄이 없어」 문장과 같은 사정) | 새 코드 표시값 (정적 분석·pytest 로 대체 불가 — 라이브만 ground truth, §5-1 답습) |
+| **crawl_jobs 최신 row** | 해당 PR 변경한 잡의 최신 row 가 새 코드 기대 동작 일치 (예: PR #61 = `complex_metric` total=1000) · 예약 일은 맥에서 도니 먼저 맥 `--check` 의 코드 해시(§0) | 새 코드 동작 |
+| **관리자 화면 표시값(라이브 GET)** | 시험 관리자 계정 qa-admin 을 켜고(사장님 PowerShell 1줄 — 메모리 `project_qa_admin_account`) 그 계정으로 로그인한 세션에서 `GET /api/admin/scheduler-status` → `jobs[].schedule`(2026-12-28 부터 본체 기준이라 전부 「꺼짐」이 정상 — 예약이 켜졌는지는 §0 `--check`) · 끝나면 반드시 끔. ⛔ `.env` 비밀값으로 admin 토큰을 직접 서명하는 길은 쓰지 않는다(10-27 가짜 관리자 정리로 승인된 관리자 줄 없음 · 운영 로그인 만들어 내기 금지 — 아래 §3-0 「10-27 이후엔 관리자 줄이 없어」 문장과 같은 사정) | 새 코드 표시값 (정적 분석·pytest 로 대체 불가 — 라이브만 ground truth, §5-1 답습) |
 
 위 지표가 머지 시각 이후로 모두 갱신되어야 새 코드 반영 확정. ⚠ 표시값 변경 PR (예: SSOT 자동생성) 은 trigger 동작이 새값이어도 **화면 표시는 표시 모듈 본문이 옛 코드라 옛값 잔존** 가능 — 4번째 지표(라이브 GET) 필수 (세션 257 사고).
 
@@ -67,6 +83,9 @@ FE 만 변경된 PR (frontend/*) 은 본 룰 면제.
 **현행 (세션 363+ — nssm 서비스 `naver-orchestrator`, 2026-08-14 00:19 라이브 훈련 검증):**
 
 **3-0. 재시작 직전 확인 (세션 397 절차 누락)**
+
+> **2026-12-28 부터 본체 재시작은 예약 일을 끊지 않는다**(예약은 맥 · §0). 본체를 다시 켜기 전에 볼 것 = 관리자 손 버튼이나 손으로 돌린 일이 `running` 인가 하나다. 아래 절차와 시각표는 **맥을 다시 켤 때** 의 기준이며, 맥에서는 `--gate`(running·최근 90초·앞으로 10분)가 대신 본다.
+> 본체용 `restart_gate.py` 는 아직 이 사실을 몰라 예약표 때문에 괜히 기다릴 수 있다(고칠 것 = 백로그 B92).
 
 재시작은 **돌고 있는 잡을 끊는다**(부팅 스윕이 running 잡을 cancelled 처리). 명령을 치기 전에
 ① 지금 running 인 잡이 있는지 ② 앞으로 5분 안에 도래할 크론이 있는지 둘 다 본다.
@@ -98,14 +117,8 @@ date "+%F(%a) %H:%M"
 ```
 
 ⚠ **(1)·(2) 는 재시작 명령 "직전"에 본다 — 확인과 `Restart-Service` 사이가 1분을 넘기면 (1) 을 다시 돌린다.**
-세션 409 실사고(2026-09-17): 02:20 에 (1) "running 0건" 을 확인하고 다른 일을 하다가 02:24:42 에
-재시작했는데, 그 사이 **02:21:49 에 `article_detail`(#53918) 이 시작**돼 있었다. 부팅 스윕
-(`main.py _sweep_stale_running_jobs`)은 **시작 후 5분이 지난** running 잡만 cancelled 처리하므로
-(세션 208 — 1h 는 오히려 오탐이라 낮춘 값, **되돌리지 말 것**) 방금 시작한 잡은 부팅 스윕엔 안 잡힌다.
-⚠ 단 "영구 고착"은 아니다(세션 410 적대검증 정정): **크롤링 모니터(서버 일감 점검, 10분 interval)가 같은 조건으로
-두 번째 스윕**을 돌려 `_STALE_HOURS_BY_TYPE` 임계(기본 1h)가 지나면 `stale running — swept by monitor`
-마커로 자동 cancelled 처리한다(`crawler/monitor.py` — 90일 실측: monitor 스윕 20건·부팅 스윕 15건·현재
-고착 0). 즉 짧은 잡은 **1시간 기다리면 저절로 정리**되고, 그 사이 `crawl_stale` 경보가 1건 날 뿐이다.
+방금 시작한 잡(5분 안)은 부팅 스윕이 못 잡고 모니터가 임계(기본 1h) 뒤에 치운다 — 부팅 스윕의 5분은 **되돌리지 말 것**.
+(상세: .claude/rules-detail/release.md §재시작 직전 확인 사건 (세션 409·410))
 사람이 손대야 하는 경우는 임계가 긴 잡(official_price 16h·kapt_match 12h·kapt_costs 3h)을 끊었을 때뿐.
 
 - 순서: (1)(2) 확인 → **곧바로** `Restart-Service`(같은 분 안에). 사이에 다른 일을 했으면 (1) 부터 다시.

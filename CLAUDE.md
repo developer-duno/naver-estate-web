@@ -27,7 +27,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 - **Frontend**: Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 + React Query (TanStack Query v5) + Recharts 3 + MDX
 - **Backend**: FastAPI + SQLAlchemy 2.0 + curl_cffi + requests + APScheduler
 - **DB**: Supabase (PostgreSQL) + Supabase Auth
-- **배포**: Vercel (frontend, 그집얼마.com) + 집 서버 (backend, Cloudflare Named Tunnel api.2u.pe.kr)
+- **배포**: Vercel (frontend, 그집얼마.com) + 집 서버 (backend 화면·API, Cloudflare Named Tunnel api.2u.pe.kr) + 맥미니 (같은 backend 코드의 예약 수집 · 2026-12-28 부터 · `.claude/rules/release.md` §0)
 
 ## 아키텍처
 
@@ -59,7 +59,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 
 ### 백엔드 전용 (backend/.env)
 - `NAVER_CRAWL_ENABLED`(기본 **false**) — 예약된 네이버 수집 15개 전체 스위치. 개별 스위치(`POPULAR_CRAWL_ENABLED`·`BACKFILL_DETAIL_ENABLED` 등)와 **둘 다** 켜져야 등록된다 (세션 581, 네이버 옛 주소 닫힘)
-- `SCHEDULER_ENABLED`(기본 **true**) — `false` 면 이 컴퓨터는 화면·API 만 답하고 예약 일감·부팅 때 멈춘 작업 정리·스케줄러 자물쇠를 전부 건너뛴다. 같은 DB 를 보는 두 컴퓨터(집 서버 → 맥 이사)가 같은 일을 겹쳐 하지 않게 할 때 쓴다 (세션 581)
+- `SCHEDULER_ENABLED`(기본 **true**) — `false` 면 이 컴퓨터는 화면·API 만 답하고 예약 일감·부팅 때 멈춘 작업 정리·스케줄러 자물쇠를 전부 건너뛴다. 같은 DB 를 보는 두 컴퓨터가 같은 일을 겹쳐 하지 않게 한다(세션 581). **2026-12-28 부터 집 서버 = `false`, 맥미니가 예약을 돈다** — 집 서버의 이 줄을 그냥 지우지 않는다(`release.md` §0)
 - `EMERGENCY_ENABLED`, `CHILDCARE_ENABLED`, `REGION_STATS_ENABLED`(기본 true) — 수집 토글 (옛 `CRIME_STATS_ENABLED` 는 세션 473 에 범죄 점수 잡과 함께 삭제)
 - `RONE_API_KEY` — 한국부동산원 R-ONE 열린 API 인증키(동네 공식 통계 받기, 월 3콜). 비어 있으면 그 잡을 등록하지 않는다
 - `CHILDCARE_DETAIL_API_KEY` — cpmsapi030 운영키
@@ -103,8 +103,8 @@ cd frontend && npx tsc --noEmit && npm run lint && npm test \
 
 | 칸 | FE (`frontend/**`) | BE (`backend/**`) |
 |---|---|---|
-| 배포 곳 | **Vercel** 자동(main push → 그집얼마.com) | **집 서버 nssm `naver-orchestrator`** — 자동 배포 없음, 사람이 재시작해야 반영(`.claude/rules/release.md` §1·§3 · 여러 PR 은 묶어 한 번) |
-| 그 커밋 배포 확인 | `gh api repos/developer-duno/naver-estate-web/commits/<전체 해시>/status --jq '.state, (.statuses[]\|"\(.context) \(.state)")'` → `success` + `Vercel success`(맨 위 기록 아님 — 해시로). BE 전용 커밋에도 Vercel 기록이 붙어 `Vercel success` 가 나온다(2026-12-08 실측 84079c4e·fe3bb0dc·83b059fd — 옛 「빈다」는 틀림) | release.md §2 4중 지표(`scripts/orchestrator.pid` mtime · `scripts/backend.log` 첫 줄 시각 · 해당 잡 crawl_jobs · 관리자 라이브 GET) |
+| 배포 곳 | **Vercel** 자동(main push → 그집얼마.com) | **두 곳** — 화면·API = 집 서버 nssm `naver-orchestrator`(사람이 재시작) · 예약 수집 = 맥미니(`run.sh --update`). 둘 다 자동 배포 없음(`.claude/rules/release.md` §0·§1·§3 · 여러 PR 은 묶어 한 번) |
+| 그 커밋 배포 확인 | `gh api repos/developer-duno/naver-estate-web/commits/<전체 해시>/status --jq '.state, (.statuses[]\|"\(.context) \(.state)")'` → `success` + `Vercel success`(맨 위 기록 아님 — 해시로). BE 전용 커밋에도 Vercel 기록이 붙어 `Vercel success` 가 나온다(2026-12-08 실측 84079c4e·fe3bb0dc·83b059fd — 옛 「빈다」는 틀림) | release.md §2 4중 지표(`scripts/orchestrator.pid` mtime · `scripts/backend.log` 첫 줄 시각 · 해당 잡 crawl_jobs · 관리자 라이브 GET) + 예약 일이면 맥 `run.sh --check` 의 코드 해시 = 합친 해시 |
 | 라이브 확인 주소(기대) | `https://xn--2i0b17tjtjo6d.com/` 200 · `https://2u.pe.kr/` 307 · `/complex/13543` 200(비로그인 열림) · `/admin` 307 · `/verify`·`/search/favorites`·`/pricing` 307(잠긴 길 — 홈으로) | `https://api.2u.pe.kr/health` 200 · `/health/db` `{"status":"ok","db":"ok"}` · `/api/live/article/1/detail` 401(비로그인 잠금 — 200 이면 결함) |
 | 바뀐 글자 | 서버 렌더 글자 = `curl.exe -s https://xn--2i0b17tjtjo6d.com/<경로> \| grep -c "<글자>"` · 클라 번들·버튼은 playwright(글로벌 스킬 `live-verify`, chromium 데스크톱 + webkit 390px) | 바뀐 API 의 라이브 GET 응답 칸 |
 | 로그인 뒤 화면 | ① 시험 관리자 계정 qa-admin(메모리 `project_qa_admin_account` — 켜고 끄기 SQL · 끝나면 반드시 끔) ② 비로그인 응답·번들 grep ③ 사장님이 연 별도 크롬에 로그인 뒤 Claude 조종 ④ 사장님 새로고침 확인 | 관리자 API 는 왼쪽 ① qa-admin 로그인으로(release.md §2 표 4번째 행 · `.env` 비밀값으로 토큰 직접 서명 금지) |

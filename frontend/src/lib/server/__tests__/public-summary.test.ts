@@ -101,6 +101,9 @@ describe("열쇠", () => {
     // 화면의 처음 면적 = '한눈에 보기' 큰 줄과 같은 면적(B91)
     expect(seed.trade_area).toBe(repAreaRange(makeSummary())!.area_key);
     expect(clientSeedOf(makeSummary({ area_ranges: [] })).trade_area).toBeNull();
+    // 대표 면적에 거래가 없으면 거래 있는 면적 — 이 결함의 핵심
+    const others = makeSummary().area_ranges.map((r) => ({ ...r, area_key: 81 })).slice(0, 1);
+    expect(clientSeedOf(makeSummary({ rep_area_key: 84, area_ranges: others })).trade_area).toBe(81);
     expect(JSON.stringify(seed)).not.toContain(FAKE_KEY);
   });
 

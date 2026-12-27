@@ -186,6 +186,7 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
               sido={complex.sido}
               regionLabel={regionLabel}
               twoYear={twoYear}
+              twoYearReady={twoYearReady}
               officialManwon={officialItem ? wonToManwon(officialItem.price_median) : null}
               onRetry={stage.kind === "6m" ? undefined : retryOf(historyQuery, officialQuery)}
             />

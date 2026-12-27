@@ -199,6 +199,14 @@ describe("ConsumerComplexView", () => {
     expect(screen.getByTestId("consumer-loan-headline").textContent).toBe("집값을 넣으면 한도를 계산해요");
   });
 
+  it("2년 기록을 못 받으면 카드도 대출 칸도 「2년 거래 없음」이라 단정하지 않는다", async () => {
+    api.getPublicPriceHistory.mockRejectedValue(new ApiError("서버 오류", 503));
+    renderView(makeComplex({ area_prices: makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null })) }));
+    await waitFor(() => expect(api.getPublicPriceHistory).toHaveBeenCalled());
+    expect(await screen.findByLabelText("집값 (직접 입력)")).toBeInTheDocument();
+    expect(screen.getByTestId("consumer-no-range").textContent).not.toContain("2년 중개 거래 기록 없음");
+  });
+
   it("6개월 범위가 없으면 대표 면적으로 B1 을 불러 2년 범위로 대출 판·S4 를 채운다(보완 F2·F5)", async () => {
     const c = makeComplex({ area_prices: makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null })) });
     renderView(c);

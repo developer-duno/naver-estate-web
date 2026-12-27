@@ -204,6 +204,9 @@ def test_admin_elsewhere_is_what_other_computer_runs(client, db, monkeypatch, al
     everything = set(admin_sched.SCHEDULER_JOB_META)
     assert got == (everything if naver == "true" else everything - NAVER_15)
     assert not any(j["enabled"] for j in jobs)
+    # 따로 꺼 둔 일(결제)은 맥미니가 맡은 일이 아니다
+    monkeypatch.setenv("PAYMENT_ENABLED", "false")
+    assert "billing_charge" not in {j["scheduler_job_id"] for j in _status_jobs(client, db) if j["elsewhere"]}
 
 
 # ── lifespan ──

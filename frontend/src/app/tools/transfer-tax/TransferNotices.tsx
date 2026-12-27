@@ -91,9 +91,9 @@ const NOTICE_MESSAGES: Record<TransferNoticeKey, { title: string; body: string; 
   },
   "multi-heavy-short-hold": {
     tone: "warn",
-    title: "보유 2년 미만은 본래 가산으로 계산했습니다",
+    title: "보유 2년 미만은 낮은 가산 없이 계산했습니다",
     body:
-      "보유 2년 미만인 집도 낮은 가산을 쓸 수 있는지는 시행령이 정합니다. 아직 정해지지 않아 본래 가산으로 계산했습니다(2026-12-27 확인).",
+      "보유 2년 미만인 집도 낮은 가산을 쓸 수 있는지는 시행령이 정합니다. 아직 정해지지 않아(2026-12-27 확인) 본래 가산과 단기세율 가운데 세금이 큰 쪽으로 계산했습니다.",
   },
   "multi-heavy-contract-exempt": {
     tone: "info",

@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import TransferResultCard from "@/app/tools/transfer-tax/TransferResultCard";
-import type { TransferResult } from "@/lib/transfer-tax";
+import { calculateTransferTax, type TransferResult } from "@/lib/transfer-tax";
 
 // CopyButton 이 쓰는 sonner 토스트 모킹 (Toaster 미마운트)
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -88,7 +88,7 @@ describe("TransferResultCard R15: 비과세/양도차손 본세 라벨 명확화
 describe("TransferResultCard R13: 단기+중과 동시 케이스 — 중과로 늘어난 세금 별도 행", () => {
   it("단기세율과 겹치면 「늘어난 세금」이 아니라 비교용이라고 적는다 — 큰 쪽 하나만 내기 때문", () => {
     render(<TransferResultCard result={buildTestResult({
-      appliedRate: 0.70, baseTax: 341_600_000, surchargeTax: 146_400_000, totalTax: 341_600_000,
+      taxBase: 488_000_000, appliedRate: 0.70, baseTax: 341_600_000, surchargeTax: 146_400_000, totalTax: 341_600_000,
       notes: ["disclaimer", "short-term-70", "multi-heavy-applied"],
     })} />);
     expect(screen.getByText("중과 가산분 (단기세율과 비교용)")).toBeInTheDocument();
@@ -101,6 +101,28 @@ describe("TransferResultCard R13: 단기+중과 동시 케이스 — 중과로 �
     render(<TransferResultCard result={buildTestResult({ surchargeTax: 146_400_000, notes: ["disclaimer", "multi-heavy-applied"] })} />);
     expect(screen.getByText("중과로 늘어난 세금")).toBeInTheDocument();
     expect(screen.queryByText(/비교용/)).not.toBeInTheDocument();
+  });
+
+  // 보유 1년 · 조정지역 · 2026-07-01 양도 — 진짜 계산기 값으로(단기 60% 와 중과 중 큰 쪽 · §104⑨)
+  const shortHold = (transferWon: number, acquisitionWon: number, houses: 2 | 3) => calculateTransferTax({
+    transferWon, acquisitionWon, expensesWon: 0, acquisitionDate: "2025-06-01", transferDate: "2026-07-01",
+    holdYears: 1, livedYears: 0, houses, isRegulatedAtTransfer: true, isRegulatedAtAcquisition: false,
+    areaM2: 84, isUnregistered: false, exemptionOverride: "auto",
+  });
+
+  it("중과가 단기 60% 를 이기면 본세도 가산 줄도 중과라고 적는다 (15억/5억 · 3주택 682,260,000원)", () => {
+    render(<TransferResultCard result={shortHold(1_500_000_000, 500_000_000, 3)} />);
+    expect(screen.getAllByText("682,260,000원").length).toBeGreaterThan(0);
+    expect(screen.getByText("본세 (중과)")).toBeInTheDocument();
+    expect(screen.getByText("중과로 늘어난 세금")).toBeInTheDocument();
+    expect(screen.queryByText(/단기 60%|비교용/)).not.toBeInTheDocument();
+  });
+
+  it("단기 60% 가 이기면 가산 줄은 비교용 (9억/7억 · 2주택 118,500,000원 = 홈택스)", () => {
+    render(<TransferResultCard result={shortHold(900_000_000, 700_000_000, 2)} />);
+    expect(screen.getAllByText("118,500,000원").length).toBeGreaterThan(0);
+    expect(screen.getByText("본세 (단기 60%)")).toBeInTheDocument();
+    expect(screen.getByText("중과 가산분 (단기세율과 비교용)")).toBeInTheDocument();
   });
 
   it("surchargeTax = 0 → 그 행 숨김 (일반 누진 케이스)", () => {

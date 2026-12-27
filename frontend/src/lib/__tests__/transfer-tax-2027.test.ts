@@ -97,6 +97,7 @@ describe("중과 상자 뒤에 붙는 안내 — 맞는 경우에만", () => {
     ["2026-12-31", { transferDate: "2026-12-31" }, ["contract-exempt", "file-after-2027"]],
     ["2027-01-01", { transferDate: "2027-01-01" }, []],
     ["2027-06-01 · 보유 2년 미만", { holdYears: 1 }, ["short-hold"]],
+    ["2027-06-01 · 보유 딱 2년", { holdYears: 2 }, []],
     ["2027-06-01 · 보유 2년 미만 · 강제 미적용", { holdYears: 1, exemptionOverride: "force-apply" }, []],
     ["2028-06-01 · 보유 2년 미만", { transferDate: "2028-06-01", holdYears: 0 }, ["short-hold"]],
     ["2029-03-01", { transferDate: "2029-03-01" }, []],

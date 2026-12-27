@@ -8,6 +8,10 @@ interface Props {
   result: TransferResult;
 }
 
+const hasShortRate = (r: TransferResult) => r.notes.some((n) => n === "short-term-60" || n === "short-term-70");
+// 보유 2년 미만은 단기세율과 중과 중 큰 쪽을 낸다(§104⑨). 중과가 이겼으면 이름표도 중과로 적는다.
+const heavyBeatShort = (r: TransferResult) => hasShortRate(r) && r.surchargeTax > 0 && r.baseTax > Math.floor(r.taxBase * r.appliedRate);
+
 // R11: 본세 라벨에 사유 prefix (미등기/단기/중과 구분, 누진 일반은 R12 fix 후 정확 rate)
 // R15: 비과세·양도차손은 baseTax 0인데 "(0%)" 만 보이면 사유 모호 → branch 별 명시 라벨
 function formatBaseTaxLabel(result: TransferResult, lowered: string): string {
@@ -15,9 +19,8 @@ function formatBaseTaxLabel(result: TransferResult, lowered: string): string {
   if (result.branch === "loss") return "본세 (양도차손)";
   const ratePct = (result.appliedRate * 100).toFixed(1).replace(/\.0$/, "");
   if (result.branch === "unregistered") return `본세 (미등기 ${ratePct}%)`;
-  if (result.notes.includes("short-term-70") || result.notes.includes("short-term-60")) {
-    return `본세 (단기 ${ratePct}%)`;
-  }
+  if (heavyBeatShort(result)) return "본세 (중과)";
+  if (hasShortRate(result)) return `본세 (단기 ${ratePct}%)`;
   if (result.notes.includes("multi-heavy-applied")) return `본세 (중과 ${ratePct}%)`;
   if (result.notes.includes("multi-heavy-lowered")) return `본세 (낮춘 중과 ${ratePct}%${lowered})`;
   return `본세 (${ratePct}%)`;
@@ -63,9 +66,8 @@ export default function TransferResultCard({ result }: Props) {
     { label: "맞지 않으면", tax: result.heavyFullRateTax },
   ];
   const lowered = cases ? " · 조건에 맞을 때" : ""; // 표의 본세·중과 줄은 낮춘 쪽 값이다
-  // 보유 2년 미만은 단기세율과 중과 중 큰 쪽을 내므로(§104⑨) 이 줄이 실제로 더해진 돈이 아닐 수 있다
-  const comparedWithShort = result.notes.some((n) => n === "short-term-60" || n === "short-term-70");
-  const surchargeLabel = comparedWithShort ? "중과 가산분 (단기세율과 비교용)" : `중과로 늘어난 세금${lowered}`;
+  // 단기세율이 이겼으면 이 줄은 실제로 더해진 돈이 아니라 견준 값이다
+  const surchargeLabel = hasShortRate(result) && !heavyBeatShort(result) ? "중과 가산분 (단기세율과 비교용)" : `중과로 늘어난 세금${lowered}`;
   const copyTax = cases
     ? `${cases.map((c) => `${c.label} ${won(c.tax)}`).join(" · ")}\n※ ${DECREE_PENDING}`
     : won(result.totalTax);

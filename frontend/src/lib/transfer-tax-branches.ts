@@ -12,6 +12,7 @@ import {
   PROGRESSIVE_BRACKETS,
   SHORT_TERM_UNDER_1Y, SHORT_TERM_1Y_TO_2Y,
   HIGH_VALUE_THRESHOLD, BASIC_DEDUCTION,
+  LONG_RESIDENCE_DEDUCTION, LONG_RESIDENCE_FROM, LONG_RESIDENCE_MIN_YEARS, LONG_RESIDENCE_MAX_PRICE,
 } from "./transfer-brackets";
 
 function buildResult(over: Partial<TransferResult>): TransferResult {
@@ -42,6 +43,13 @@ export function singleHouseExemptBranch(gain: number): TransferResult {
   });
 }
 
+// 오래 산 1세대1주택 (§103① 단서). 「보유기간 중 거주기간」이라 보유 연수도 10년 이상이어야 한다.
+function isLongResidence(input: TransferInput): boolean {
+  return input.transferDate >= LONG_RESIDENCE_FROM
+    && Math.min(input.holdYears, input.livedYears) >= LONG_RESIDENCE_MIN_YEARS
+    && input.transferWon <= LONG_RESIDENCE_MAX_PRICE;
+}
+
 export function singleHouseProrateBranch(input: TransferInput, gain: number): TransferResult {
   // 12억 안분: gain × (transferWon - 12억) / transferWon.
   const taxableGain = Math.floor(gain * (input.transferWon - HIGH_VALUE_THRESHOLD) / input.transferWon);
@@ -62,10 +70,13 @@ export function singleHouseProrateBranch(input: TransferInput, gain: number): Tr
     longTermDeduction = computeTable1Deduction(input.holdYears, taxableGain);
     prorateNote = "single-house-prorate-table1";
   }
-  const taxBase = Math.max(0, taxableGain - longTermDeduction - BASIC_DEDUCTION);
+  const longResidence = isLongResidence(input);
+  const basicDeduction = longResidence ? LONG_RESIDENCE_DEDUCTION : BASIC_DEDUCTION;
+  const taxBase = Math.max(0, taxableGain - longTermDeduction - basicDeduction);
   const baseTax = Math.floor(applyProgressive(taxBase));
   const appliedRate = PROGRESSIVE_BRACKETS.find((b) => taxBase <= b.max)?.rate ?? 0;
   const notes: TransferNoticeKey[] = ["disclaimer", prorateNote];
+  if (longResidence) notes.push("long-residence-deduction");
   if (baseTax > 0) notes.push("local-income-tax");
   return buildResult({
     branch: "single-house-prorate", gain, taxableGain, longTermDeduction, taxBase,
@@ -74,8 +85,13 @@ export function singleHouseProrateBranch(input: TransferInput, gain: number): Tr
   });
 }
 
-export function generalBranch(input: TransferInput, gain: number, shortRate: number, heavyAddRate: number): TransferResult {
-  // 단기·중과 시 장특공 미적용 (§95② 단서 + §104⑦). 한시배제 시 표1 적용 가능.
+// fullHeavyRate = 낮춘 가산(§104⑧)을 쓴 경우에만 넘기는 본래 가산(§104⑦) — 두 세액을 나란히 보여 주려고.
+export function generalBranch(
+  input: TransferInput, gain: number, shortRate: number, heavyAddRate: number, fullHeavyRate?: number,
+): TransferResult {
+  // 단기·중과 시 장특공 미적용. 한시배제 시 표1 적용 가능.
+  // 중과의 근거: 2027년까지 양도 = §95② 본문 괄호(「제104조제7항 각 호에 따른 자산은 제외」) · 2028년부터 = 개정 §95④2호(법률 제22151호)가
+  // 「제104조제7항 각 호에 따른 자산」을 새 공제에서도 뺀다. 둘 다 자산으로 정하므로 낮춘 가산(§104⑧)을 써도 0.
   const longTermDeduction = (shortRate > 0 || heavyAddRate > 0)
     ? 0
     : computeTable1Deduction(input.holdYears, gain);
@@ -83,7 +99,7 @@ export function generalBranch(input: TransferInput, gain: number, shortRate: num
   const progressiveTax = applyProgressive(taxBase);
   const surchargeTax = Math.floor(taxBase * heavyAddRate);
   const shortTax = taxBase * shortRate;
-  // 단기·중과 경합 → max (소득세법 §104① 단서).
+  // 단기·중과 경합 → max (소득세법 §104⑨).
   const finalTax = (shortRate > 0 && heavyAddRate > 0)
     ? Math.max(progressiveTax + surchargeTax, shortTax)
     : (shortRate > 0) ? shortTax
@@ -93,7 +109,8 @@ export function generalBranch(input: TransferInput, gain: number, shortRate: num
   if (shortRate === SHORT_TERM_UNDER_1Y) notes.push("short-term-70");
   else if (shortRate === SHORT_TERM_1Y_TO_2Y) notes.push("short-term-60");
   if (input.houses >= 2 && input.isRegulatedAtTransfer) {
-    notes.push(heavyAddRate > 0 ? "multi-heavy-applied" : "multi-heavy-suspended");
+    if (fullHeavyRate !== undefined) notes.push("multi-heavy-lowered");
+    else notes.push(heavyAddRate > 0 ? "multi-heavy-applied" : "multi-heavy-suspended");
   }
   if (baseTax > 0) notes.push("local-income-tax");
   // R12: 누진 일반 케이스 progressiveRate fallback (singleHouseProrateBranch L51 패턴 답습).
@@ -104,5 +121,8 @@ export function generalBranch(input: TransferInput, gain: number, shortRate: num
     appliedTable: longTermDeduction > 0 ? "table1" : "none",
     appliedRate: shortRate > 0 ? shortRate : (heavyAddRate > 0 ? heavyAddRate : 0) || progressiveRate,
     notes,
+    ...(fullHeavyRate !== undefined && {
+      heavyFullRateTax: Math.floor(progressiveTax + Math.floor(taxBase * fullHeavyRate)),
+    }),
   });
 }

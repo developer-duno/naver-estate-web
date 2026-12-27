@@ -62,18 +62,48 @@ describe("TransferNotices 한시배제 강제 적용 경고 (B43)", () => {
     expect(body).toContain("2026-05-10 이후에 계약했으면 2026-09-09(표의 지역은 2026-11-09)까지");
   });
 
-  // B43-2·12-08 재확인: 중과 0·중과 적용 상자도 「2026-05-10 이후 = 중과」로 단정하지 않는다(그날까지 계약하고 기한 안에 판 집은 한시배제).
-  it.each(["multi-heavy-suspended", "multi-heavy-applied"] as const)("%s 본문이 유예분(기한 4~6개월)·2년 보유를 말한다", (key) => {
+  // B43-2·12-08 재확인: 중과 0·중과 적용 때도 「2026-05-10 이후 = 중과」로 단정하지 않는다(2026-05-09까지 계약하고 기한 안에 판 집은 한시배제).
+  // 세션 582: 중과 적용 쪽 권유는 양도일이 2026-12-31 까지일 때만 붙는 안내(multi-heavy-contract-exempt)로 떼었다 — 붙는 때는 transfer-tax-2027.test.ts.
+  it.each(["multi-heavy-suspended", "multi-heavy-contract-exempt"] as const)("%s 본문이 유예분(기한 4~6개월)·2년 보유를 말한다", (key) => {
     render(<TransferNotices notes={[key]} />);
     const body = screen.getByRole("note").textContent ?? "";
-    expect(body).toContain("그날까지 계약하고 기한(4~6개월) 안에 판 집");
+    expect(body).toContain("계약하고 기한(4~6개월) 안에 판 집");
     expect(body).toContain("보유 2년 이상");
     expect(body).not.toContain("2026-11-09까지 판 집");
     expect(body).not.toContain("한시배제 종료 후 양도");
   });
 
-  it("다주택 중과 적용 상자는 유예분 손님에게 「강제 적용」을 고르라고 권한다", () => {
-    render(<TransferNotices notes={["multi-heavy-applied"]} />);
+  it("유예분 손님에게 「강제 적용」을 고르라고 권한다", () => {
+    render(<TransferNotices notes={["multi-heavy-contract-exempt"]} />);
     expect(screen.getByRole("note").textContent).toContain("한시배제 대상이니 「강제 적용」을 고르세요.");
+  });
+});
+
+// 세션 582: 어느 날짜에나 뜨는 두 중과 상자에는 「강제 적용」·「켜 보세요」 권유가 없어야 한다(맞는 경우에만 엔진이 따로 붙인다).
+describe("TransferNotices 2027 새 법 안내", () => {
+  const bodyOf = (key: Parameters<typeof TransferNotices>[0]["notes"][number]) => {
+    render(<TransferNotices notes={[key]} />);
+    return screen.getByRole("note").textContent ?? "";
+  };
+
+  it.each(["multi-heavy-applied", "multi-heavy-lowered"] as const)("%s 상자엔 권유 글이 없다", (key) => {
+    const body = bodyOf(key);
+    expect(body).not.toContain("강제 적용");
+    expect(body).not.toContain("켜 보세요");
+    expect(body).not.toContain("§95② 단서");
+  });
+
+  it("보유 2년 미만 — 시행령이 아직 없어 어떻게 계산했는지 말한다", () => {
+    expect(bodyOf("multi-heavy-short-hold")).toContain(
+      "보유 2년 미만인 집도 낮은 가산을 쓸 수 있는지는 시행령이 정합니다. 아직 정해지지 않아(2026-12-27 확인) 본래 가산과 단기세율 가운데 세금이 큰 쪽으로 계산했습니다.",
+    );
+  });
+
+  it("2028년 안내 — 지금 식이라 실제 세액과 다를 수 있다고 말한다", () => {
+    expect(bodyOf("long-term-reform-2028")).toContain("아직 지금 식으로 계산하므로 실제 세액과 다를 수 있습니다.");
+  });
+
+  it("2,500만원 공제 — 한 해에 한 번이라고 말한다", () => {
+    expect(bodyOf("long-residence-deduction")).toContain("기본공제는 한 해에 한 번, 그 해에 판 부동산 전체에 대해 뺍니다.");
   });
 });

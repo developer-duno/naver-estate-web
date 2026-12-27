@@ -847,13 +847,13 @@ def test_action_words_tell_owner_what_they_can_do():
         assert "로그" not in line, f"{kind}: 개발자용 행동이 남아 있다 — {line}"
 
 
-def test_policy_news_stale_points_to_other_machine():
-    """새 소식 받기가 멈췄을 때만 맥미니를 보라고 한다 — 다른 일의 안내는 글자까지 옛 그대로."""
-    old = ("→ 작업이 멈춘 채로 있어요. 손님 화면은 그대로 보입니다.\n"
-           "   서버를 다시 켜야 할 수 있으니 아침에 Claude 에게 알려주세요.")
+def test_stale_words_point_to_mac_and_news_has_own_words():
+    """멈춘 일은 모두 맥미니를 보라고 한다(세션 584) — 새 소식만 소식이라는 말을 넣은 글."""
+    common = ("→ 작업이 멈춘 채로 있어요. 손님 화면은 그대로 보입니다.\n"
+           "   예약 일을 하는 컴퓨터(맥미니)를 봐야 할 수 있으니 아침에 Claude 에게 알려주세요.")
     others = set(JOB_WORDS) - {"policy_news", "billing_charge"}
     assert len(others) > 20
-    assert {action_words_for_job_type("crawl_stale", j) for j in others | {None}} == {old}
+    assert {action_words_for_job_type("crawl_stale", j) for j in others | {None}} == {common}
 
     mine = action_words_for_job_type("crawl_stale", "policy_news")
     assert "맥미니" in mine and "Claude 에게 알려주세요" in mine and "서버를" not in mine

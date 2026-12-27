@@ -1,43 +1,15 @@
 /**
- * 면적별 시세(B27) 화면 회귀 — 세션 474 PR 5. 매물 상세 단지 카드·비교 그래프·면적 묶음 도우미(옛 대시보드 부분은 세션 583 에 화면과 함께 뺐다)
+ * 면적별 시세(B27) 화면 회귀 — 세션 474 PR 5. 매물 상세 단지 카드·면적 묶음 도우미(옛 대시보드 부분은 세션 583 에 화면과 함께 뺐다)
  *
  * 픽스처 = 단지 6139(자연, 대전 유성 궁동) 운영 실측: 대표 59㎡(116세대) 중위 1억 7,200만(3건) ·
  * 84㎡ 2억 2,000만(1건) · 42㎡ 거래 없음 · 59㎡ 전세 시세 없음 · 시군구 전세가율 71.2%.
  * 실행: npx vitest run src/components/complex/__tests__/AreaPriceB27.test.tsx
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
-import { TestQueryProvider } from "@/test-setup";
+import { describe, it, expect } from "vitest";
+import { render, screen } from "@testing-library/react";
 import InfoCards from "@/components/article/InfoCards";
-import CompareCharts from "@/components/CompareCharts";
 import { areaGroupOf, areaGroupRange, sameAreaFilters } from "@/lib/area-group";
 import type { AreaPrice, AreaTrade, Article, Complex } from "@/types";
-
-// 차트 선 이름(범례)만 글자로 보이게 — Recharts 는 jsdom 에서 그려지지 않는다
-vi.mock("recharts", () => ({
-  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  ComposedChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Line: ({ name }: { name?: string }) => (name ? <div data-testid="line-name">{name}</div> : null),
-  // 범위 띠·거래 점도 범례 이름이 있으면 같은 자리에(세션 489 B29 — 정부 실거래는 선 대신 띠 + 점)
-  Area: ({ name }: { name?: string }) => (name ? <div data-testid="line-name">{name}</div> : null),
-  Scatter: ({ name }: { name?: string }) => (name ? <div data-testid="line-name">{name}</div> : null),
-  BarChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Bar: () => null,
-  Cell: () => null,
-  LabelList: () => null,
-  XAxis: () => null,
-  YAxis: () => null,
-  CartesianGrid: () => null,
-  Tooltip: () => null,
-  Legend: () => null,
-}));
-
-const mockGetPriceHistory = vi.fn();
-vi.mock("@/lib/api", () => ({
-  getPriceHistory: (...args: unknown[]) => mockGetPriceHistory(...args),
-  getPriceStats: vi.fn().mockResolvedValue({ complex_no: "X", total_articles: 0, by_area: [], by_floor: [] }),
-  getPyeongDetails: vi.fn().mockResolvedValue({ pyeong_details: [] }),
-}));
 
 /** 옛 화면(중위)용 출처 — 화면은 더 이상 읽지 않는다(세션 489 PR b2 G) */
 const OLD_SOURCE =
@@ -153,27 +125,5 @@ describe("InfoCards 옛 값 표시 (보완 F2 → 세션 489 B29 A')", () => {
       />,
     );
     expect(screen.getByText("— (최근 거래 없음)")).toBeInTheDocument();
-  });
-});
-
-describe("CompareCharts 계열 이름 (보완 F5)", () => {
-  beforeEach(() => {
-    mockGetPriceHistory.mockReset();
-  });
-
-  it("그 단지 그래프 면적을 붙인다 — '자연 (59㎡)' · 면적 모르면 '(면적 섞임)'", async () => {
-    mockGetPriceHistory.mockImplementation((no: string) => Promise.resolve({
-      complex_no: no,
-      area_m2: no === "6139" ? 59 : null,
-      items: [{ trade_type: "A1", trade_type_label: "매매", price_upper: 1, price_lower: 1, price_avg: 1, base_month: "202605" }],
-    }));
-    render(
-      <CompareCharts complexes={[{ complex_no: "6139", complex_name: "자연" }, { complex_no: "9", complex_name: "옛단지" }]} expandAll />,
-      { wrapper: TestQueryProvider },
-    );
-    await waitFor(() => {
-      const names = screen.getAllByTestId("line-name").map((el) => el.textContent);
-      expect(names).toEqual(expect.arrayContaining(["자연 (59㎡) 매매", "옛단지 (면적 섞임) 매매"]));
-    });
   });
 });

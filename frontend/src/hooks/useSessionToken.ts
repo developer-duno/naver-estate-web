@@ -12,7 +12,6 @@ import { createClient } from "@/lib/supabase";
  * 1시간 넘게 열어둔 뒤의 React Query 재조회가 만료 토큰으로 나가 401 → 승인 중개사에게
  * "승인 필요" 잠금 카드가 뜬다(세션 395 사후검증 CONFIRMED).
  *
- * useExport·useCrawlAction 은 각자 내부에서 독립 getSession() 호출 유지.
  * 단지 화면은 토큰을 쓰지 않는다(세션 583 — getPublicComplex).
  */
 export function useSessionToken(): {

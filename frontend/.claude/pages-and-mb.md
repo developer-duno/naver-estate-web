@@ -34,6 +34,13 @@
 | `/checklist` | `PARTY_TYPES`(audience party) 로 카드 생성 | 계약 체크 목록 모음 장(세션 514) · 서버 정적 · 카드 4장(세션 516: 세입자·집주인·매수인·매도인) · 맨 아래 중개사용 `/broker` 줄(세션 516 — 매매가 생겨 허브로) · 들어오는 문 = 홈 「계산기 모음」 카드(`HomeToolCards`) · `/broker/jeonse` 머리 링크 · 사이트맵·llms.txt (헤더 메뉴 없음) |
 | `/checklist/[type]` | `lib/broker/party-checklists.ts`(세입자 `jeonse-tenant` 15 · 집주인 `jeonse-landlord` 10) + `lib/broker/sale-checklists.ts`(세션 516: 매수인 `sale-buyer` 13 · 매도인 `sale-seller` 9 · 매수인 `sale-buyer.loan-calc` 은 근거 없이 단지 찾기 링크만 — 근거 줄을 그리지 않음 · 대출 비율·금리·상담 문구 0) + `lib/broker/wolse-checklists.ts`(세션 517: 세입자 `wolse-tenant` 19 · 집주인 `wolse-landlord` 12 · 전세와 같은 항목은 글자 그대로 복사하고 시험이 짝을 대조 · 「사는 동안 — 월세」 단계 · 전환 상한은 법 글자 그대로 · 세액공제 항목 숫자 0) · h1 꼴 「… 체크리스트 — ○○용」(세션 516 · 레지스트리는 `checklists.ts` · 조문 주소 = `lib/broker/law-urls.ts`) | `/broker/[type]` 와 같은 꼴(`generateStaticParams` = `PARTY_TYPES` · `dynamicParams = false` · `getChecklist(type, "party")`) · 체크 = 같은 `broker_deals_v1` · 부품 `DealChecklist single`(거래 고르기·새 거래·계약일 없이 비우기만 · 알림 「체크 M개를 지웠습니다.」) |
 
+### 부동산 새 소식 (/news) — 세션 582 (#966 서버 · #967 화면)
+| 페이지 | 자료 | 비고 |
+|--------|------|------|
+| `/news` | `GET /api/news`(`backend/routers/news.py` · 표 `policy_news` · 맥미니가 하루 네 번 받음 = `.claude/rules/infra-scheduler.md`) + `lib/news/details.ts` | 정부가 낸 제목·기관·날짜·원문 링크만 저절로 실린다 · 「내용 정리」가 붙은 글은 우리 장으로, 나머지는 정부 원문으로 |
+| `/news/[id]` | `lib/news/details.ts`(손으로 관리 · 정부 원문을 읽은 뒤에만 추가 · `checkedAt` 이 사이트맵 날짜) | 정리 글이 없는 번호는 404 · 단계가 끝나면(예고 → 확정) 글을 고친다(날짜 = 메모리 달력) |
+| 홈 카드 세 장 | `components/home/HomeNews.tsx` | 대출 계산기 바로 아래(사장님 승인 2026-12-27) |
+
 ### 인증·관리·마케팅·블로그
 | 페이지 | API 호출 | 백엔드 라우터 |
 |--------|---------|-------------|

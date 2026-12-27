@@ -132,6 +132,18 @@ def test_공지_게시판이_막힌_회차는_다시_읽은_것으로_치지_않
     assert read == [0, 1, 0]        # 막힘 → 열린 첫 회차에 읽음 → 그날은 더 안 읽음
 
 
+def test_열린_회차_뒤에_막혔다_다시_열려도_그날은_또_읽지_않는다(db, telegram):
+    """바로 앞 회차가 아니라 그날 회차 전부를 본다."""
+    seed(db)
+    seed(db, "molit-notice-7", agency="국토교통부", title=BIG, published_on=DAY, notice_no="국토교통부공고 제2026-1호")
+    read = []
+    for hour, broken in enumerate((None, {"molit-notice": "답이 늦음"}, None)):
+        f = FakeBoards({"molit-notice": [(7, BIG, DAY)]}, broken)
+        svc.run_policy_news(fetcher=f, now=NOW + timedelta(hours=hour))
+        read.append(sum("DTL.jsp" in u for u in f.asked))
+    assert read == [1, 0, 0]
+
+
 def test_표에_지역이_있는_공고는_못_읽었다고_세지_않는다(db, telegram):
     seed(db, "molit-notice-7", agency="국토교통부", title=BIG, published_on=DAY, area="서울특별시 용산구")
     f = FakeBoards({"molit-notice": [(7, BIG, DAY)]})

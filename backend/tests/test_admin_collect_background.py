@@ -182,7 +182,7 @@ def test_b2_kapt_costs_button_409_while_kapt_match_running(client, db):
     뮤테이션: collect.py 의 kapt-costs ↔ kapt_match 확인을 지우면 200 이 되어 FAIL.
     """
     _admin(db, "bg7")
-    _running_job(db, "kapt_match", 1)  # 매칭 임계 8h 안 — 살아 있는 회차
+    _running_job(db, "kapt_match", 1)  # 매칭 임계 12h 안 — 살아 있는 회차
     called = []
     with patch.object(collect_mod, "_get_collector", return_value=lambda: called.append(1)):
         res = client.post("/api/admin/collect/kapt-costs", headers=_auth("bg7"))
@@ -262,7 +262,7 @@ def test_b2_stale_or_other_running_rows_do_not_block(client, db):
     _admin(db, "bg6")
     _running_job(db, "kapt_costs", 4)  # 임계 3h 초과 — 유령
     _running_job(db, "air_quality", 0.1)  # 다른 수집기
-    _running_job(db, "kapt_match", 9)  # 매칭 임계 8h 초과 — 유령(세션 426 매칭 확인도 유령은 안 센다)
+    _running_job(db, "kapt_match", 13)  # 매칭 임계 12h 초과 — 유령(세션 426 매칭 확인도 유령은 안 센다)
     with patch.object(collect_mod, "_get_collector", return_value=lambda: None):
         res = client.post("/api/admin/collect/kapt-costs", headers=_auth("bg6"))
         _join_collector("kapt-costs")

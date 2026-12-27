@@ -5,7 +5,7 @@
   collect_kapt_costs()    매칭된 단지의 월별 관리비 수집 → kapt_management_costs
 
 매칭 3중 게이트 (보수 원칙 — 오매칭은 "남의 단지 관리비"를 보여주는 치명적 결함):
-  ① 법정동 일치   kapt bjdCode(10자리) == complexes.cortar_no
+  ① 법정동 일치   kapt bjdCode == complexes.cortar_no (읍·면은 리 두 자리를 빼고 — `_town_key`)
   ② 이름 유사도   분류 꼬리표(주상복합·도시형·민간임대…) 제거 후 difflib ratio,
                   같은 법정동 최고점 1개만, 최고점 동률이 둘 이상이면 탈락
   ③ 세대수 근사   양쪽 세대수 보유 시 |차이|/max <= 0.15 (임계 0.6),
@@ -98,7 +98,7 @@ _COST_LAG_MONTHS = 3
 _COST_MONTH_TRIES = 3
 
 # 매칭 진행 로그 주기(단지 수). 매칭 확정분마다 basis 1콜(K-apt 1.5초 간격, 세션 425)이
-# 나가 전체(약 1.5만 건)가 약 6시간 돈다. 저장은 단지마다 커밋한다(세션 456 — 200건 묶음 커밋은
+# 나가 전체(약 1.8만 건)가 약 7.5시간 돈다. 저장은 단지마다 커밋한다(세션 456 — 200건 묶음 커밋은
 # 그 사이 basis 호출 동안 트랜잭션을 쥐었다). upsert 라 재실행이 안전해 부분 저장에 부작용이 없다.
 _MATCH_PROGRESS_EVERY = 200
 
@@ -423,6 +423,19 @@ def household_within_tolerance(ours: int | None, theirs: int | None) -> bool | N
     if not ours or not theirs or ours <= 0 or theirs <= 0:
         return None
     return abs(ours - theirs) / max(ours, theirs) <= _HOUSEHOLD_TOLERANCE
+
+
+def approve_year_conflicts(ours: str | None, theirs: str | None, ratio: float) -> bool:
+    """이름이 덜 닮은 짝(0.85 미만)의 준공 연도가 2년 이상 다르면 True — 남의 단지다.
+
+    한쪽이라도 연도를 모르면("00000000" 같은 채움값 포함) False(판단하지 않는다). 세대수가 우연히 비슷한 남의 단지를 잡는다:
+    당진송산청광(299세대·2016) ↔ 당진 송산 세안(290세대·1993)이 앞 게이트를 다 지났다(2026-12-27 실측).
+    같은 날 기존 연결 표본 33곳(0.85 미만)은 연도 차이가 모두 0 이었다.
+    """
+    a, b = str(ours or "").strip()[:4], str(theirs or "").strip()[:4]
+    if ratio >= _NAME_RATIO_MIN_NO_HOUSEHOLD or not (a.isdigit() and b.isdigit()):
+        return False
+    return all(1930 <= int(y) <= 2100 for y in (a, b)) and abs(int(a) - int(b)) > 1
 
 
 def strict_name_gate_passes(ours: str | None, theirs: str | None, ratio: float) -> bool:
@@ -770,6 +783,16 @@ def _wait_for_costs_round() -> bool:
     return True
 
 
+def _town_key(code: str | None) -> str:
+    """법정동코드를 동·읍·면까지만 남긴다 — 끝 두 자리(리)를 00 으로.
+
+    K-apt 는 읍·면 단지에 리 코드까지 적는데(천상리 …25) 우리 `cortar_no` 는 읍·면(…00)까지만 있다.
+    열 자리를 그대로 견주면 읍·면 단지가 하나도 안 붙는다(2026-12-27 실측 0/3,343). 도시의 동은
+    원래 00 이라 달라지지 않는다. 리가 다른 남의 단지는 이름·세대수 게이트가 거른다.
+    """
+    return (code or "").strip()[:8] + "00"
+
+
 def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
     """K-apt 단지 목록 ↔ 우리 단지 매칭 (월 1회).
 
@@ -810,7 +833,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
             bjd = (row.get("bjdCode") or "").strip()[:10]
             if len(bjd) != 10:
                 continue
-            by_bjd.setdefault(bjd, []).append(row)
+            by_bjd.setdefault(_town_key(bjd), []).append(row)
 
         # ⚠ ORM 객체가 아니라 **열 값 묶음(Row)** 으로 받는다 — 아래에서 단지마다 커밋하는데,
         # 세션이 expire_on_commit 이라 ORM 객체면 커밋 뒤 첫 속성 접근이 SELECT 를 다시 날려
@@ -821,6 +844,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
                 Complex.complex_name,
                 Complex.cortar_no,
                 Complex.total_household_count,
+                Complex.use_approve_ymd,
             )
             .filter(
                 Complex.real_estate_type_code.in_(("APT", "JGC")),
@@ -843,7 +867,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
         proposals: list[tuple] = []   # (cpx, cand, ratio)
         skipped = 0
         for cpx in targets:
-            candidates = by_bjd.get((cpx.cortar_no or "").strip()[:10])
+            candidates = by_bjd.get(_town_key(cpx.cortar_no))
             if not candidates:
                 skipped += 1
                 continue
@@ -937,6 +961,15 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
                     "[kapt_match] 세대수 게이트 탈락: %s(%s) 우리 %s vs kapt %s(%s)",
                     cpx.complex_no, cpx.complex_name,
                     cpx.total_household_count, household, cand.get("kaptName"),
+                )
+                skipped += 1
+                continue
+
+            used = (basis or {}).get("kaptUsedate")
+            if approve_year_conflicts(cpx.use_approve_ymd, used, ratio):
+                logger.info(
+                    "[kapt_match] 준공 연도 게이트 탈락: %s(%s) 우리 %s vs kapt %s(%s)",
+                    cpx.complex_no, cpx.complex_name, cpx.use_approve_ymd, used, cand.get("kaptName"),
                 )
                 skipped += 1
                 continue
@@ -1361,7 +1394,7 @@ def collect_kapt_costs(batch_size: int = 500, scheduler_job_id: str = "kapt_cost
     # 관리비 단지 연결(kapt_match)이 돌고 있으면 이번 회차는 건너뛴다(세션 426) — 모든 관리비
     # 회차·관리자 버튼에 똑같이. 이유: ① 같은 프로세스가 K-apt 호출 간격(1.5초)을 나눠 써서
     # 둘 다 느려지고 ② 매칭은 짝이 바뀐 단지의 관리비 행을 정리(삭제)하므로, 그 사이 받은 행이
-    # 지워지거나 행 잠금으로 서로 기다린다. 매월 21일 14:50 매칭(약 6.1시간 + 꼬리)이 21:00 회차와
+    # 지워지거나 행 잠금으로 서로 기다린다. 매월 21일 14:50 매칭(약 7.5시간 + 꼬리)이 21:00 회차와
     # 겹치는 자리라 21일 저녁 회차는 대개 건너뛴다(매칭이 21:00 전에 끝난 날만 평소대로 돈다).
     # 관리자 버튼은 routers/admin/collect.py 가 같은 조건으로 먼저 409 를 돌려준다.
     if (

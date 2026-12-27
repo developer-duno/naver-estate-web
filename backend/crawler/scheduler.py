@@ -485,7 +485,7 @@ def create_scheduler() -> BackgroundScheduler:
     # F-3. K-apt 관리비 연동 (V051) — 매칭 월 1회 + 관리비 매일.
     #      06:20 = 매월15일 06:30 official_price·일요일 06:40 api_version_probe 와
     #      겹치지 않는 빈 슬롯. 네이버 API 0건이라 IP 차단 무관(data.go.kr 전용).
-    #      매칭 21일 14:50 — 1.5초 간격(세션 425)이면 약 6.1시간이라 06:20·12:40 관리비 회차가
+    #      매칭 21일 14:50 — 1.5초 간격(세션 425)이면 약 7.5시간이라 06:20·12:40 관리비 회차가
     #      끝난 뒤 혼자 돌게 옮겼다(사장님 결정 2026-10-01, 옛 06:10).
     if KAPT_ENABLED:
         from crawler.service_kapt import collect_kapt_costs, match_kapt_complexes
@@ -537,7 +537,7 @@ def create_scheduler() -> BackgroundScheduler:
         #   겹침: 다른 정기 K-apt 잡은 21:00 에 없고, 기존 행 재수집 스크립트(recollect_kapt_5ops.py)는
         #   20:30 이후 시작을 거부하고 20:45 에 멈춘다(이 스크립트는 crawl_jobs 행이 없어 이 회차가 못 보므로
         #   스크립트가 먼저 비켜 준다). 길면 약 23:30 에 끝나 01:30~ 밤 배치 창과 안 겹친다.
-        #   매월 21일 14:50 매칭(약 6.1시간 + 꼬리)이 21:00 넘어 돌면 collect_kapt_costs 의
+        #   매월 21일 14:50 매칭(약 7.5시간 + 꼬리)이 21:00 넘어 돌면 collect_kapt_costs 의
         #   match_running 가드가 이 회차를 건너뛴다 — 21일 저녁 회차는 대개 건너뛴다.
         scheduler.add_job(
             collect_kapt_costs,

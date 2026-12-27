@@ -115,7 +115,7 @@ export const CRAWL_JOB_LABELS: Record<string, { label: string; desc: string }> =
   },
   kapt_match: {
     label: "관리비 단지 연결하기",
-    desc: "국토부 K-apt 전국 단지 목록과 우리 단지를 대조해 연결 (매월 21일, 최대 8시간)",
+    desc: "국토부 K-apt 전국 단지 목록과 우리 단지를 대조해 연결 (매월 21일, 최대 12시간)",
   },
   kapt_costs: {
     label: "단지 관리비 받기",

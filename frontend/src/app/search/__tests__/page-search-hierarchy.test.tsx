@@ -5,7 +5,6 @@
  * - 모바일 FilterBarMobileSheet 트리거 (PR 4 단계 5 임베드 가드)
  * - 지역 선택 H2 (hasSearchParams=false 시)
  *
- * complex/[no]/__tests__/page-hierarchy.test.tsx 답습 (PR 3a + PR 3b 단계 6 답습).
  * 실행: npx vitest run src/app/search/__tests__/page-search-hierarchy.test.tsx
  */
 import { describe, it, expect, vi } from "vitest";

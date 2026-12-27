@@ -2,6 +2,7 @@
  * 「이 단지는」 상자(세션 583) — K-apt 기본정보 여섯 칸. 값이 없는 칸은 안 나오고, 새 다섯 칸이 모두 비면 상자가 없다.
  * 실행: npx vitest run src/components/complex/consumer/__tests__/AboutSection.test.tsx
  */
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import type { KaptInfo } from "@/types";
@@ -101,12 +102,65 @@ describe("한 달 관리비 자세히 보기", () => {
     expect(cells()).toHaveLength(6);
   });
 
+  // 한 세대 5만원 단지 — 1% 가 500원이라 「개별이 1천 원 넘게 다름」보다 먼저 걸린다
+  const SMALL = { total_cost: 10_000_000, common_cost: 4_000_000, individual_cost: 6_000_000, cost_per_household: 50_000 };
+
   it.each([
     ["한 달 관리비와 딱 1천 원 차이", { cost_per_household: 189_000 }],
-    ["공용+개별이 합계와 딱 1% 차이", { individual_cost: 22_620_000 }],
+    ["공용+개별이 합계와 딱 1% 차이", { ...SMALL, individual_cost: 5_900_000 }],
+    ["보이는 개별과 실제 개별이 딱 1천 원 차이", { individual_cost: 22_800_000 }],
   ] as [string, Partial<KaptInfo>][])("%s → 그린다(경계)", (_name, o) => {
     view({ ...COST, ...o });
     expect(details()).not.toBeNull();
+  });
+
+  it.each([
+    ["공용+개별이 합계보다 1% 넘게 적음(한 세대로는 500원 차이)", { ...SMALL, individual_cost: 5_899_999 }],
+    ["보이는 개별과 실제 개별이 1천 원 넘게 다름(합계와는 1% 안)", { individual_cost: 22_799_800 }],
+    // 한 세대로 나누면 공용 −1만 · 개별 20만 — 더하면 합계와 딱 맞지만 음수가 찍힌다
+    ["공용이 음수", { common_cost: -2_000_000, individual_cost: 40_000_000 }],
+    ["개별이 음수", { common_cost: 40_000_000, individual_cost: -2_000_000 }],
+    ["개별이 0", { common_cost: 38_000_000, individual_cost: 0 }],
+    ["공용이 0.1만원도 안 됨(0만원으로 찍힘)", { common_cost: 80_000, individual_cost: 37_920_000 }],
+  ] as [string, Partial<KaptInfo>][])("%s → 안 그린다", (_name, o) => {
+    view({ ...COST, ...o });
+    expect(details()).toBeNull();
+  });
+
+  /** 화면에 찍힌 세 숫자(천 원 단위 정수로) — 상자가 없으면 빈 배열 */
+  const shown = (o: Partial<KaptInfo>) =>
+    [...renderToStaticMarkup(<AboutSection kapt={{ ...KAPT, ...ABOUT, ...COST, ...o }} />).matchAll(/<dd[^>]*>([\d.,]+)만원<\/dd>/g)]
+      .map((m) => Math.round(Number(m[1].replace(/,/g, "")) * 10));
+
+  it("따로 반올림하면 안 맞는 단지도 두 줄의 합이 합계와 같다 — 11.9 + 15.1 = 27", () => {
+    // 한 세대 공용 119,400원 + 개별 150,400원 = 269,800원(따로 반올림하면 11.9 + 15 = 26.9 ≠ 27)
+    view({ ...COST, common_cost: 23_880_000, individual_cost: 30_080_000, total_cost: 53_960_000, cost_per_household: 269_800 });
+    expect(within(details()!).getAllByRole("definition", { hidden: true }).map((d) => d.textContent)).toEqual(["11.9만원", "15.1만원", "27만원"]);
+  });
+
+  it("공용도 버림이 아니라 반올림 — 한 세대 75,600원 → 7.6만원", () => {
+    expect(shown({ common_cost: 15_120_000, individual_cost: 22_880_000 })).toEqual([76, 114, 190]);
+  });
+
+  it("무작위 1,000단지(씨앗 고정) — 보이는 공용 + 보이는 개별 = 보이는 합계, 합계는 한 달 관리비와 같은 값", () => {
+    let seed = 583;
+    const rand = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    let drawn = 0;
+    let wouldMiss = 0;
+    for (let i = 0; i < 1000; i++) {
+      const n = 50 + Math.floor(rand() * 5000);
+      const common = Math.floor(n * (30_000 + rand() * 200_000));
+      const individual = Math.floor(n * (30_000 + rand() * 300_000));
+      const perHome = Math.round((common + individual) / n);
+      const got = shown({ household_count: n, common_cost: common, individual_cost: individual, total_cost: common + individual, cost_per_household: perHome });
+      if (got.length === 0) continue;
+      drawn += 1;
+      expect(got[0] + got[1], `${n}세대 ${common}+${individual}`).toBe(got[2]);
+      expect(Math.abs(got[2] * 1000 - perHome)).toBeLessThanOrEqual(500);
+      if (Number((common / n / 1000).toFixed(0)) + Number((individual / n / 1000).toFixed(0)) !== got[2]) wouldMiss += 1;
+    }
+    expect(drawn).toBe(1000); // 셈이 맞는 자료는 하나도 숨기지 않는다
+    expect(wouldMiss).toBeGreaterThan(150); // 옛 방식이면 어긋났을 단지가 실제로 섞여 있다
   });
 });
 

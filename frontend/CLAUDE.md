@@ -58,7 +58,6 @@ frontend/src/
 ### 4. 컴포넌트 메모이제이션
 - `ArticleTable`, `ComplexRow`: `memo()` 적용
 - `FilterBar`: `memo()` + useReducer, debounce 500ms (입력), immediate (셀렉트/체크박스)
-- `PriceHistoryChart`: `dynamic(() => import(...), { ssr: false })` 동적 임포트
 
 ### 5. 관리자 화면 공통 래퍼
 - `/admin` 영역에 새 카드형 UI (헤더 + 본문 구조) 추가 시 **반드시 `AdminCard` 컴포넌트 사용**

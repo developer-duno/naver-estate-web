@@ -79,7 +79,7 @@ naver-estate-web/
 | **CLAUDE.md** | 진입점 (비즈니스 모델·기술 스택·아키텍처·데이터흐름·환경변수·테스트 현황·항상 로드 6) |
 | **CONTRIBUTING.md** | pre-commit hook (GATE 10 mdx-jsx + 광고법, husky v9, --no-verify 금지) |
 
-## 대표 데이터 흐름 (사용자 검색 → 단지 클릭 → 실거래가 수집)
+## 대표 데이터 흐름 (사용자 검색 → 단지 클릭)
 
 ```
 [브라우저] /search?q=강남구
@@ -100,17 +100,9 @@ FE 응답 + React Query 캐시
   ↓
 [브라우저] 12 단지 결과 표시
   ↓ 사용자 단지 클릭 → /complex/120123456
-FE startLiveCrawl() + getArticles() + useQueries 병렬
-  ↓ POST /api/live/{no}/articles/start + GET /api/complexes/{no}/articles
-BE 실시간 매물 크롤 (10/20/30초 refetch) + DB articles 페이지네이션
-  ↓ 사용자 "실거래가 수집" 클릭
-FE usePriceCollect (5초 폴링, 3분 타임아웃 = 36회, IP 차단 방지)
-  ↓ POST /api/live/{no}/price-history/start-collect (24h TTL)
-BE crawler/service_price.py — Semaphore 3, on_demand throttle 2.0s
-  ↓ 네이버 API → ArticlePriceHistory upsert
-완료 시 cache.delete_by_prefix(price_history)
-  ↓ FE useQuery invalidate
-[브라우저] 추이 차트 + 가격 범위 표시
+FE 서버 렌더 loadSummary() + getPublicComplex() + 공개 자료 useQuery 병렬 (매물·크롤은 안 부름, 세션 583)
+  ↓ GET /api/complexes/{no} + /{official-prices,kapt,subway,neighborhood,public-price-history,region-trend}
+[브라우저] 단지 화면 (누구에게나 같은 화면)
 ```
 
 핵심 데이터 정합성 가드:

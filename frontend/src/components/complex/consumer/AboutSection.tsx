@@ -25,7 +25,7 @@ export function hasAboutCard(kapt: Kapt): kapt is KaptInfo {
   return !!kapt && Object.values(basisFacts(kapt)).some(Boolean);
 }
 
-/** 한 달 관리비 칸(한눈에 보기)과 이 상자 합계가 이만큼(원) 넘게 다르면 안 그린다 */
+/** 합계 ÷ 세대수와 한 달 관리비, 보이는 개별 사용료와 실제 값이 이만큼(원) 넘게 다르면 안 그린다 */
 const COST_GAP_WON = 1_000;
 /** 공용 + 개별이 합계와 이 비율 넘게 다르면 안 그린다 */
 const COST_SUM_GAP = 0.01;
@@ -33,19 +33,27 @@ const COST_SUM_GAP = 0.01;
 /**
  * 한 세대로 나눈 관리비 — 단지 전체 금액 ÷ 세대수(세션 583, 접힌 채 시작).
  * 한 화면에 어긋난 두 숫자가 나오지 않게, 값이 하나라도 없거나 서로 안 맞는 단지는 그리지 않는다.
- * 「한눈에 보기」의 한 달 관리비 = 서버가 준 cost_per_household(backend/services/public_pages.py monthly_total).
+ * 합계 = 「한눈에 보기」의 한 달 관리비와 같은 값(cost_per_household, backend/services/public_pages.py monthly_total).
+ * 개별 = 보이는 합계 − 보이는 공용 — 셋을 따로 반올림하면 네 곳 중 한 곳꼴로 두 줄의 합이 합계와 0.1만원 어긋난다.
  */
 function CostDetails({ kapt }: { kapt: KaptInfo }) {
   const n = kapt.household_count ?? 0;
   const month = formatCostMonth(kapt.cost_month);
-  if (!(n > 0) || !month || !kapt.total_cost || !kapt.common_cost || !kapt.individual_cost) return null;
-  if (kapt.cost_per_household == null || Math.abs(kapt.total_cost / n - kapt.cost_per_household) > COST_GAP_WON) return null;
-  if (Math.abs(kapt.common_cost + kapt.individual_cost - kapt.total_cost) > kapt.total_cost * COST_SUM_GAP) return null;
-  const won = (v: number) => `${(Math.round(v / n / 1000) / 10).toLocaleString()}만원`;
+  const { total_cost: totalCost, common_cost: commonCost, individual_cost: individualCost, cost_per_household: perHome } = kapt;
+  if (!(n > 0) || !month || totalCost == null || commonCost == null || individualCost == null || perHome == null) return null;
+  if (Math.abs(totalCost / n - perHome) > COST_GAP_WON) return null;
+  if (Math.abs(commonCost + individualCost - totalCost) > totalCost * COST_SUM_GAP) return null;
+  // 셈은 천 원(= 0.1만원) 단위 정수로 — 소수끼리 빼면 15.100000000000001 같은 값이 나온다
+  const total = Math.round(perHome / 1000);
+  const common = Math.round(commonCost / n / 1000);
+  const individual = total - common;
+  if (total <= 0 || common <= 0 || individual <= 0) return null;
+  if (Math.abs(individual * 1000 - individualCost / n) > COST_GAP_WON) return null;
+  const man = (thousands: number) => `${(thousands / 10).toLocaleString()}만원`;
   const rows = [
-    { label: "공용 관리비", note: "경비·청소·승강기처럼 함께 쓰는 돈", value: won(kapt.common_cost) },
-    { label: "개별 사용료", note: "난방·온수·전기·수도처럼 집마다 쓰는 돈", value: won(kapt.individual_cost) },
-    { label: "합계", note: `${n.toLocaleString()}세대 평균`, value: won(kapt.total_cost) },
+    { label: "공용 관리비", note: "경비·청소·승강기처럼 함께 쓰는 돈", value: man(common) },
+    { label: "개별 사용료", note: "난방·온수·전기·수도처럼 집마다 쓰는 돈", value: man(individual) },
+    { label: "합계", note: `${n.toLocaleString()}세대 평균`, value: man(total) },
   ];
   return (
     // 종이에는 펼친 것만, 접힘 표시(세모) 없이

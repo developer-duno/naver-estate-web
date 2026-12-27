@@ -116,6 +116,19 @@ describe("공개 래퍼 — 로그인 토큰 실어 보내기", () => {
   });
 });
 
+describe("getPublicComplex — 단지 화면용(세션 583)", () => {
+  it.each([["로그인", "tok-481"], ["비로그인", null]])("%s 이어도 토큰을 싣지 않는다", async (_who, token) => {
+    supa.token = token;
+    expect(await api.getPublicComplex("6139")).toMatchObject({ complex_no: "6139" });
+    expect(seen).toEqual({ detail: null });
+  });
+
+  it("서버 오류 + 직접 조회도 실패하면 삼키지 않고 던진다", async () => {
+    server.use(http.get(`${API}/api/complexes/6139`, () => HttpResponse.json({ detail: "장애" }, { status: 500 })));
+    await expect(api.getPublicComplex("6139")).rejects.toThrow("direct fallback");
+  });
+});
+
 describe("매물 래퍼 — 로그인 토큰 · 401 은 폴백 없이 전파 (세션 481 보완 F1)", () => {
   it("로그인이면 getArticleLive·getArticlePriceHistory 가 Authorization 을 싣는다", async () => {
     supa.token = "tok-481";

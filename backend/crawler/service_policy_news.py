@@ -5,9 +5,10 @@
 
 판정 (error-propagation 룰 5 — 못 받음은 「새 글 없음」이 아니다)
   * 한 곳이라도 받으면 completed + 못 받은 곳 사유, 전부 못 받으면 failed.
-  * 같은 게시판이 사흘 내리 안 열리면 텔레그램 한 번 — 지난 회차들의 crawl_jobs.error_message 로 센다(별도 표 없음).
+  * 같은 게시판을 사흘 내리 못 받으면(첫 쪽이 14일 넘게 묵은 것도 못 받은 것) 텔레그램 한 번 — 지난 회차들의 crawl_jobs.error_message 로 센다(별도 표 없음).
 알림
   * 큰 규제(게시일 3일 안) = 받은 회차에 바로 · 나머지 = 아침 회차(morning)에 묶어서.
+  * 게시일이 7일을 넘긴 밀린 글은 어느 쪽으로도 보내지 않고 표시만 찍는다(발송이 켜져 있을 때만).
   * 보낸 **뒤에** alerted_at 을 찍는다 → 못 보내면 다음 회차가 다시 보낸다.
   * 겹쳐 돌아도 두 번 안 간다 — 고르기·보내기·표시를 자물쇠(pg advisory lock) 하나 안에서 한다.
   * 표가 비어 있던 첫 회차는 보내지 않고 담은 글 전부에 표시만 한다(옛 글 30일치가 쏟아지지 않게).
@@ -34,7 +35,8 @@ logger = logging.getLogger(__name__)
 
 _JOB_TYPE = "policy_news"
 URGENT_DAYS = 3             # 게시일이 이보다 오래된 큰 규제는 아침 묶음으로
-BROKEN_DAYS = 3             # 같은 게시판이 이만큼 내리 안 열리면 알림
+OLD_DAYS = 7                # 게시일이 이보다 오래된 글은 알리지 않고 표시만 한다
+BROKEN_DAYS = 3             # 같은 게시판이 이만큼 내리 못 받으면 알림
 _KST = timezone(timedelta(hours=9))
 _LOCK_KEY = 582078          # 새 소식 알림 자물쇠 번호(이 앱 안에서만 안 겹치면 된다)
 _LOCK_TRIES = 6
@@ -149,10 +151,10 @@ def send_pending(urgent: bool, now: datetime, periods: dict[str, str] | None = N
     """아직 안 알린 글을 보내고 보낸 표시를 찍는다. 다 됐으면 None, 못 보냈으면 우리말 사유."""
     from db.database import SessionLocal
 
-    where = [PolicyNews.alerted_at.is_(None), PolicyNews.hidden.is_(False)]
+    oldest = _kst_day(now) - timedelta(days=URGENT_DAYS if urgent else OLD_DAYS)
+    where = [PolicyNews.alerted_at.is_(None), PolicyNews.hidden.is_(False), PolicyNews.published_on >= oldest]
     if urgent:
-        oldest = _kst_day(now) - timedelta(days=URGENT_DAYS)
-        where += [PolicyNews.is_big.is_(True), PolicyNews.published_on >= oldest]
+        where.append(PolicyNews.is_big.is_(True))
     with SessionLocal() as db:
         if not _take_lock(db):
             return "다른 회차가 알림을 보내는 중이라 다음 회차에 보내요"
@@ -176,9 +178,26 @@ def send_pending(urgent: bool, now: datetime, periods: dict[str, str] | None = N
     return None
 
 
+def _mark_old(now: datetime) -> None:
+    """밀린 옛 글(게시일이 7일 넘음)은 보내지 않고 알린 것으로만 찍는다. 발송이 꺼져 있으면 아무것도 안 한다."""
+    from db.database import SessionLocal
+
+    if not alert.send_enabled():
+        return
+    with SessionLocal() as db:
+        done = db.execute(update(PolicyNews).where(
+            PolicyNews.alerted_at.is_(None), PolicyNews.hidden.is_(False),
+            PolicyNews.published_on < _kst_day(now) - timedelta(days=OLD_DAYS),
+        ).values(alerted_at=now))
+        db.commit()
+        if done.rowcount:
+            logger.info("[policy_news] 7일 넘은 글 %d건 — 보내지 않고 표시만 찍음", done.rowcount)
+
+
 def _alert_words(morning: bool, now: datetime, periods: dict[str, str]) -> list[str]:
     """알림 단계 — 여기서 나는 문제는 받은 자료를 무르지 않는다(사유만 남기고 다음 회차가 다시 보낸다)."""
     try:
+        _mark_old(now)
         reasons = [send_pending(True, now, periods)]
         if morning:
             reasons.append(send_pending(False, now, periods))
@@ -189,7 +208,7 @@ def _alert_words(morning: bool, now: datetime, periods: dict[str, str]) -> list[
 
 
 def _report_broken(broken: list[tuple[str, str]]) -> str | None:
-    """사흘 내리 안 열린 게시판 알림. 보냈을 때만 잡 사유에 남길 표시를 돌려준다(그 표시로 한 번만 보낸다)."""
+    """사흘 내리 못 받은 게시판 알림. 보냈을 때만 잡 사유에 남길 표시를 돌려준다(그 표시로 한 번만 보낸다)."""
     if not broken:
         return None
     if not alert.send_enabled():
@@ -228,11 +247,7 @@ def run_policy_news(
         past = _past_runs(db, job_id)
         db.commit()   # 게시판을 받는 동안 트랜잭션을 열어 두지 않는다
 
-        last = past[0][1] if past else ""
-        got = collect_posts(
-            fetcher, today, days, [tuple(s[:4]) for s in stored],
-            frozenset(b.label for b in BOARDS if b.label in last),
-        )
+        got = collect_posts(fetcher, today, days, [tuple(s[:4]) for s in stored])
         numbered = {s.id for s in stored if s.notice_no}
         for p in got.picked:
             if p.board == MOLIT_NOTICE and p.id not in numbered:

@@ -9,8 +9,8 @@ from __future__ import annotations
 import html
 import logging
 import re
+import threading
 import time
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
@@ -26,7 +26,9 @@ MAX_PAGES = 6               # 평소 한 게시판에서 넘기는 쪽 수(게�
 MAX_PAGES_FIRST = 30        # 7일보다 길게 받을 때(처음 한 번)
 DEFAULT_DAYS = 7
 MAX_DAYS = 30
-_TIMEOUT_S = 20
+_TIMEOUT_S = 20             # 연결·조각 하나를 기다리는 시간
+_TOTAL_S = 30               # 한 쪽을 다 받는 데 걸리는 전체 시간 — 조금씩 흘려 보내는 답도 여기서 끊는다
+STALE_DAYS = 14             # 첫 쪽의 가장 새 글이 이보다 묵으면 고장으로 본다(국세청이 9일 빈 적이 있다)
 _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
 _MOLIT = "https://www.molit.go.kr"
 
@@ -99,10 +101,12 @@ class BoardError(Exception):
 class Fetcher:
     """요청 하나마다 1.2초 쉬고 세는 받기 도구."""
 
-    def __init__(self, session: requests.Session | None = None, pause: float = PAGE_PAUSE_S):
+    def __init__(self, session: requests.Session | None = None, pause: float = PAGE_PAUSE_S,
+                 total: float = _TOTAL_S):
         self.session = session or requests.Session()
         self.session.headers["User-Agent"] = _UA
         self.pause = pause
+        self.total = total
         self.count = 0
 
     def get(self, url: str) -> tuple[str, str]:
@@ -111,7 +115,7 @@ class Fetcher:
             time.sleep(self.pause)
         self.count += 1
         try:
-            resp = self.session.get(url, timeout=_TIMEOUT_S)
+            resp = self._get_within(url)
         except requests.Timeout:
             raise BoardError("답이 늦음") from None
         except requests.RequestException as e:
@@ -121,6 +125,29 @@ class Fetcher:
             raise BoardError(f"응답 번호 {resp.status_code}")
         return resp.content.decode("utf-8", "replace"), resp.url
 
+    def _get_within(self, url: str) -> requests.Response:
+        """전체 시간 안에 다 받는다. requests 의 timeout 은 조각 사이 시간만 재서 흘려 보내는 답을 못 끊는다.
+
+        넘긴 요청의 스레드는 데몬이라 스크립트가 끝나면 같이 사라진다.
+        """
+        box: dict[str, requests.Response | Exception] = {}
+
+        def work():
+            try:
+                box["got"] = self.session.get(url, timeout=_TIMEOUT_S)
+            except Exception as e:  # noqa: BLE001 — 부른 쪽 스레드에서 다시 던진다
+                box["got"] = e
+
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        thread.join(self.total)
+        got = box.get("got")
+        if got is None:
+            raise BoardError(f"{self.total:g}초 안에 다 못 받음")
+        if isinstance(got, Exception):
+            raise got
+        return got
+
 
 _TAGS = re.compile(r"<!--.*?-->|<[^>]+>", re.S)
 _LINKS = re.compile(r"<a\b.*?</a>", re.S)
@@ -128,7 +155,8 @@ _DAY = re.compile(r"(20\d\d)[-./]\s?(\d\d)[-./]\s?(\d\d)")
 
 
 def _text(fragment: str) -> str:
-    return re.sub(r"\s+", " ", html.unescape(_TAGS.sub(" ", fragment))).strip()
+    # NUL 은 PostgreSQL 이 못 담아 그 회차의 저장이 통째로 실패한다 → 지운다
+    return re.sub(r"\s+", " ", html.unescape(_TAGS.sub(" ", fragment)).replace("\x00", "")).strip()
 
 
 def parse_list(board: Board, body: str) -> list[Post]:
@@ -152,12 +180,13 @@ def parse_list(board: Board, body: str) -> list[Post]:
 
 
 def fetch_board(
-    fetcher: Fetcher, board: Board, cutoff: date, max_pages: int,
-    all_known: Callable[[list[Post]], bool] = lambda posts: False,
+    fetcher: Fetcher, board: Board, today: date, cutoff: date, max_pages: int,
 ) -> tuple[list[Post], str | None, bool]:
     """첫 쪽부터 넘기며 cutoff 이후 글을 모은다 → (글들, 못 받은 사유 또는 None, 쪽 상한에 걸려 cutoff 까지 못 갔나).
 
-    멈추는 곳 = 그 쪽의 가장 새 글이 cutoff 보다 오래됨 · all_known(그 쪽의 글들) · max_pages.
+    멈추는 곳 = 그 쪽의 가장 새 글이 cutoff 보다 오래됨 · max_pages. 「이미 아는 글만 나온 쪽」에서는 멈추지 않는다 —
+    목록은 올라온 차례가 아니라 날짜순이라 같은 날 늦게 올라온 글이 뒤쪽에 끼어든다(세션 582 검사).
+    첫 쪽의 가장 새 글이 STALE_DAYS 보다 묵었으면 멈춘 게시판이라 실패로 친다.
     도중에 못 받으면 그때까지 받은 글과 사유를 함께 돌려준다.
     """
     posts: dict[str, Post] = {}
@@ -174,7 +203,11 @@ def fetch_board(
             return [p for p in posts.values() if p.published_on >= cutoff], str(e), False
         for p in found:
             posts.setdefault(p.id, p)
-        if max(p.published_on for p in found) < cutoff or all_known(found):
+        newest = max(p.published_on for p in found)
+        if page == 1 and (age := (today - newest).days) > STALE_DAYS:
+            kept = [p for p in posts.values() if p.published_on >= cutoff]
+            return kept, f"가장 새 글이 {age}일 전 것이라 목록이 멈춘 듯함", False
+        if newest < cutoff:
             break
     else:
         # 마지막 쪽이 기준일보다 오래된 글로 끝났으면 다 본 것이다
@@ -196,13 +229,8 @@ class Collected:
 def collect_posts(
     fetcher: Fetcher, today: date, days: int = DEFAULT_DAYS,
     stored: list[tuple[str, str, date, str]] | None = None,
-    recheck_boards: frozenset[str] = frozenset(),
 ) -> Collected:
-    """일곱 게시판 → 담을 글. stored = 이미 저장된 (id, 기관, 게시일, 제목).
-
-    표에는 고른 글만 있으므로 「이미 아는 글만 나온 쪽」 = 그 쪽에 담을 글이 하나 이상이고 전부 이미 아는 글.
-    recheck_boards(지난 회차에 도중까지만 본 게시판 이름)는 그 멈춤을 쓰지 않는다 — 뒤쪽에 못 본 글이 남아 있다.
-    """
+    """일곱 게시판 → 담을 글. stored = 이미 저장된 (id, 기관, 게시일, 제목) — 다른 기관이 낸 같은 글을 거르는 데 쓴다."""
     stored = stored or []
     stored_ids = {s[0] for s in stored}
     cutoff = today - timedelta(days=days)
@@ -212,13 +240,8 @@ def collect_posts(
         return any(same_post(p.agency, p.published_on, p.title, a, d, t) for _, a, d, t in stored)
 
     for board in BOARDS:
-        def all_known(found: list[Post], board: Board = board) -> bool:
-            mine = [p for p in found if pick(board.key, p.title)]
-            return bool(mine) and all(p.id in stored_ids or twin_stored(p) for p in mine)
-
-        stop = (lambda found: False) if board.label in recheck_boards else all_known
         max_pages = board.max_pages if days <= DEFAULT_DAYS else MAX_PAGES_FIRST
-        posts, error, short = fetch_board(fetcher, board, cutoff, max_pages, stop)
+        posts, error, short = fetch_board(fetcher, board, today, cutoff, max_pages)
         result.received += len(posts)
         if error:
             result.failures.append((board.label, error))
@@ -310,7 +333,7 @@ def _place_rows(body: str) -> list[list[str]]:
 
 
 def _span(kind: str, attrs: str) -> int:
-    m = re.search(kind + r'span="(\d+)"', attrs)
+    m = re.search(kind + r'span="(\d{1,3})"', attrs)
     return int(m[1]) if m else 1
 
 
@@ -346,7 +369,18 @@ def parse_notice_doc(body: str) -> tuple[str | None, str | None]:
 
 
 def fill_notice(fetcher: Fetcher, post: Post) -> None:
-    """담긴 국토부 공지 하나에 번호·지역·기간을 채운다. 못 읽은 칸은 비워 둔다(추측 금지)."""
+    """담긴 국토부 공지 하나에 번호·지역·기간을 채운다. 못 읽은 칸은 비워 둔다(추측 금지).
+
+    글 하나의 이상한 표가 회차 전체를 막지 않게, 읽다 난 예외는 여기서 끝내고 지역·기간만 비운다.
+    """
+    try:
+        _read_notice(fetcher, post)
+    except Exception:
+        logger.warning("[policy_news] 공지 덧붙임을 읽다 문제 — 비워 두고 넘어감 %s", post.id, exc_info=True)
+        post.area = post.period = None      # 이미 읽은 공고 번호는 맞는 값이라 남긴다
+
+
+def _read_notice(fetcher: Fetcher, post: Post) -> None:
     try:
         body, _ = fetcher.get(post.url)
     except BoardError as e:

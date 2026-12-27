@@ -2,7 +2,7 @@
 
 글을 만들고 보내는 일만 한다. 무엇을 언제 보낼지·보낸 표시는 crawler/service_policy_news.py.
 머리글은 승인된 시안대로 `[그집얼마 새 소식]` 이다 — 서버 고장 알림(`[서버 알림]`)과 다른 창구라 일부러 다르다.
-게시판이 사흘 내리 안 열린다는 알림만 서버 고장이라 `[서버 알림]` 을 쓴다.
+게시판에서 사흘 내리 새 글을 못 받는다는 알림만 서버 고장이라 `[서버 알림]` 을 쓴다.
 굵은 글씨·원문 주소는 entities 로 보낸다(~/.claude/shared/telegram-report-style.md).
 """
 
@@ -16,6 +16,7 @@ from datetime import date
 from services.telegram import send_telegram
 
 HEAD = "[그집얼마 새 소식]"
+MAX_TITLE = 200             # 이보다 긴 제목은 줄인다 — 한 건이 한 통을 넘겨 뒤 글까지 막지 않게(실제 최장 151자)
 MAX_UNITS = 4096            # 텔레그램 한 통 한도(UTF-16 단위)
 
 # 제목의 낱말 → 우리 화면(실제 있는 경로만 — tests/test_policy_news_alert.py 가 파일을 확인한다)
@@ -41,8 +42,10 @@ _WORD_TO_SCREENS: list[tuple[re.Pattern, tuple[str, ...]]] = [
     (re.compile(r"전세사기|임대차"), ("/checklist",)),
     (re.compile(r"중개보수|중개수수료"), ("/tools/brokerage-fee",)),
 ]
-_FULL_DAY = re.compile(r"(20\d\d)년\s*(\d{1,2})월\s*(\d{1,2})일\s*(?:부터|시행)")
-_SHORT_DAY = re.compile(r"[’'‘](\d\d)\.\s?(\d{1,2})\.\s?(\d{1,2})\.?\s?일?\s?(?:부터|시행)")
+# 「2027년 1월 1일 시행령 개정안」의 날짜는 시행일이 아니다
+_BEGIN = r"(?:부터|시행(?!\s?(?:령|규칙|세칙)))"
+_FULL_DAY = re.compile(r"(20\d\d)년\s*(\d{1,2})월\s*(\d{1,2})일\s*" + _BEGIN)
+_SHORT_DAY = re.compile(r"[’'‘](\d\d)\.\s?(\d{1,2})\.\s?(\d{1,2})\.?\s?일?\s?" + _BEGIN)
 
 
 def send_enabled() -> bool:
@@ -95,7 +98,8 @@ class _Letter:
 
 
 def _write_post(letter: _Letter, number: int, post, period: str | None) -> None:
-    letter.add("\n\n").add(f"{number}. {post.title}", type="bold")
+    title = post.title if len(post.title) <= MAX_TITLE else post.title[:MAX_TITLE - 1] + "…"
+    letter.add("\n\n").add(f"{number}. {title}", type="bold")
     begin = period or starts_on(post.title)
     if begin:
         letter.add(f"\n· 언제부터: {begin}")
@@ -141,10 +145,10 @@ def send_posts(posts: Sequence, urgent: bool, periods: dict[str, str] | None = N
 
 
 def broken_board_text(names: list[tuple[str, str]], days: int) -> str:
-    """게시판이 여러 날 내리 안 열릴 때 — (게시판 이름, 사유)."""
+    """게시판이 여러 날 내리 안 열리거나 멈춰 있을 때 — (게시판 이름, 사유)."""
     lines = "\n".join(f"- {label}: {reason}" for label, reason in names)
     return (
-        f"[서버 알림] 새 소식 게시판 {len(names)}곳이 {days}일 내리 안 열려요\n\n"
+        f"[서버 알림] 새 소식 게시판 {len(names)}곳에서 {days}일 내리 새 글을 못 받고 있어요\n\n"
         f"{lines}\n\n"
         "→ 이 기관의 새 소식이 빠지고 있어요. 다른 기관 소식은 그대로 들어와요.\n"
         "→ 게시판 주소나 모양이 바뀌었을 수 있으니 Claude 에게 알려주세요."

@@ -346,7 +346,7 @@ def main() -> int:
     results.append(("⑬-4 오류 알림 잠시 멈춤", msg, bad))
     oa._reset_for_tests()
 
-    # ── 14. policy_news_alert — 정부 새 소식(큰 규제 바로 · 아침 모음) + 게시판이 사흘 내리 안 열림 (세션 582) ──
+    # ── 14. policy_news_alert — 정부 새 소식(큰 규제 바로 · 아침 모음) + 게시판을 사흘 내리 못 받음 (세션 582) ──
     #
     # 앞 둘은 서버 고장이 아니라 소식이라 승인된 시안대로 머리글이 `[그집얼마 새 소식]` 이다.
     from datetime import date

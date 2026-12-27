@@ -10,7 +10,7 @@ from crawler import policy_news_alert as alert
 from crawler import service_policy_news as svc
 from crawler.plain_words import JOB_WORDS, UNKNOWN_ERROR_WORDS, explain_error
 from db.models import CrawlJob, PolicyNews
-from tests.test_policy_news_boards import FakeBoards, LongNotice, fixture, viewer
+from tests.test_policy_news_boards import FakeBoards, LateNotice, LongNotice, fixture, viewer
 
 NOW = datetime(2026, 12, 27, 0, 30, tzinfo=timezone.utc)     # 한국 12월 27일 09:30
 DAY = date(2026, 12, 26)
@@ -72,7 +72,7 @@ def test_담은_글과_잡_기록(db, telegram):
     assert p.url == "https://www.molit.go.kr/USR/BORD0201/m_69/DTL.jsp?id=N01_B&mode=view&idx=270858"
     assert news(db, "molit-notice-5") is None
     job = last_job(db)
-    assert (job.status, job.total_items, job.processed_items, job.error_message) == ("completed", 2, 1, None)
+    assert (job.status, job.total_items, job.processed_items, job.error_message) == ("completed", 9, 1, None)      # 준 글 2 + 게시판마다 무관한 최근 글 1
     assert job.completed_at is not None
     assert result["status"] == "completed"
     # 본문에서 읽은 기간은 바로 알림의 「언제부터」에 실린다
@@ -141,6 +141,61 @@ def test_사흘보다_오래된_큰_규제는_바로_보내지_않고_아침_묶
     assert news(db, "molit-notice-2").alerted_at is None
     run(rows, morning=True)
     assert telegram[1].startswith("[그집얼마 새 소식] 아침 모음 · 1건")
+
+
+def test_한국_새벽_회차도_한국_날짜로_사흘을_센다(db, telegram):
+    """한국 12월 27일 00:30·08:30 은 세계 표준시로 아직 26일이다."""
+    seed(db)
+    rows = {"molit-notice": [(1, BIG, date(2026, 12, 24)), (2, BIG, date(2026, 12, 23))]}
+    for now in (datetime(2026, 12, 26, 15, 30, tzinfo=timezone.utc), datetime(2026, 12, 26, 23, 30, tzinfo=timezone.utc)):
+        run(rows, now=now)
+        assert news(db, "molit-notice-1").alerted_at
+        assert news(db, "molit-notice-2").alerted_at is None      # 한국 날짜로 나흘 전
+    assert len(telegram) == 1
+
+
+def test_둘째_쪽에_늦게_끼어든_같은_날_글도_저장하고_바로_알린다(db, telegram):
+    seed(db)
+    for late in (False, True):
+        svc.run_policy_news(fetcher=LateNotice(late), now=NOW)
+    assert news(db, "molit-notice-21").alerted_at
+    assert len(telegram) == 2
+    assert "토지거래허가구역 조정 공고" in telegram[1]
+
+
+def test_7일_넘게_밀린_글은_보내지_않고_표시만(db, telegram, monkeypatch, caplog):
+    seed(db)
+    seed(db, "molit-press-1", title="여드레 된 주택 소식", published_on=date(2026, 12, 19), alerted_at=None)
+    seed(db, "molit-notice-2", title="여드레 된 큰 규제", published_on=date(2026, 12, 19), is_big=True, alerted_at=None)
+    seed(db, "molit-press-3", title="이레 된 주택 소식", published_on=date(2026, 12, 20), alerted_at=None)
+    seed(db, "molit-press-4", title="숨긴 주택 소식", published_on=date(2026, 12, 19), hidden=True, alerted_at=None)
+    ids = [f"molit-{i}" for i in ("press-1", "notice-2", "press-3", "press-4")]
+
+    monkeypatch.setenv("POLICY_NEWS_SEND", "false")
+    with caplog.at_level("INFO"):
+        run(morning=True)
+    assert [bool(news(db, i).alerted_at) for i in ids] == [False] * 4      # 꺼져 있으면 아무 표시도 안 한다
+    assert "이레 된 주택 소식" in caplog.text and "여드레" not in caplog.text      # 로그의 「보낼 글」도 켰을 때와 같다
+
+    monkeypatch.setenv("POLICY_NEWS_SEND", "true")
+    run()
+    assert telegram == []
+    assert [bool(news(db, i).alerted_at) for i in ids] == [True, True, False, False]
+    run(morning=True)
+    assert len(telegram) == 1
+    assert "이레 된 주택 소식" in telegram[0] and "여드레" not in telegram[0]
+
+
+def test_글_하나가_이상해도_나머지는_저장되고_알려진다(db, telegram):
+    seed(db)
+    docs = {"idx=1": fixture("detail-270858"), "id=1&num=1": viewer("a"),
+            "a.files/1.html": fixture("doc-270858").replace('colspan="3"', 'colspan="0"', 1)}
+    result = run({"molit-notice": [(1, BIG, DAY)], "molit-press": [(2, "주택\x00 통계", DAY), (3, "주택 " + "가" * 5000, DAY)]},
+                 docs=docs, morning=True)
+    assert (result["status"], result["error"], result["saved"]) == ("completed", None, 3)
+    assert news(db, "molit-press-2").title == "주택 통계"
+    assert news(db, "molit-notice-1").area is None
+    assert "2건" in telegram[1] and "주택 통계" in telegram[1]
 
 
 def test_못_보내면_표시를_안_찍고_다음_회차가_다시_보낸다(db, telegram):
@@ -242,11 +297,8 @@ def test_몇_곳만_못_받으면_completed_와_사유(db, telegram):
     assert result["saved"] == 1
 
 
-def test_쪽_상한에_걸리면_사유에_남고_다음_회차가_끝까지_다시_본다(db, telegram, monkeypatch):
+def test_쪽_상한에_걸리면_사유에_남는다(db, telegram):
     seed(db)
-    seen = []
-    real = svc.collect_posts
-    monkeypatch.setattr(svc, "collect_posts", lambda f, t, d, s, recheck: seen.append(recheck) or real(f, t, d, s, recheck))
     for ago in (3, 2, 1, 0):
         svc.run_policy_news(fetcher=LongNotice(per_day=99), now=NOW - timedelta(days=ago))
     job = last_job(db)
@@ -254,8 +306,7 @@ def test_쪽_상한에_걸리면_사유에_남고_다음_회차가_끝까지_다
     assert job.error_message == ("새 소식 게시판 2곳은 글이 많아 7일 치를 다 못 봄 — "
                                  "국토교통부 보도자료 6쪽까지만 봄, 국토교통부 공지사항 12쪽까지만 봄")
     assert explain_error(job.error_message) == job.error_message
-    assert seen[1] == {"국토교통부 보도자료", "국토교통부 공지사항"}
-    assert not any("안 열려요" in t for t in telegram)      # 못 연 것이 아니므로 고장 알림은 없다
+    assert not any("[서버 알림]" in t for t in telegram)      # 못 연 것이 아니므로 고장 알림은 없다
 
 
 def test_전부_못_받으면_failed(db, telegram):
@@ -273,7 +324,7 @@ def test_사흘_내리_못_받으면_한_번만_알린다(db, telegram):
     for ago, expected in ((3, 0), (2, 0), (2, 0), (1, 1), (0, 1)):     # 사흘째에 한 통, 그 뒤로는 조용
         run(broken=broken, now=NOW - timedelta(days=ago))
         assert len(telegram) == expected
-    assert telegram[0].startswith("[서버 알림] 새 소식 게시판 1곳이 3일 내리 안 열려요")
+    assert telegram[0].startswith("[서버 알림] 새 소식 게시판 1곳에서 3일 내리 새 글을 못 받고 있어요")
     assert "국세청 보도자료: 답이 늦음" in telegram[0]
 
 
@@ -294,17 +345,6 @@ def test_못_보낸_게시판_알림은_다음_회차에_다시(db, telegram):
     telegram.ok = True
     run(broken=broken)
     assert len(telegram) == 1
-
-
-def test_도중까지만_받은_게시판은_다음_회차에_아는_글에서_안_멈춘다(db, telegram, monkeypatch):
-    seed(db)
-    seen = []
-    real = svc.collect_posts
-    monkeypatch.setattr(svc, "collect_posts", lambda f, t, d, s, recheck: seen.append(recheck) or real(f, t, d, s, recheck))
-    run(broken={"nts": "답이 늦음"})
-    run()
-    run()
-    assert seen == [frozenset(), frozenset({"국세청 보도자료"}), frozenset()]
 
 
 def test_표가_없으면_게시판을_부르지_않고_failed(db, telegram):

@@ -60,9 +60,14 @@ def test_허용하는_종류는_규칙의_일곱_가지_그대로(client):
     assert client.get("/api/news", params={"kind": "청약"}).status_code == 422      # 옛 이름
 
 
-@pytest.mark.parametrize("params", [{"kind": "없는종류"}, {"limit": 0}, {"limit": 101}, {"offset": -1}])
+@pytest.mark.parametrize("params", [{"kind": "없는종류"}, {"limit": 0}, {"limit": 101}, {"offset": -1}, {"offset": 10001},
+                                    {"offset": 2**63}])
 def test_잘못된_값은_422(client, params):
     assert client.get("/api/news", params=params).status_code == 422
+
+
+def test_쪽_상한까지는_빈_목록(client):
+    assert client.get("/api/news", params={"offset": 10000}).json() == {"items": [], "total": 0}
 
 
 def test_표를_못_읽으면_503_이고_캐시_머리가_없다(client, db):

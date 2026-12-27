@@ -1,5 +1,6 @@
 """새 소식 — 고르는 규칙과 게시판 받기 (세션 582). 재료 = 2026-12-27 에 받은 실제 화면을 줄인 것."""
 
+import threading
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -166,7 +167,7 @@ def day_page(start: int, *ago: int) -> str:
 
 def test_가장_새_글이_기준일보다_오래된_쪽에서_멈춘다():
     f = PagedFetcher({1: day_page(10, 0, 3), 2: day_page(20, 6, 9), 3: day_page(30, 10, 11)})
-    posts, error, short = fetch_board(f, PRESS, CUTOFF, 6)
+    posts, error, short = fetch_board(f, PRESS, TODAY, CUTOFF, 6)
     assert (error, short) == (None, False)
     assert f.asked == [1, 2, 3]
     assert [p.id for p in posts] == ["molit-press-10", "molit-press-11", "molit-press-20"]
@@ -174,31 +175,31 @@ def test_가장_새_글이_기준일보다_오래된_쪽에서_멈춘다():
 
 def test_쪽_수_상한():
     f = PagedFetcher({n: day_page(n * 10, 0, 0) for n in range(1, 4)})
-    posts, error, short = fetch_board(f, PRESS, CUTOFF, 2)
+    posts, error, short = fetch_board(f, PRESS, TODAY, CUTOFF, 2)
     assert (f.asked, len(posts), error, short) == ([1, 2], 4, None, True)
 
 
 def test_상한_쪽이_기준일보다_오래된_글로_끝나면_다_본_것이다():
     f = PagedFetcher({1: day_page(10, 0, 3), 2: day_page(20, 6, 9)})
-    posts, error, short = fetch_board(f, PRESS, CUTOFF, 2)
+    posts, error, short = fetch_board(f, PRESS, TODAY, CUTOFF, 2)
     assert (len(posts), error, short) == (3, None, False)
 
 
 def test_첫_쪽에_글이_없으면_실패다():
-    posts, error, short = fetch_board(PagedFetcher({1: "<html>점검 중입니다</html>"}), PRESS, CUTOFF, 6)
+    posts, error, short = fetch_board(PagedFetcher({1: "<html>점검 중입니다</html>"}), PRESS, TODAY, CUTOFF, 6)
     assert posts == []
     assert error == "글 목록이 비었거나 모양이 바뀜"
 
 
 def test_도중에_막히면_받은_글과_사유를_함께_돌려준다():
     f = PagedFetcher({1: day_page(10, 0, 1), 2: BoardError("응답 번호 503")})
-    posts, error, short = fetch_board(f, PRESS, CUTOFF, 6)
+    posts, error, short = fetch_board(f, PRESS, TODAY, CUTOFF, 6)
     assert (len(posts), error) == (2, "응답 번호 503")
 
 
 def test_다음_쪽이_같은_글이면_실패다():
     f = PagedFetcher({1: day_page(10, 0, 1), 2: day_page(10, 0, 1)})
-    assert fetch_board(f, PRESS, CUTOFF, 6)[1] == "다음 쪽으로 안 넘어감"
+    assert fetch_board(f, PRESS, TODAY, CUTOFF, 6)[1] == "다음 쪽으로 안 넘어감"
 
 
 class _Session:
@@ -223,6 +224,22 @@ class _Session:
 def test_못_받음은_우리말_사유로_던진다(result, words):
     with pytest.raises(BoardError, match=words):
         Fetcher(_Session(result), pause=0).get("https://example.go.kr/")
+
+
+def test_조금씩_흘려_보내는_답은_전체_시간에서_끊는다():
+    release = threading.Event()
+
+    class Trickle(_Session):
+        def get(self, url, timeout):
+            release.wait(5)         # 아주 늦게 끝나는 답 — 시험이 끝날 때 바로 풀어 준다
+            return super().get(url, timeout)
+
+    try:
+        with pytest.raises(BoardError, match="0.01초 안에 다 못 받음"):
+            Fetcher(Trickle(200), pause=0, total=0.01).get("https://example.go.kr/")
+    finally:
+        release.set()
+    assert Fetcher(_Session(200)).total == 30
 
 
 def test_요청_사이를_쉰다(monkeypatch):
@@ -250,7 +267,7 @@ _ROWS = {
 class FakeBoards:
     """게시판마다 한 쪽짜리 화면. rows = {판: [(번호, 제목, 게시일)]}, broken = {판: 사유}, docs = 상세·미리보기 주소 조각 → 본문.
 
-    글을 주지 않은 게시판은 부동산과 무관한 글 하나와 오래된 글 하나를 준다(= 잘 열렸고 담을 것이 없음).
+    모든 게시판의 첫 쪽에는 부동산과 무관한 최근 글과 오래된 글이 하나씩 더 있다(= 잘 열렸고 담을 것이 없음).
     """
 
     def __init__(self, rows=None, broken=None, docs=None):
@@ -272,7 +289,7 @@ class FakeBoards:
                 assert not tail
                 rows = [(900 + page, "호우 피해 지역 점검 결과", TODAY - timedelta(days=60))]
                 if page == 1:
-                    rows = [*self.rows.get(b.key, []), *rows]
+                    rows = [*self.rows.get(b.key, []), (900, "호우 피해 지역 점검 결과", TODAY - timedelta(days=1)), *rows]
                 return "".join(_ROWS[b.key].format(i=i, t=t, d=d) for i, t, d in rows), url
         raise BoardError("응답 번호 404")
 
@@ -303,10 +320,6 @@ def test_같은_기관의_같은_제목_둘은_둘_다_담는다():
 def test_못_받은_게시판은_이름과_사유로_남는다():
     got = collect_posts(FakeBoards(broken={"nts": "답이 늦음"}), TODAY)
     assert got.failures == [("국세청 보도자료", "답이 늦음")]
-
-
-def _press_pages(f):
-    return [u for u in f.asked if "m_71/lst" in u]
 
 
 class LongNotice(FakeBoards):
@@ -340,41 +353,55 @@ def test_국토부_공지만_열두_쪽까지_다른_게시판은_여섯_쪽():
     assert [b.key for b in BOARDS if b.max_pages != 6] == ["molit-notice"]
 
 
-def test_상한보다_기간_밖과_아는_글에서_먼저_멈춘다():
+def test_상한보다_기간_밖에서_먼저_멈춘다():
     # 하루 한 쪽 — 여덟째 쪽이 7일 전, 아홉째 쪽이 기간 밖이라 거기서 멈춘다
     f = LongNotice(per_day=1)
     assert "국토교통부 공지사항" not in dict(collect_posts(f, TODAY).short)
     assert f.pages("m_69/LST") == 9
-    # 첫 쪽의 담을 글이 이미 아는 글이면 한 쪽에서 멈춘다
-    f = LongNotice(per_day=99)
-    stored = [("molit-notice-100", "국토교통부", TODAY, "토지거래허가구역 재지정 공고")]
-    assert "국토교통부 공지사항" not in dict(collect_posts(f, TODAY, stored=stored).short)
-    assert f.pages("m_69/LST") == 1
 
 
-def test_이미_아는_글만_나온_쪽에서_멈춘다_지난번에_못_받은_게시판은_더_본다():
-    title, day = "2025년 부동산서비스산업 실태조사 결과", date(2026, 12, 26)
+class LateNotice(FakeBoards):
+    """국토부 공지 — 첫 쪽은 늘 같은 큰 규제 글, late=True 면 둘째 쪽에 같은 날 새 글이 끼어 있다."""
 
-    class Two(FakeBoards):
+    TITLE, DAY = "토지거래허가구역 재지정 공고", date(2026, 12, 26)
+
+    def __init__(self, late):
+        super().__init__()
+        self.late = late
+
+    def get(self, url):
+        if "m_69/LST" not in url:
+            return super().get(url)
+        self.asked.append(url)
+        rows = {1: [(20, self.TITLE, self.DAY), (19, "도로 점검 공고", self.DAY)],
+                2: [(21, "토지거래허가구역 조정 공고", self.DAY)] * self.late + [(18, "도로 점검 공고", self.DAY)],
+                3: [(1, "도로 점검 공고", date(2026, 11, 1))]}[int(url.rsplit("=", 1)[1])]
+        return "".join(_ROWS["molit-notice"].format(i=i, t=t, d=d) for i, t, d in rows), url
+
+
+def test_앞쪽이_다_아는_글이어도_기준일까지_본다():
+    stored = [("molit-notice-20", "국토교통부", LateNotice.DAY, LateNotice.TITLE)]
+    got = collect_posts(LateNotice(late=True), TODAY, stored=stored)
+    assert [p.id for p in got.picked] == ["molit-notice-20", "molit-notice-21"]
+
+
+@pytest.mark.parametrize(("days", "ago", "stale"), [(7, 14, False), (7, 15, True), (30, 14, False), (30, 15, True)])
+def test_첫_쪽의_가장_새_글이_14일_넘게_묵으면_실패다(days, ago, stale):
+    class Old(FakeBoards):
         def get(self, url):
             if "m_71/lst" in url:
-                self.asked.append(url)
                 page = int(url.rsplit("=", 1)[1])
-                rows = {1: [row(10, day, title), row(11, day, "호우 피해 지역 점검")],
-                        2: [row(8, day, "’26년 10월 주택통계")], 3: [row(1, date(2026, 1, 1))]}[page]
-                return "".join(rows), url
+                return row(50 - page, TODAY - timedelta(days=ago if page == 1 else 60)), url
             return super().get(url)
 
-    stored = [("molit-press-10", "국토교통부", day, title)]
-    f = Two()
-    assert [p.id for p in collect_posts(f, TODAY, stored=stored).picked] == ["molit-press-10"]
-    assert len(_press_pages(f)) == 1
-    f = Two()
-    got = collect_posts(f, TODAY, stored=stored, recheck_boards=frozenset({"국토교통부 보도자료"}))
-    assert [p.id for p in got.picked] == ["molit-press-10", "molit-press-8"]
-    # 새 글이 하나라도 있으면 다음 쪽도 본다
-    f = Two()
-    assert len(collect_posts(f, TODAY, stored=[]).picked) == 2
+    got = collect_posts(Old(), TODAY, days)
+    expected = [("국토교통부 보도자료", "가장 새 글이 15일 전 것이라 목록이 멈춘 듯함")] if stale else []
+    assert got.failures == expected
+
+
+def test_제목의_NUL_은_지운다():
+    post = parse_list(PRESS, row(1, TODAY, "주택\x00 통계\x00 발표"))[0]
+    assert post.title == "주택 통계 발표"
 
 
 # ── 국토부 공지 — 번호·지역·기간 ────────────────────────────────────────
@@ -421,6 +448,15 @@ def test_고치는_대상인_옛_번호를_이_공고의_번호로_읽지_않는
     body = '<div class="bd_view_cont">「부동산 거래신고 등에 관한 법률」 제10조에 따라 국토교통부장관이 지정한 토지거래허가구역을 ' \
            "다음과 같이 고칩니다(국토교통부공고 제2025-1219호 관련)</div>"
     assert boards.parse_notice_no(body) is None
+
+
+def test_이상한_표가_있어도_예외를_내지_않고_지역만_비운다():
+    doc = fixture("doc-270858").replace('colspan="3"', 'colspan="0"', 1)
+    with pytest.raises(IndexError):
+        boards.parse_notice_doc(doc)
+    p = notice(270858)
+    fill_notice(FakeBoards(docs={"idx=270858": fixture("detail-270858"), "id=270858&num=1": viewer("a"), "a.files/1.html": doc}), p)
+    assert (p.notice_no, p.area, p.period) == ("국토교통부공고 제2026-1669호", None, None)
 
 
 def test_상세를_못_받으면_비워_두고_넘어간다():

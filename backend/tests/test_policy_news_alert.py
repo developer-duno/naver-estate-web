@@ -93,6 +93,11 @@ def test_짝_표의_주소는_실제로_있는_화면이다():
     ("’27년 표준지·표준주택 공시가격(안), 16일부터 열람", None),            # 달을 모른다
     ("저축은행법 시행령 개정안 입법예고 실시(‘26.12.16.~‘27.1.25.)", None),   # 예고 기간이지 시행일이 아니다
     ("2026년 6월1일기준 공동주택가격 공시", None),
+    ("2027년 1월 1일 시행 전세 신고 의무화", "2027년 1월 1일"),
+    ("주택법 2027년 1월 1일 시행령 개정안 입법예고", None),
+    ("주택법 2027년 1월 1일 시행규칙 개정안 입법예고", None),
+    ("지방세법 ’27.1.1. 시행 규칙 개정안", None),
+    ("대출 규정 ’27.1.1. 시행세칙 개정 예고", None),
 ])
 def test_언제부터는_확실할_때만(title, expected):
     assert alert.starts_on(title) == expected
@@ -105,6 +110,14 @@ def test_한_통에_안_들어가면_외_N건():
     assert 0 < count < 30
     assert text.endswith(f"외 {30 - count}건은 다음 알림에 이어서 보내요.")
     assert f"아침 모음 · {count}건" in text
+
+
+def test_너무_긴_제목은_줄여_뒤_글이_안_막힌다():
+    posts = [post("주택 " + "가" * 5000), post("둘째 주택 통계", id_="x-2")]
+    text, _, count = alert.build_message(posts, False)
+    assert count == 2
+    assert "1. 주택 " + "가" * 196 + "…\n" in text
+    assert "2. 둘째 주택 통계" in text
 
 
 def test_보내기는_entities_로_미리보기_없이(monkeypatch):

@@ -24,7 +24,7 @@ def get_news(
     response: Response,
     kind: Literal["규제", "대출", "세금", "임대", "공급", "거래", "정책"] | None = None,
     limit: int = Query(50, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    offset: int = Query(0, ge=0, le=10000),
     db: Session = Depends(get_db),
 ):
     try:

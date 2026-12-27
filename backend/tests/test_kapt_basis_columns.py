@@ -152,6 +152,30 @@ def test_same_pair_with_blank_answer_keeps_old_values(db, monkeypatch, blank):
     assert db.query(KaptComplexMap).one().corridor_type == "복도식"
 
 
+def test_blank_answer_does_not_keep_duplicate_holder(db, monkeypatch):
+    """같은 코드를 쥔 옛 중복 행은 빈 답이어도 정리된다 — 두 단지가 한 관리사무소 전화를 보이지 않게."""
+    _add_complex(db)
+    for no in ("1001", "2002"):
+        db.add(KaptComplexMap(complex_no=no, kapt_code="A_NEW", corridor_type="복도식", **_SAVED))
+    # 정리가 도는 회차가 되게(못 받은 수 <= 연결 수) 제대로 답이 오는 단지 하나를 더한다
+    db.add(Complex(
+        complex_no="3003", complex_name="다른시험마을", cortar_no="1111011900",
+        real_estate_type_code="APT", total_household_count=120,
+    ))
+    db.commit()
+    rows = [
+        {"kaptCode": "A_NEW", "kaptName": "배방시험단지", "bjdCode": "1111011800"},
+        {"kaptCode": "B_NEW", "kaptName": "다른시험마을", "bjdCode": "1111011900"},
+    ]
+    monkeypatch.setattr(service_kapt, "_fetch_all_kapt", lambda *a, **k: (rows, True))
+    monkeypatch.setattr(service_kapt, "fetch_apt_basis_info", lambda code: None if code == "A_NEW" else _BASIS)
+
+    match_kapt_complexes()
+
+    db.expire_all()
+    assert {r.complex_no for r in db.query(KaptComplexMap)} == {"1001", "3003"}
+
+
 def test_kapt_cache_is_one_hour():
     """짝이 바뀐 뒤 옛 단지 전화가 나가는 시간의 상한."""
     assert _kapt_cost_cache._ttl == 3600

@@ -944,7 +944,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
         # ── pass 2: 생존자만 basis 보강 → 세대수 재게이트 → 저장 ──
         matched = 0
         # 기본정보 받기가 실패한 단지 — 기존 행을 덮어쓰지도, 새로 저장하지도, 정리로
-        # 지우지도 않는다(세션 426). "응답은 왔는데 item 없음"(None)은 여기 들지 않는다.
+        # 지우지도 않는다(세션 426). "응답은 왔는데 빈 답"은 같은 짝일 때만 든다(세션 583).
         basis_failed: set[str] = set()
         # 실패한 시도의 K-apt 코드 — 역방향 경합에서 진 기존 짝(W→K)도 정리에서 지킨다.
         basis_failed_codes: set[str] = set()
@@ -953,7 +953,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
         save_failed: set[str] = set()
         save_failed_codes: set[str] = set()
         for index, (cpx, cand, ratio) in enumerate(survivors):
-            # 확정분만 기본정보 보강. 응답이 와서 item 이 없으면(None) 매칭 자체는 저장한다.
+            # 확정분만 기본정보 보강. 새 짝인데 응답이 비면(None) 매칭 자체는 저장한다.
             corridor, household = None, None
             try:
                 basis = fetch_apt_basis_info(cand["kaptCode"])
@@ -981,8 +981,8 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
             if (not basis or _is_blank_item(basis)) and code_before.get(cpx.complex_no) == cand["kaptCode"]:
                 # 같은 짝인데 답이 통째로 비었다 — 단지가 바뀐 게 아니라 정부 답이 빈 것이다.
                 # 받기 실패처럼 기존 행을 그대로 둔다(덮으면 멀쩡한 전화·시공사·복도유형이 지워진다 · 세션 583).
+                # 코드(basis_failed_codes)는 넣지 않는다 — 같은 코드를 쥔 옛 중복 행까지 지켜져 두 단지가 한 전화를 보인다.
                 basis_failed.add(cpx.complex_no)
-                basis_failed_codes.add(cand["kaptCode"])
                 logger.info("[kapt_match] 기본정보가 빈 답 — 단지 %s kaptCode=%s 기존 값 유지", cpx.complex_no, cand["kaptCode"])
                 continue
             if basis:

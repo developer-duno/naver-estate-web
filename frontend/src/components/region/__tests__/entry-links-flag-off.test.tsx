@@ -31,7 +31,7 @@ vi.mock("@/hooks/useSessionToken", () => ({
 }));
 
 import Footer from "@/components/Footer";
-import HomePage from "@/app/page";
+import HomePage from "@/components/home/HomeView";
 
 describe("플래그 false — 입구 링크 0", () => {
   it("푸터에 /region 링크 없음(다른 법적 고지 링크는 그대로)", () => {

@@ -234,7 +234,7 @@ describe("Header 계산기 드롭다운 (데스크톱, Radix)", () => {
  */
 describe("Header 메뉴 집합 (세션 400 DOM 레인)", () => {
   /** navLinks 로 렌더되는 경로만 — 로그인(상태 의존)·계산기 드롭다운(별도 단언) 제외 */
-  const NAV_LINK_PATHS = ["/", "/mibunyang", "/broker", "/blog", "/help"];
+  const NAV_LINK_PATHS = ["/", "/mibunyang", "/broker", "/news", "/blog", "/help"];
   const CALC_PATHS = [
     "/tools/second-mortgage",
     "/tools/brokerage-fee",
@@ -375,6 +375,44 @@ describe("Header 「중개 실무」 활성 표시 (세션 511)", () => {
     nav.pathname = path;
     for (const a of await brokerLinks()) {
       expect(a.classList.contains("text-brand-orange")).toBe(false);
+    }
+  });
+});
+
+/** 「새 소식」(세션 582) — 「중개 실무」와 「블로그」 사이 · 켜짐 판정은 /broker 와 같다. PC nav 와 휴대폰 서랍 둘 다 */
+describe("Header 「새 소식」 (세션 582)", () => {
+  afterEach(() => {
+    nav.pathname = "/";
+  });
+
+  const newsLinks = async () => {
+    render(<Header />);
+    await waitFor(() => {
+      expect(screen.getByText("로그인")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
+    await waitFor(() => {
+      expect(document.querySelectorAll("nav")).toHaveLength(2);
+    });
+    return [...document.querySelectorAll("nav")].map((n) => {
+      const hrefs = [...n.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+      const i = hrefs.indexOf("/news");
+      expect([hrefs[i - 1], hrefs[i + 1]]).toEqual(["/broker", "/blog"]);
+      return n.querySelector('a[href="/news"]')!;
+    });
+  };
+
+  it.each([
+    ["/news", true],
+    ["/news/molit-notice-270963", true],
+    ["/", false],
+    ["/newsletter", false],
+    ["/broker", false],
+  ])("%s 에서 켜짐 = %s", async (path, on) => {
+    nav.pathname = path;
+    for (const a of await newsLinks()) {
+      expect(a).toHaveTextContent("새 소식");
+      expect(a.classList.contains("text-brand-orange")).toBe(on);
     }
   });
 });

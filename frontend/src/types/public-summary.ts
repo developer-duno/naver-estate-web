@@ -78,4 +78,6 @@ export interface PublicSummary {
 /** 서버가 클라이언트 화면에 넘기는 재료 — 화면에 쓰는 칸만(lib/server/public-summary.ts clientSeedOf) */
 export type ClientSeed = Pick<PublicSummary, "basis_ym" | "breadcrumb" | "official_price" | "subway"> & {
   complex_no: string;
+  /** '한눈에 보기' 큰 줄이 쓰는 면적(최근 2년 중개 거래가 있는 면적) — 6개월 거래가 하나도 없을 때 화면의 처음 면적(B91) */
+  trade_area: number | null;
 };

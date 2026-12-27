@@ -210,7 +210,7 @@ export default function LoanEstimateSection({
         <div data-testid="consumer-loan-manual">
           <Field
             id={`${uid}-price`}
-            label="집값 (최근 2년 거래 기록이 없어 직접 입력)"
+            label="집값 (최근 2년 중개 거래가 없어 직접 입력)"
             value={manualPrice}
             onChange={setManualPrice}
             unit="만원"

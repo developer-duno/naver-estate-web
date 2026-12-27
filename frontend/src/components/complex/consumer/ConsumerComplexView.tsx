@@ -74,21 +74,23 @@ const LG_ROWS = [
 const SEED_STALE_MS = 86_400_000;
 
 /**
- * 기본 면적 = 대표 면적(범위가 있을 때) → 범위가 있는 첫 면적 → (6개월 범위가 하나도 없으면) 대표 면적 → 면적 목록 첫 면적 → null.
- * 6개월 범위가 없어도 면적을 골라 두어야 2년 범위(B1)를 부를 수 있다(보완 F5).
+ * 기본 면적 = 대표 면적(범위가 있을 때) → 범위가 있는 첫 면적 → (6개월 범위가 하나도 없으면) 2년 거래가 있는 면적(tradeArea) →
+ * 대표 면적 → 면적 목록 첫 면적 → null.
+ * 6개월 범위가 없어도 면적을 골라 두어야 2년 범위(B1)를 부를 수 있다(보완 F5). tradeArea = 서버 '한눈에 보기'와 같은 면적 —
+ * 대표 면적만 보면 다른 면적에 거래가 있는데도 이 카드가 「기록 없음」이라 적는다(B91 · 22908).
  */
-export function defaultArea(complex: Complex): number | null {
+export function defaultArea(complex: Complex, tradeArea: number | null = null): number | null {
   const list = complex.area_prices ?? [];
   const rep = list.find((a) => a.area_m2 === complex.rep_area_m2);
   if (hasRange(rep)) return rep.area_m2;
-  return list.find(hasRange)?.area_m2 ?? complex.rep_area_m2 ?? list[0]?.area_m2 ?? null;
+  return list.find(hasRange)?.area_m2 ?? tradeArea ?? complex.rep_area_m2 ?? list[0]?.area_m2 ?? null;
 }
 
 export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...header }: Props) {
   const no = complex.complex_no;
   // 다른 단지 재료가 섞이지 않게 — 번호가 같을 때만 쓴다
   const seed = rawSeed && rawSeed.complex_no === no ? rawSeed : null;
-  const [area, setArea] = useState<number | null>(() => defaultArea(complex));
+  const [area, setArea] = useState<number | null>(() => defaultArea(complex, seed?.trade_area ?? null));
   const areaPrices = complex.area_prices ?? [];
   const selected = areaPrices.find((a) => a.area_m2 === area);
 

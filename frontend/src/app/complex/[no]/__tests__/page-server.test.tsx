@@ -133,13 +133,13 @@ describe("서버가 그리는 것", () => {
     expect(within(glance).getByTestId("glance-headline").textContent).toBe("전용 59㎡ · 최근 2년 실거래 15건2억 8,000만~3억 4,500만");
   });
 
-  it("'한눈에 보기' 면적 0개 = 큰 줄·표 없이 「최근 2년 정부 실거래 기록 없음」", async () => {
+  it("'한눈에 보기' 면적 0개 = 큰 줄·표 없이 「최근 2년 중개 거래 기록 없음」", async () => {
     fetchMock.mockImplementation(async () => new Response(JSON.stringify(makeSummary({ area_ranges: [] })), { status: 200 }));
     await renderPage();
     const glance = within(screen.getByTestId("client-view")).getByTestId("complex-glance");
     expect(within(glance).queryByTestId("glance-headline")).toBeNull();
     expect(within(glance).queryByTestId("glance-areas")).toBeNull();
-    expect(glance.textContent).toContain("최근 2년 정부 실거래 기록 없음");
+    expect(glance.textContent).toContain("최근 2년 중개 거래 기록 없음");
   });
 
   it("같은 동 다른 단지 — 최대 12 단지 링크 · 백엔드 순서 그대로 · 작은 글씨 = 6개월 범위, 없으면 공시가격 · 전체 보기 = 동 페이지(미리 받기 끔)", async () => {

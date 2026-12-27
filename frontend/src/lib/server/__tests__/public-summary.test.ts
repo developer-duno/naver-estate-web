@@ -8,6 +8,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DATA_EDITION, clientSeedOf, fetchPublicSummary, loadSummary, ssrKeyHeaders } from "../public-summary";
+import { repAreaRange } from "@/lib/seo/complex-page";
 import { makeSummary } from "@/lib/seo/__tests__/summary-fixture";
 
 // 전역 test-setup 의 next/navigation 가짜에는 notFound 가 없다 — 진짜 notFound(digest "…;404" 를 던짐)를 쓴다
@@ -96,7 +97,10 @@ describe("열쇠", () => {
 
   it("클라이언트 넘김 재료에 열쇠·안 보이는 칸(주차·등급·이웃) 0", () => {
     const seed = clientSeedOf(makeSummary());
-    expect(Object.keys(seed).sort()).toEqual(["basis_ym", "breadcrumb", "complex_no", "official_price", "subway"]);
+    expect(Object.keys(seed).sort()).toEqual(["basis_ym", "breadcrumb", "complex_no", "official_price", "subway", "trade_area"]);
+    // 화면의 처음 면적 = '한눈에 보기' 큰 줄과 같은 면적(B91)
+    expect(seed.trade_area).toBe(repAreaRange(makeSummary())!.area_key);
+    expect(clientSeedOf(makeSummary({ area_ranges: [] })).trade_area).toBeNull();
     expect(JSON.stringify(seed)).not.toContain(FAKE_KEY);
   });
 

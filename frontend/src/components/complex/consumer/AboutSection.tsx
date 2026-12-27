@@ -10,8 +10,8 @@ function basisFacts(kapt: KaptInfo) {
   return {
     builder: kaptFact(kapt.builder),
     heat: kaptFact(kapt.heat_type),
-    // 1층은 안 채운 기본값이다 — 실측(12-27) 1층이라 적힌 11곳이 모두 우리 자료로는 3층 이상이거나 모름
-    floor: kapt.top_floor && kapt.top_floor > 1 ? `${kapt.top_floor}층` : null,
+    // 1층은 안 채운 기본값이다 — 실측(12-27) 1층이라 적힌 11곳이 모두 우리 자료로는 3층 이상이거나 모름 · 100층 넘게 적힌 둘은 실제 17·18층이다
+    floor: kapt.top_floor && kapt.top_floor > 1 && kapt.top_floor <= 100 ? `${kapt.top_floor}층` : null,
     tel: kapt.office_tel?.trim() ? telText(kapt.office_tel) : null,
     road: kapt.road_address?.trim() ? cityRoadAddress(kapt.road_address) : null,
   };

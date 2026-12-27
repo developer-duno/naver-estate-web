@@ -151,17 +151,25 @@ export function dateDot(d: string | null | undefined): string | null {
   return d.replace(/-/g, ".");
 }
 
-/** "0415314033" → "041-531-4033" · "15881234" → "1588-1234" — 숫자만 온 국내 번호 꼴만, 나머지(0505 등)는 원문 그대로 */
-export function telText(raw: string): string {
-  const tel = raw.trim();
-  const m = /^(02|01\d|0[3-6][1-5]|0[78]0)(\d{3,4})(\d{4})$/.exec(tel) ?? /^(1[5-8]\d{2})(\d{4})$/.exec(tel);
-  return m ? m.slice(1).join("-") : tel;
+/**
+ * 관리사무소 전화를 02-1234-5678 꼴로. 번호로 안 읽히는 글(「055......」)·끝자리가 모두 같은 숫자(0310000000)·
+ * 개인 것일 수 있는 휴대전화(01x)는 null — 실제 값 5,426건으로 확인(세션 583)
+ */
+export function telText(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  const m = /^(02|0[3-6][1-5]|0[78]0|050\d)(\d{3,4})(\d{4})$/.exec(digits) ?? /^(1[5-8]\d{2})(\d{4})$/.exec(digits);
+  if (!m || /^(\d)\1*$/.test(m.slice(2).join(""))) return null;
+  return m.slice(1).join("-");
 }
 
-/** 관리사무소가 칸을 채우려고 적은 글(「모름」·「없음」·「1212121212」)은 정보가 아니라 null — 회사 이름 뒤 법인번호도 뗀다 */
+/**
+ * 관리사무소가 칸을 채우려고 적은 글은 정보가 아니라 null — 「모름」·「만 45년 되어 알수 없음」·「1212121212」·「(주)」·
+ * 「○○입주자대표회의」(시공사가 아니다). 회사 이름 뒤 법인번호도 뗀다. 낱말은 실제로 들어온 꼴만(세션 583, 5,426건)
+ */
 export function kaptFact(raw: string | null | undefined): string | null {
   const text = (raw ?? "").replace(/\s*\d{6}-\d{7}$/, "").trim();
-  return /^(?:[\d\s.\-]*|모름|미상|없음|해당\s?없음|기타|미정|확인\s?불가)$/.test(text) ? null : text;
+  const letters = text.replace(/\(주\)|㈜|주식회사/g, "").replace(/[^가-힣A-Za-z]/g, "");
+  return letters.length < 2 || /모름|미상|없음|미정|불가|확인\s?안|^(?:기타|폐업)$|입주자대표회의/.test(text) ? null : text;
 }
 
 const SIDO_WORD = /^(?:.+(?:특별시|광역시|자치시|도)|(?:서울|부산|대구|인천|광주|대전|울산|세종)시?|경기|강원|[충전경][남북]|제주)$/;

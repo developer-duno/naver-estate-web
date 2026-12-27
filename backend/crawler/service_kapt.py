@@ -5,7 +5,7 @@
   collect_kapt_costs()    매칭된 단지의 월별 관리비 수집 → kapt_management_costs
 
 매칭 3중 게이트 (보수 원칙 — 오매칭은 "남의 단지 관리비"를 보여주는 치명적 결함):
-  ① 법정동 일치   kapt bjdCode(10자리) == complexes.cortar_no
+  ① 법정동 일치   kapt bjdCode == complexes.cortar_no (읍·면은 리 두 자리를 빼고 — `_town_key`)
   ② 이름 유사도   분류 꼬리표(주상복합·도시형·민간임대…) 제거 후 difflib ratio,
                   같은 법정동 최고점 1개만, 최고점 동률이 둘 이상이면 탈락
   ③ 세대수 근사   양쪽 세대수 보유 시 |차이|/max <= 0.15 (임계 0.6),
@@ -770,6 +770,16 @@ def _wait_for_costs_round() -> bool:
     return True
 
 
+def _town_key(code: str | None) -> str:
+    """법정동코드를 동·읍·면까지만 남긴다 — 끝 두 자리(리)를 00 으로.
+
+    K-apt 는 읍·면 단지에 리 코드까지 적는데(천상리 …25) 우리 `cortar_no` 는 읍·면(…00)까지만 있다.
+    열 자리를 그대로 견주면 읍·면 단지가 하나도 안 붙는다(2026-12-27 실측 0/3,343). 도시의 동은
+    원래 00 이라 달라지지 않는다. 리가 다른 남의 단지는 이름·세대수 게이트가 거른다.
+    """
+    return (code or "").strip()[:8] + "00"
+
+
 def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
     """K-apt 단지 목록 ↔ 우리 단지 매칭 (월 1회).
 
@@ -810,7 +820,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
             bjd = (row.get("bjdCode") or "").strip()[:10]
             if len(bjd) != 10:
                 continue
-            by_bjd.setdefault(bjd, []).append(row)
+            by_bjd.setdefault(_town_key(bjd), []).append(row)
 
         # ⚠ ORM 객체가 아니라 **열 값 묶음(Row)** 으로 받는다 — 아래에서 단지마다 커밋하는데,
         # 세션이 expire_on_commit 이라 ORM 객체면 커밋 뒤 첫 속성 접근이 SELECT 를 다시 날려
@@ -843,7 +853,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
         proposals: list[tuple] = []   # (cpx, cand, ratio)
         skipped = 0
         for cpx in targets:
-            candidates = by_bjd.get((cpx.cortar_no or "").strip()[:10])
+            candidates = by_bjd.get(_town_key(cpx.cortar_no))
             if not candidates:
                 skipped += 1
                 continue

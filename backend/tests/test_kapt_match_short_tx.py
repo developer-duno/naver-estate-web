@@ -40,7 +40,7 @@ def _seed_three(db, monkeypatch, prefix):
     pairs = {}
     rows = []
     for i in range(3):
-        no, code, bjd = f"{prefix}{i}", f"K{prefix}{i}", f"11110118{i:02d}"
+        no, code, bjd = f"{prefix}{i}", f"K{prefix}{i}", f"111118{i:02d}00"
         _seed_complex(db, no, bjd)
         rows.append(_kapt(code, bjd))
         pairs[code] = no
@@ -72,7 +72,7 @@ def test_no_open_transaction_during_basis_calls(db, monkeypatch):
     """
     rows = []
     for i in range(5):
-        bjd = f"11110119{i:02d}"
+        bjd = f"111119{i:02d}00"
         _seed_complex(db, f"81{i}", bjd)
         rows.append(_kapt(f"KA{i}", bjd))
     monkeypatch.setattr(service_kapt, "_fetch_all_kapt", lambda *a, **k: (rows, True))

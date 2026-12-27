@@ -83,7 +83,7 @@ def _run_match(db, monkeypatch, *, stale: int, linked: int, basis=_good_basis):
             db.add(KaptManagementCost(complex_no=f"S{i}", cost_month="202608", total_cost=1000))
     rows = []
     for i in range(_NEW_LINKS):
-        bjd = f"11110{i:05d}"
+        bjd = f"1111{i:04d}00"
         db.add(Complex(
             complex_no=f"N{i}", complex_name="경희궁의아침", cortar_no=bjd,
             real_estate_type_code="APT", total_household_count=1153,
@@ -220,7 +220,7 @@ def _run_code_change(
     old = utcnow() - timedelta(days=30)
     rows = []
     for i in range(linked):
-        bjd = f"11110{i:05d}"
+        bjd = f"1111{i:04d}00"
         db.add(Complex(
             complex_no=f"{'T' if takers else 'C'}{i}", complex_name="경희궁의아침", cortar_no=bjd,
             real_estate_type_code="APT", total_household_count=1153,

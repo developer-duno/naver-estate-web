@@ -106,7 +106,7 @@ date "+%F(%a) %H:%M"
 두 번째 스윕**을 돌려 `_STALE_HOURS_BY_TYPE` 임계(기본 1h)가 지나면 `stale running — swept by monitor`
 마커로 자동 cancelled 처리한다(`crawler/monitor.py` — 90일 실측: monitor 스윕 20건·부팅 스윕 15건·현재
 고착 0). 즉 짧은 잡은 **1시간 기다리면 저절로 정리**되고, 그 사이 `crawl_stale` 경보가 1건 날 뿐이다.
-사람이 손대야 하는 경우는 임계가 긴 잡(official_price 16h·kapt_match 8h·kapt_costs 3h)을 끊었을 때뿐.
+사람이 손대야 하는 경우는 임계가 긴 잡(official_price 16h·kapt_match 12h·kapt_costs 3h)을 끊었을 때뿐.
 
 - 순서: (1)(2) 확인 → **곧바로** `Restart-Service`(같은 분 안에). 사이에 다른 일을 했으면 (1) 부터 다시.
 - 이미 끊었으면(재시작 뒤에도 `status='running'` 인데 프로세스는 새것): 임계 1h 잡은 monitor 에 맡기고,
@@ -155,7 +155,7 @@ interval 잡(시각 `—` 행)의 주기는 **코드 기본값**이다 — 라�
 | 12:20 | ⏰ `backfill_detail_noon` | 매일 12:20 | 4h |
 | 12:40 | ⏰ `kapt_costs_noon` | 매일 12:40 | 3h |
 | 14:45 | `popular_1430` | 매일 14:45 | 1h |
-| 14:50 | ⏰ `kapt_match` | 매월 21일 14:50 | 8h |
+| 14:50 | ⏰ `kapt_match` | 매월 21일 14:50 | 12h |
 | 19:15 | `popular_1900` | 매일 19:15 | 1h |
 | 21:00 | ⏰ `kapt_costs_evening` | 매일 21:00 | 3h |
 | — | `crawl_details` | 30분마다 | 1h |
@@ -163,7 +163,7 @@ interval 잡(시각 `—` 행)의 주기는 **코드 기본값**이다 — 라�
 | — | `complex_detail_APT` | 4시간마다 | 1h |
 | — | `complex_detail_OPST` | 4시간마다 | 1h |
 
-⏰ = 재시작 절대 금지 구간(스윕 임계 1h 초과 = 오래 도는 잡): backfill_detail_dawn(4h) · collect_childcare(3h) · crawl_articles(2h) · backfill_price(12h) · collect_prices(3h) · collect_public_rents(8h) · collect_public_trades(8h) · kapt_costs(3h) · official_price(16h) · backfill_detail_noon(4h) · kapt_costs_noon(3h) · kapt_match(8h) · kapt_costs_evening(3h)
+⏰ = 재시작 절대 금지 구간(스윕 임계 1h 초과 = 오래 도는 잡): backfill_detail_dawn(4h) · collect_childcare(3h) · crawl_articles(2h) · backfill_price(12h) · collect_prices(3h) · collect_public_rents(8h) · collect_public_trades(8h) · kapt_costs(3h) · official_price(16h) · backfill_detail_noon(4h) · kapt_costs_noon(3h) · kapt_match(12h) · kapt_costs_evening(3h)
 <!-- restart-schedule:end -->
 
 겹치면 **그 회차가 끝난 뒤로 미룬다.** 여러 PR 을 묶어 한 번에 재시작하는 것도 겹침을 줄인다(§1 말미).

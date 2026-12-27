@@ -90,34 +90,27 @@ afterAll(() => {
   vi.unstubAllEnvs();
 });
 
-async function callAll() {
-  await api.getComplex("6139");
-  await api.searchComplexesDb("테스트");
-}
-
 describe("공개 래퍼 — 로그인 토큰 실어 보내기", () => {
-  it("로그인이면 getComplex·searchComplexesDb 가 Authorization 을 싣는다", async () => {
+  it("로그인이면 getComplex 가 Authorization 을 싣는다", async () => {
     supa.token = "tok-481";
-    await callAll();
-    expect(seen).toEqual({
-      detail: "Bearer tok-481",
-      dbSearch: "Bearer tok-481",
-    });
+    await api.getComplex("6139");
+    expect(seen).toEqual({ detail: "Bearer tok-481" });
   });
 
   it("비로그인이면 Authorization 을 싣지 않는다", async () => {
     supa.token = null;
-    await callAll();
-    expect(seen).toEqual({ detail: null, dbSearch: null });
+    await api.getComplex("6139");
+    expect(seen).toEqual({ detail: null });
   });
 });
 
-describe("검색·지역으로 찾기 — 누구나 같은 답(세션 583)", () => {
+describe("검색·지역으로 찾기·계산기 단지 찾기 — 누구나 같은 답(세션 583)", () => {
   it.each([["로그인", "tok-481"], ["비로그인", null]])("%s 이어도 토큰을 싣지 않는다", async (_who, token) => {
     supa.token = token;
     await api.searchComplexes("테스트", undefined, "APT");
     await api.getComplexesByRegion("서울", "강남구", "역삼동");
-    expect(seen).toEqual({ liveSearch: null, liveRegion: null });
+    await api.searchComplexesDb("테스트");
+    expect(seen).toEqual({ liveSearch: null, liveRegion: null, dbSearch: null });
   });
 });
 

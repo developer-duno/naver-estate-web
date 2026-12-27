@@ -194,5 +194,6 @@ export async function searchComplexesDb(
   if (!isBackendAvailable()) throw new Error(BACKEND_DOWN_MSG);
   let url = `/api/complexes/search?q=${encodeURIComponent(keyword)}`;
   if (limit) url += `&limit=${limit}`;
-  return fetchApi<SearchResponse>(url, { signal, headers: await optionalAuthHeaders() });
+  // 토큰을 싣지 않는다(세션 583) — 고르는 화면은 단지 번호와 이름만 쓰고, 정지·만료 손님도 막히지 않는다
+  return fetchApi<SearchResponse>(url, { signal });
 }

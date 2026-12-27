@@ -79,6 +79,10 @@ body:has([data-visit-strip]) { padding-bottom: var(--visit-strip-h, 0px); }
 body:has([data-visit-strip]) :is([data-testid="opinion-button"], [data-floating-bar], [data-version-notice], [data-sonner-toaster]) {
   translate: 0 calc(-1 * var(--visit-strip-h, 0px));
 }
+/* 휴대폰에서는 띠 위의 의견 단추가 본문을 가려, 띠가 떠 있는 동안 숨긴다 */
+@media (max-width: 767.98px) {
+  body:has([data-visit-strip]) [data-testid="opinion-button"] { display: none; }
+}
 
 /* 종이에만 보이는 단지 이름 — 화면과, 띠의 h1 이 같이 찍히는 브라우저 인쇄(Ctrl+P)에서는 숨는다 */
 .print-title { display: none; }

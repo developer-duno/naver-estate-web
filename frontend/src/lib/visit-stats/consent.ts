@@ -51,7 +51,19 @@ export function readConsent(): Consent | null {
 
 export function saveConsent(answer: Consent["answer"], boxes: Pick<Consent, "collect" | "transfer">): void {
   const consent: Consent = { version: CONSENT_VERSION, at: new Date().toISOString(), ...boxes, answer };
-  memory = safeSetItem(CONSENT_KEY, JSON.stringify(consent), "방문 통계") ? null : consent;
+  const save = (value: Partial<Consent>) => safeSetItem(CONSENT_KEY, JSON.stringify(value), "방문 통계");
+  let saved = save(consent);
+  if (!saved) {
+    // 저장소가 꽉 찼다 — 옛 답이 차지한 자리를 비우고 다시 적는다. 그래도 안 되면 다음 방문에 다시 묻는다(옛 「동의」로 보내지 않는다)
+    try {
+      localStorage.removeItem(CONSENT_KEY);
+    } catch {
+      /* 저장소를 아예 못 쓰는 브라우저 — 지울 옛 답도 없다 */
+    }
+    // 끄기 답은 「동의」보다 길어 그 자리에 안 들어간다 — 화면이 쓰지 않는 고른 때를 뺀다
+    saved = save(answer === "agree" ? consent : { ...consent, at: undefined });
+  }
+  memory = saved ? null : consent;
   listeners.forEach((notify) => notify());
 }
 
@@ -59,9 +71,12 @@ function subscribe(notify: () => void): () => void {
   listeners.add(notify);
   // 다른 탭에서 끄거나 켠 것도 바로 따른다
   window.addEventListener("storage", notify);
+  // 뒤로 가기로 되살아난 화면은 멈춰 있던 동안의 storage 알림을 못 받았을 수 있다
+  window.addEventListener("pageshow", notify);
   return () => {
     listeners.delete(notify);
     window.removeEventListener("storage", notify);
+    window.removeEventListener("pageshow", notify);
   };
 }
 

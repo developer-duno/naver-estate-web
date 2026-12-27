@@ -2,7 +2,7 @@
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConsent, type Consent } from "@/lib/visit-stats/consent";
-import { answerStats } from "@/lib/visit-stats/forget";
+import { answerStats, useForgetWaiting } from "@/lib/visit-stats/forget";
 import VisitStatsForm, { ANSWER_BUTTON } from "./VisitStatsForm";
 
 function statusText(consent: Consent | null | undefined): string {
@@ -22,6 +22,7 @@ interface Props {
 export default function VisitStatsDialog({ id, open, onOpenChange }: Props) {
   const consent = useConsent();
   const on = consent?.answer === "agree";
+  const waiting = useForgetWaiting();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -29,6 +30,10 @@ export default function VisitStatsDialog({ id, open, onOpenChange }: Props) {
         <DialogHeader>
           <DialogTitle>방문 통계 설정</DialogTitle>
           <DialogDescription>{statusText(consent)}</DialogDescription>
+          {/* 글이 나중에 들어와야 화면 읽기 프로그램이 읽는다 — 자리는 늘 두고, 비었을 때는 칸 사이 틈(gap-2)만 되돌린다 */}
+          <p role="status" className="text-sm text-brand-navy empty:-mt-2">
+            {!on && waiting && "삭제 요청을 아직 보내지 못했습니다. 다음에 오시면 다시 보냅니다."}
+          </p>
         </DialogHeader>
         {on ? (
           <>

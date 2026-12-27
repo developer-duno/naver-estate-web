@@ -3,6 +3,7 @@
  *
  * 요청이 실패하면 방문자 번호를 이 브라우저에 남겨 다음 방문에 다시 보내고, 성공해야 지운다.
  */
+import { useSyncExternalStore } from "react";
 import { requestVisitorDeletion } from "@/lib/api/visit-stats";
 import { readJSON, safeSetItem } from "@/lib/storage";
 import { saveConsent, type Consent } from "./consent";
@@ -48,6 +49,27 @@ function savePending(ids: string[]): void {
 }
 
 let running = false;
+const watchers = new Set<() => void>();
+
+function setRunning(value: boolean): void {
+  running = value;
+  watchers.forEach((notify) => notify());
+}
+
+function watch(notify: () => void): () => void {
+  watchers.add(notify);
+  // 다른 탭이 보내는 데 성공해 번호를 지운 것도 따른다
+  window.addEventListener("storage", notify);
+  return () => {
+    watchers.delete(notify);
+    window.removeEventListener("storage", notify);
+  };
+}
+
+/** 삭제 요청이 실패해 다음 방문을 기다리는 번호가 있나 — 보내는 중에는 아니라고 답한다 */
+export function useForgetWaiting(): boolean {
+  return useSyncExternalStore(watch, () => !running && pending().length > 0, () => false);
+}
 
 /**
  * 남아 있는 삭제 요청을 보낸다. 실패한 번호는 그대로 남아 다음 방문에 다시 간다.
@@ -55,7 +77,7 @@ let running = false;
  */
 export async function sendPendingForgets(extra: string[] = []): Promise<void> {
   if (running) return;
-  running = true;
+  setRunning(true);
   const tried = new Set<string>();
   const next = () => [...pending(), ...extra].find((v) => !tried.has(v));
   try {
@@ -71,7 +93,7 @@ export async function sendPendingForgets(extra: string[] = []): Promise<void> {
       }
     }
   } finally {
-    running = false;
+    setRunning(false);
   }
 }
 

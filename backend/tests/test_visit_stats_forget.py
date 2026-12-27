@@ -7,6 +7,8 @@
 import inspect
 import json
 import logging
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import MagicMock
 
 import jwt
@@ -77,6 +79,8 @@ def test_success_asks_google_to_delete_that_visitor(client, account, google, key
     assert delete_call.kwargs["json"] == {"clientId": CID}
     assert delete_call.kwargs["headers"] == {"Authorization": f"Bearer {TOKEN}"}
     assert all(c.kwargs["timeout"] for c in google.call_args_list)
+    # 넘겨 주기를 따라가면 서명과 토큰이 다른 주소로 갈 수 있다
+    assert all(c.kwargs["allow_redirects"] is False for c in google.call_args_list)
 
 
 @pytest.mark.parametrize("bad", ["", "123", "123.", ".456", "12a.456", "1.2.3", "123.456\n", "1" * 21 + ".1", "１.２", None, 5])
@@ -132,6 +136,60 @@ def test_sixth_request_in_five_minutes_429(client, account, google):
     google.side_effect = [OK_TOKEN, _res(200, {})] * 6
     codes = [client.post(URL, json={"client_id": CID}).status_code for _ in range(6)]
     assert codes == [204] * 5 + [429]
+
+
+@pytest.mark.parametrize("method,path,limited", [
+    ("POST", "/api/auth/login", True),
+    ("POST", "/api/signup", True),
+    ("POST", URL, True),
+    ("GET", "/api/signup", False),
+    ("GET", URL, False),
+])
+def test_five_in_five_minutes_only_for_these(client, google, method, path, limited):
+    """로그인·가입의 제한이 그대로이고, 이 창구는 보내기(POST)만 묶인다."""
+    codes = [client.request(method, path, json={}).status_code for _ in range(6)]
+    assert 429 not in codes[:5]
+    assert (codes[5] == 429) is limited
+
+
+def test_only_five_wait_for_google_at_once(client, account, google):
+    """구글이 느려도 여섯째부터는 기다리지 않고 503 — 다른 창구가 쓸 스레드를 남긴다."""
+    waiting, let_go = threading.Semaphore(0), threading.Event()
+
+    def slow(url, **_):
+        waiting.release()
+        assert let_go.wait(20)
+        return OK_TOKEN if url == ga_deletion.TOKEN_URL else _res(200, {})
+
+    google.side_effect = slow
+    with ThreadPoolExecutor(5) as pool:
+        five = [pool.submit(ga_deletion.request_user_deletion, CID) for _ in range(5)]
+        try:
+            assert all(waiting.acquire(timeout=20) for _ in range(5))
+            assert client.post(URL, json={"client_id": CID}).status_code == 503
+            assert google.call_count == 5
+        finally:
+            let_go.set()
+        assert [f.result() for f in five] == [None] * 5
+    assert client.post(URL, json={"client_id": CID}).status_code == 204
+
+
+def test_full_is_refused_without_waiting(client, account, google, monkeypatch):
+    """자리가 날 때까지 기다리면 그동안 스레드를 쥐고 있어 묶는 뜻이 없다."""
+    slots = MagicMock()
+    slots.acquire.return_value = False
+    monkeypatch.setattr(ga_deletion, "_slots", slots)
+    assert client.post(URL, json={"client_id": CID}).status_code == 503
+    slots.acquire.assert_called_once_with(blocking=False)
+    slots.release.assert_not_called()
+    google.assert_not_called()
+
+
+def test_failure_gives_the_place_back(account, google):
+    google.side_effect = requests.ConnectTimeout("끊김")
+    for _ in range(ga_deletion.MAX_CONCURRENT + 1):
+        with pytest.raises(ga_deletion.DeletionFailed):
+            ga_deletion.request_user_deletion(CID)
 
 
 def test_route_runs_in_a_thread():

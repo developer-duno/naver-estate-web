@@ -184,7 +184,14 @@ describe("동의 띠", () => {
     expect(Date.now() - Date.parse(saved().at)).toBeLessThan(60_000);
     expect(document.querySelectorAll(SCRIPT)).toHaveLength(1);
     expect(names()).toEqual(["page_view"]);
-    const config = Array.from(win.dataLayer ?? []).map((l) => Array.from(l)).find((l) => l[0] === "config");
+    const lines = Array.from(win.dataLayer ?? []).map((l) => Array.from(l));
+    // 광고에는 쓰지 않는다 — 구글 코드가 무엇보다 먼저 받는 줄이다
+    expect(lines[0]).toEqual([
+      "consent",
+      "default",
+      { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" },
+    ]);
+    const config = lines.find((l) => l[0] === "config");
     expect(config).toEqual([
       "config",
       ID,
@@ -391,6 +398,7 @@ describe("방문 통계 설정", () => {
     const [url, init] = forget.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/visit-stats\/forget$/);
     expect(init.method).toBe("POST");
+    expect(init.keepalive).toBe(true); // 끄자마자 화면을 닫아도 끝까지 간다
     expect(JSON.parse(String(init.body))).toEqual({ client_id: VISITOR });
     expect(await heldSignalGoesOut()).toBe(false);
     go("/tools", "", "부동산 계산기 6종 | 그집얼마");
@@ -431,6 +439,101 @@ describe("방문 통계 설정", () => {
     expect(forget).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String((forget.mock.calls[0] as [string, RequestInit])[1].body))).toEqual({ client_id: VISITOR });
     warn.mockRestore();
+  });
+
+  const WAITING = "삭제 요청을 아직 보내지 못했습니다. 다음에 오시면 다시 보냅니다.";
+
+  it("삭제 요청이 실패했으면 설정 창에 알리고, 보내는 중이거나 성공하면 알리지 않는다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    visited();
+    let answer: (res: Response) => void = () => {};
+    forget.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    await open();
+    await turnOff();
+    await screen.findByText("지금: 꺼져 있음");
+    expect(localStorage.getItem(FORGET)).toContain(VISITOR);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement(); // 보내는 중
+    await act(async () => answer(new Response("{}", { status: 503 })));
+    expect(screen.getByRole("status")).toHaveTextContent(WAITING);
+
+    const { sendPendingForgets } = await import("@/lib/visit-stats/forget");
+    await act(async () => void sendPendingForgets());
+    expect(screen.getByRole("status")).toBeEmptyDOMElement(); // 다시 보내는 중
+    await act(async () => answer(new Response(null, { status: 204 })));
+    expect(localStorage.getItem(FORGET)).toBeNull();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    warn.mockRestore();
+  });
+
+  it("켜져 있으면 남은 번호가 있어도 알리지 않는다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    visited();
+    localStorage.setItem(FORGET, JSON.stringify(["1.2"]));
+    forget.mockResolvedValue(new Response("{}", { status: 503 }));
+    await open();
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    await userEvent.click(button("방문 통계 설정"));
+    await screen.findByText(/지금: 켜져 있음/);
+    expect(screen.queryByText(WAITING)).toBeNull();
+    warn.mockRestore();
+  });
+
+  /** 저장소 전체 글자 수를 지금보다 free 글자만 더 받게 묶는다(브라우저의 5MB 한도와 같은 셈법) */
+  function fillStorage(free: number) {
+    const set = Storage.prototype.setItem;
+    const size = () => Object.entries({ ...localStorage }).reduce((sum, [k, v]) => sum + k.length + String(v).length, 0);
+    const limit = size() + free;
+    return vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key, value) {
+      const old = this.getItem(key);
+      const next = size() - (old === null ? 0 : key.length + old.length) + key.length + value.length;
+      if (next > limit) throw new DOMException("full", "QuotaExceededError");
+      set.call(this, key, value);
+    });
+  }
+
+  it("저장소가 꽉 차 있어도 끄기가 남는다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    visited();
+    await open();
+    const full = fillStorage(0);
+    await turnOff();
+    expect(await screen.findByText("지금: 꺼져 있음")).toBeInTheDocument();
+    expect(saved().answer).toBe("decline");
+    full.mockRestore();
+    warn.mockRestore();
+  });
+
+  it("끄기를 끝내 못 적어도 옛 「동의」는 남지 않아, 다음 방문에 보내지 않고 다시 묻는다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    visited();
+    await open();
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    await turnOff();
+    expect(await screen.findByText("지금: 꺼져 있음")).toBeInTheDocument();
+    expect(localStorage.getItem(CONSENT)).toBeNull();
+
+    cleanup();
+    vi.resetModules();
+    delete win.dataLayer;
+    await open();
+    expect(win.dataLayer).toBeUndefined();
+    expect(strip()).toBeInTheDocument();
+    blocked.mockRestore();
+    warn.mockRestore();
+  });
+
+  it("뒤로 가기로 되살아난 화면은 답을 다시 읽는다 — 그 사이 다른 탭에서 껐으면 보내지 않는다", async () => {
+    visited();
+    const go = await open();
+    localStorage.setItem(CONSENT, agreed({ answer: "decline" })); // 멈춰 있던 화면은 storage 알림을 못 받는다
+    expect(win[DISABLED]).toBe(false);
+    act(() => void window.dispatchEvent(new Event("pageshow")));
+    expect(win[DISABLED]).toBe(true);
+    expect(await heldSignalGoesOut()).toBe(false);
+    go("/tools", "", "부동산 계산기 6종 | 그집얼마");
+    expect(names()).toEqual(["page_view"]);
   });
 
   it("꺼져 있으면 띠와 같은 글로 다시 고르고, 껐던 번호로는 이어서 세지 않는다", async () => {

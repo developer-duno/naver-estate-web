@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -27,10 +28,17 @@ DELETE_URL = "https://analyticsadmin.googleapis.com/v1alpha/properties/{property
 SCOPE = "https://www.googleapis.com/auth/analytics.edit"
 # (연결, 응답) 초 — 두 번 부르므로 길어야 30초. 화면은 15초에서 끊고 다음 방문에 다시 보낸다
 TIMEOUT = (5, 10)
+# 구글이 느릴 때 이 창구가 서버의 스레드를 다 차지해 다른 창구를 밀어내지 않게 한다
+MAX_CONCURRENT = 5
+_slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 
 
 class DeletionNotConfigured(Exception):
     """설정이 없거나 열쇠 파일을 읽을 수 없다."""
+
+
+class DeletionBusy(Exception):
+    """구글을 기다리는 요청이 이미 MAX_CONCURRENT 건이다."""
 
 
 class DeletionFailed(Exception):
@@ -75,14 +83,20 @@ def _post(step: str, url: str, **kwargs) -> requests.Response:
 def request_user_deletion(client_id: str) -> None:
     """방문자 번호 하나를 지워 달라고 요청한다. 구글이 받아들이면 조용히 끝난다."""
     property_id, account = _load_settings()
-    token_res = _post("토큰 받기", TOKEN_URL, data={
-        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        "assertion": _signed_assertion(account),
-    })
+    if not _slots.acquire(blocking=False):
+        logger.warning("방문 통계 삭제: 동시 %d건이 차서 돌려보냄", MAX_CONCURRENT)
+        raise DeletionBusy
     try:
-        token = token_res.json()["access_token"]
-    except (ValueError, KeyError, TypeError):
-        logger.warning("방문 통계 삭제: 토큰 응답 모양이 다름")
-        raise DeletionFailed from None
-    _post("삭제 요청", DELETE_URL.format(property_id=property_id),
-          json={"clientId": client_id}, headers={"Authorization": f"Bearer {token}"})
+        token_res = _post("토큰 받기", TOKEN_URL, data={
+            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+            "assertion": _signed_assertion(account),
+        })
+        try:
+            token = token_res.json()["access_token"]
+        except (ValueError, KeyError, TypeError):
+            logger.warning("방문 통계 삭제: 토큰 응답 모양이 다름")
+            raise DeletionFailed from None
+        _post("삭제 요청", DELETE_URL.format(property_id=property_id),
+              json={"clientId": client_id}, headers={"Authorization": f"Bearer {token}"})
+    finally:
+        _slots.release()

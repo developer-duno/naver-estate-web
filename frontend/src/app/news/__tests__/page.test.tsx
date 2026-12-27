@@ -185,7 +185,7 @@ describe("/news/<id>", () => {
     render(await NewsDetailPage(params("molit-press-95092786")));
     expect(screen.getByText(/원문 확인/)).toHaveTextContent("국토교통부 보도자료 · 2026. 12. 23. · 원문 확인 2026. 12. 27.");
     expect(screen.getByRole("region", { name: "발표 내용" })).toBeInTheDocument();
-    expect(screen.getAllByRole("term")[0]).toHaveTextContent("지금 단계");
+    expect(screen.getAllByRole("term")[0]).toHaveTextContent("확인한 때의 단계");
     expect(screen.getByRole("link", { name: "국토교통부 보도자료 보기 ↗" })).toHaveAttribute("href", "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95092786");
     expect(screen.queryByRole("region", { name: "이 소식과 이어지는 화면" })).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/undefined|공고문/);

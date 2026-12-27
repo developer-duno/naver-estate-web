@@ -42,11 +42,11 @@ describe("NEWS_DETAILS 자료", () => {
     ]);
   });
 
-  it("아직 확정 전인 예고 둘은 첫 칸이 「지금 단계」다", () => {
-    const notYet = NEWS_DETAILS.filter((d) => JSON.stringify(d.facts).includes("아직 확정 전"));
+  it("아직 확정 전인 예고 둘은 첫 칸이 「확인한 때의 단계」다", () => {
+    const notYet = NEWS_DETAILS.filter((d) => JSON.stringify(d.facts).includes("확정 전"));
     expect(notYet.map((d) => [d.id, d.facts[0]])).toEqual([
-      ["molit-press-95092786", { label: "지금 단계", text: "지침 개정안을 2026년 12월 24일 ~ 2027년 1월 4일 행정예고 중(아직 확정 전)" }],
-      ["molit-press-95092739", { label: "지금 단계", text: "2026년 12월 16일 ~ 2027년 1월 25일 입법예고(아직 확정 전)" }],
+      ["molit-press-95092786", { label: "확인한 때의 단계", text: "지침 개정안 행정예고(2026년 12월 24일 ~ 2027년 1월 4일) · 2026년 12월 27일 기준 확정 전" }],
+      ["molit-press-95092739", { label: "확인한 때의 단계", text: "입법예고(2026년 12월 16일 ~ 2027년 1월 25일) · 2026년 12월 27일 기준 확정 전" }],
     ]);
   });
 

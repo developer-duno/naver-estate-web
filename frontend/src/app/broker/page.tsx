@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { UPCOMING_DATES, formatDateDot } from "@/lib/broker/upcoming-dates";
+import { datesFrom, formatDateDot } from "@/lib/broker/upcoming-dates";
+import { todayKST } from "@/lib/broker/deadlines";
 import { CHECKLISTS, BROKER_TYPES } from "@/lib/broker/checklists";
 import { LISTING_HIDE_AFTER_DAYS, NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 import DealDeadlines from "@/components/broker/DealDeadlines";
+
+// 「다가오는 날짜」에서 지난 항목이 빠지게 한 시간마다 새로 그린다(계산기 장과 같은 값)
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "중개 실무 — 공인중개사 날짜·서식·계산",
@@ -52,6 +56,7 @@ const cardClass = "rounded-xl bg-white p-[18px] sm:rounded-2xl sm:p-6";
 const cardTitleClass = "text-lg font-black tracking-tight text-brand-navy sm:text-xl";
 
 export default function BrokerHubPage() {
+  const upcoming = datesFrom(todayKST(new Date()));
   return (
     <div className="-mb-16 bg-brand-bg pb-16">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -63,10 +68,10 @@ export default function BrokerHubPage() {
         </section>
 
         <div className="flex flex-col gap-3 sm:gap-4">
-          <section aria-labelledby="broker-dates" className={cardClass}>
+          {upcoming.length > 0 && <section aria-labelledby="broker-dates" className={cardClass}>
             <h2 id="broker-dates" className={cardTitleClass}>다가오는 날짜</h2>
             <ul className="mt-3 flex flex-col divide-y divide-brand-line-soft">
-              {UPCOMING_DATES.map((d) => (
+              {upcoming.map((d) => (
                 <li key={`${d.date}-${d.title}`} className="py-3 first:pt-0 last:pb-0">
                   <p className="text-sm font-bold text-brand-orange-text">
                     <time dateTime={d.date}>{formatDateDot(d.date)}</time>
@@ -94,7 +99,7 @@ export default function BrokerHubPage() {
                 </li>
               ))}
             </ul>
-          </section>
+          </section>}
 
           <DealDeadlines />
 

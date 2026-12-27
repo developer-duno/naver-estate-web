@@ -116,6 +116,9 @@ cd backend && PYTHONPATH=. PYTHONUTF8=1 python scripts/verify_alert_wording.py
 
 ## 스케줄러 (APScheduler)
 
+> **아래 표의 일은 2026-12-28 00:22 부터 전부 맥미니가 돈다**(코드 `~/services/naver-sched` · 실행기·로그 `~/services/naver-sched-mac/` · 명령 = `release.md` §0). 새 소식 받기의 코드 사본(`~/services/naver-estate-web`)과는 따로라 **새 코드도 따로 받는다**.
+> 관리자 화면의 수집 손 버튼은 본체에서 돈다. 예약표가 전부 「꺼짐」으로 보이는 것은 본체 기준이라 고장이 아니다(고칠 것 = 백로그 B92).
+
 > **재시작 판정용 전수 시각표는 `release.md` §3-0 의 생성 표**다(`backend/scripts/gen_restart_schedule_table.py` 가 코드에서 생성 — 등록 잡 32행·⏰ 장시간 잡).
 > 아래 표는 **설명 + 라이브 실값** 기준이라 interval 이 그 표와 다를 수 있다(크롤링 모니터(서버 일감 점검) = 라이브 `.env` 10분, 코드 기본값·생성 표 30분).
 > 잡을 추가·삭제하거나 시각을 바꾸면 이 표의 행을 고치고 `--write` 로 생성 표도 갱신한다(가드 = `tests/test_restart_schedule_table.py`).
@@ -125,9 +128,9 @@ cd backend && PYTHONPATH=. PYTHONUTF8=1 python scripts/verify_alert_wording.py
 > ⚠ **네이버 잡 15개는 지금 예약되지 않는다(세션 581 · `NAVER_CRAWL_ENABLED` 코드 기본 꺼짐 — 네이버 옛 주소가 2026-12-23 부터 404)**: 새 단지 찾기 · 단지 매물 가져오기 · 매물 상세 내용 채우기 · 단지 시세 기록 모으기 · 자주 보는 단지 미리 갱신(3회차) · 빠진 정보 뒤늦게 채우기(2회차) · 유형별 단지 정보 채우기(5종) · 정보 안 채워지면 알림. 아래 표의 그 행들은 **켰을 때** 의 동작이다.
 > - 목록 정본 = `backend/config/crawl_switches.py`(`NAVER_JOB_IDS`·`NAVER_JOB_TYPES`) · 대조 시험 = `tests/test_crawl_switches.py`. 새 네이버 잡을 더하면 그 목록과 `scheduler.py` 의 조건에 함께 넣는다.
 > - 꺼진 동안: 관리자 예약표는 「꺼짐」 · 네이버에만 기대는 신선도 카드 5개는 `paused`(꺼 둠) · 그 job_type 의 실패 경보는 안 나가고 울리던 것은 「꺼 두었어요」로 한 번 닫힌다. 시세 이력 카드는 정부 매매 주간 회차 기준으로 계속 감시한다.
-> - 다시 켜기 = `backend/.env` 에 `NAVER_CRAWL_ENABLED=true` + 재시작(개별 스위치도 함께 켜져 있어야 한다).
+> - 다시 켜기 = **맥** `.env` 에 `NAVER_CRAWL_ENABLED=true`(👤 손) + 맥 다시 켜기, 본체 `.env` 에도 넣어야 관리자 신선도 카드가 「꺼 둠」에서 풀린다. 본체 예약표는 그래도 「꺼짐」이 정상(자리·명령 = `release.md` §0 · 개별 스위치도 함께 켜져 있어야 한다).
 >
-> `SCHEDULER_ENABLED=false`(기본 true) = 이 컴퓨터에서는 예약표·자물쇠·부팅 때 멈춘 작업 정리를 전부 건너뛴다(화면·API 는 정상). 두 컴퓨터가 같은 DB 를 볼 때 한쪽만 일하게 하는 스위치다.
+> `SCHEDULER_ENABLED=false`(기본 true) = 이 컴퓨터에서는 예약표·자물쇠·부팅 때 멈춘 작업 정리를 전부 건너뛴다(화면·API 는 정상). 두 컴퓨터가 같은 DB 를 볼 때 한쪽만 일하게 하는 스위치다. 지금 본체 = `false`, 맥 = `true`(맥은 `run.sh` 가 넣는다).
 
 | 작업 | 주기 | 설명 |
 |------|------|------|

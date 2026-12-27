@@ -19,7 +19,7 @@ backend 코드 변경 PR 머지 후, 라이브 프로세스가 새 코드를 실
 
 | PR 성격 | 적용 지표 |
 |---|---|
-| 스케줄러 잡 변경 (scheduler.py·monitor.py) | ①②③ + crawl_jobs 새 row |
+| 스케줄러 잡 변경 (scheduler.py·monitor.py) | ①②③ + 맥 `run.sh --check`(해시와 시작 시각 · release.md §0) + crawl_jobs 새 row |
 | 표시값 변경 (API 응답값) | ①②③ + 관리자 라이브 GET |
 | 정렬/쿼리 로직만 | ①②③ + 해당 API 라이브 GET (crawl_jobs·표시값 부적용 = 3중) |
 

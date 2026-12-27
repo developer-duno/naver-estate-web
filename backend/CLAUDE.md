@@ -32,6 +32,8 @@ python -m pytest --tb=short -q
    - `deps.is_admin_user()` = `role == "admin"` 또는 `user_id ∈ ADMIN_USER_IDS` 사용. **이메일로 관리자를 판정하지 않습니다** (세션 417).
 6. **CI 테스트 환경 (SQLite)**:
    - CI는 file-based SQLite + NullPool을 사용하므로, PostgreSQL 전용 문법(예: `NOW() - INTERVAL`) 대신 파이썬 측에서 계산해 바인딩합니다.
+7. **`complexes.dong` 으로 세거나 가르지 않습니다**:
+   - 아파트 50,025곳 중 5,231곳만 차 있습니다(세션 583 셈). 동은 `cortar_no`·`cortar_address` 로 봅니다.
 
 ---
 

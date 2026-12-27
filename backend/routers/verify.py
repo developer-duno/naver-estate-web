@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from auth.audit import log_action
+from config.agent_verify_flags import require_agent_verify_enabled
 from crawler.business_api import check_business_status, verify_business_registration
 from crawler.vworld_client import search_broker_office
 from db.models import AgentVerification, UserProfile
@@ -17,6 +18,9 @@ from services.storage import upload_license_doc
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# 신청하는 길에만 건다(상태 보기 제외). 적힌 순서대로 돈다 — 비로그인은 401 그대로, 로그인 회원은 본문 검사보다 먼저 403.
+_APPLY_GATE = [Depends(get_current_user), Depends(require_agent_verify_enabled)]
 
 BUSINESS_NUMBER_RE = re.compile(r"^\d{10}$")
 START_DATE_RE = re.compile(r"^\d{8}$")
@@ -79,7 +83,7 @@ class VerifySubmitRequest(BaseModel):
         return clean
 
 
-@router.post("/submit")
+@router.post("/submit", dependencies=_APPLY_GATE)
 def submit_verification(
     body: VerifySubmitRequest,
     db: Session = Depends(get_db),
@@ -197,7 +201,7 @@ def submit_verification(
     }
 
 
-@router.post("/upload-license")
+@router.post("/upload-license", dependencies=_APPLY_GATE)
 def upload_license(
     file: UploadFile,
     db: Session = Depends(get_db),

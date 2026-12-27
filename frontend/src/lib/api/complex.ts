@@ -59,12 +59,24 @@ export async function getComplexesByRegion(sido: string, sigungu?: string, dong?
 }
 
 
-/** 단지 상세 */
+/** 단지 상세 — 로그인이면 토큰을 실어 전체 응답(매물 수·필터 옵션)을 받는다. 비로그인은 BE 가 걷어냄(세션 481) */
 export async function getComplex(complexNo: string) {
+  return fetchComplex(complexNo, optionalAuthHeaders);
+}
+
+/**
+ * 단지 상세 — 로그인해도 토큰을 싣지 않는다(단지 화면용, 세션 583). 누구나 비로그인과 같은 답을 받아
+ * 정지(403)·만료(401) 손님도 막히지 않는다. getComplex 와 칸이 달라(네이버 칸 없음) 저장 칸을 따로 쓴다 —
+ * queryKeys.publicComplex.
+ */
+export async function getPublicComplex(complexNo: string) {
+  return fetchComplex(complexNo, async () => ({}));
+}
+
+async function fetchComplex(complexNo: string, authHeaders: () => Promise<Record<string, string>>) {
   if (!isBackendAvailable()) return direct.getComplexDirect(complexNo);
   try {
-    // 로그인이면 토큰을 실어 전체 응답(매물 수·필터 옵션)을 받는다 — 비로그인은 BE 가 걷어냄(세션 481)
-    return await fetchApi<Complex>(`/api/complexes/${encodeURIComponent(complexNo)}`, { headers: await optionalAuthHeaders() });
+    return await fetchApi<Complex>(`/api/complexes/${encodeURIComponent(complexNo)}`, { headers: await authHeaders() });
   } catch (err) {
     // 401/403 = 로그인·권한 확정 답변 — 직접 조회로 뭉개면 정지 계정이 잠금 안내 대신 오류 화면을 본다
     // (세션 481 보완, error-propagation 규칙 2)

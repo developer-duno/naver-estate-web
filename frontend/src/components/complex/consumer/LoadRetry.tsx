@@ -6,7 +6,7 @@
  */
 export default function LoadRetry({ onRetry }: { onRetry: () => void }) {
   return (
-    <p className="text-xs text-gray-500 flex items-center gap-2" data-testid="consumer-load-retry">
+    <p className="no-print text-xs text-gray-500 flex items-center gap-2" data-testid="consumer-load-retry">
       <span>일부 자료를 불러오지 못했어요</span>
       <button
         type="button"

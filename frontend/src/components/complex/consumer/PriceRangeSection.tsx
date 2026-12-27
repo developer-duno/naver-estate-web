@@ -164,7 +164,7 @@ export default function PriceRangeSection({
               aria-expanded={expanded}
               aria-controls={tableId}
               onClick={() => setOpenArea(expanded ? null : ranged?.area_m2 ?? null)}
-              className="flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-line text-sm font-bold text-brand-navy hover:bg-brand-bg"
+              className="no-print flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-line text-sm font-bold text-brand-navy hover:bg-brand-bg"
               data-testid="consumer-trades-toggle"
             >
               {expanded ? "접기 ▴" : `${trades.length}건 모두 보기 ▾`}

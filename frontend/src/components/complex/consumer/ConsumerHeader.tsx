@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Complex } from "@/types";
 import ComplexHeader, { FavoriteCompareButtons, type FavoriteCompareProps } from "@/components/complex/ComplexHeader";
@@ -13,6 +13,7 @@ interface Props {
   isCompared: boolean;
   compareFull: boolean;
   onToggleCompare: () => void;
+  printButton?: ReactNode;
 }
 
 /** 서버 단추 자리 id — app/complex/[no]/page.tsx 가 남색 띠 안(h1·사실 줄 아래)에 둔다 */
@@ -36,7 +37,7 @@ function TitleActions(props: FavoriteCompareProps) {
  * S0 머리 — 뒤로·유형 배지 + 주소 칩(세션 482 PR 1b). ★·비교는 서버 h1 옆으로(세션 483 PR 3b).
  * 한 줄 요약(범위·한도)은 세션 524 B40 PR 1 에 뺐다 — 범위는 '한눈에 보기' 큰 줄, 한도는 대출 판 큰 줄이 같은 숫자를 보인다.
  */
-export default function ConsumerHeader({ complex, ...header }: Props) {
+export default function ConsumerHeader({ complex, printButton, onBack, ...actions }: Props) {
   // 사용승인·세대수·동수는 '한눈에 보기' 표에 있어 머리 칩에서 뺀다(두 번 나오지 않게 — 맹점🟠4⑤). 주소만 남긴다
   const chips: string[] = [];
   const addr = complex.address || complex.cortar_address;
@@ -46,14 +47,13 @@ export default function ConsumerHeader({ complex, ...header }: Props) {
     <div className="space-y-2">
       <TitleActions
         name={complex.complex_name}
-        starred={header.starred}
-        onToggleFavorite={header.onToggleFavorite}
-        isCompared={header.isCompared}
-        compareFull={header.compareFull}
-        onToggleCompare={header.onToggleCompare}
+        {...actions}
       />
-      {/* 이름은 서버 h1 이 바로 위에 있어 뺀다 · ★·비교는 h1 옆으로 — 이 줄은 뒤로·유형 배지만(세션 483 PR 3b) */}
-      <ComplexHeader complex={complex} showName={false} showActions={false} {...header} />
+      {/* 이름은 서버 h1 이 바로 위에 있어 뺀다 · ★·비교는 h1 옆으로 — 이 줄은 뒤로·유형 배지(세션 483 PR 3b)와 오른쪽 인쇄 단추(세션 583) */}
+      <div className="flex items-start justify-between gap-2">
+        <ComplexHeader complex={complex} onBack={onBack} />
+        {printButton}
+      </div>
       {chips.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="단지 기본 사실">
           {chips.map((c) => (

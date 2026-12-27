@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getComplex, getArticles } from "@/lib/api";
+import { getPublicComplex, getArticles } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import { getArticlePageSize } from "@/lib/storage";
 import { createClient } from "@/lib/supabase";
@@ -21,8 +21,9 @@ export function useComplexPrefetch(complexNo: string) {
   const onMouseEnter = useCallback(() => {
     prefetchTimer.current = setTimeout(async () => {
       queryClient.prefetchQuery({
-        queryKey: queryKeys.complex(complexNo),
-        queryFn: () => getComplex(complexNo),
+        // 단지 화면(ComplexClientView)이 쓰는 칸 그대로
+        queryKey: queryKeys.publicComplex(complexNo),
+        queryFn: () => getPublicComplex(complexNo),
         staleTime: 60_000,
       });
       // 토큰 즉석 조회 — 있을 때만 articles prefetch (없으면 403 캐시 오염 방지 위해 스킵)

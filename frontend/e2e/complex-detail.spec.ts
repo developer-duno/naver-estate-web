@@ -39,18 +39,11 @@ test("서버가 그린 첫 HTML — h1 단지명 1개 · title · canonical 자�
   expect(html).toContain("한눈에 보기");
 });
 
-test("엑셀 내보내기 버튼 — 페이지 크래시 없이 로드", async ({ page }) => {
-  await page.goto("/complex/12345");
-  await page.waitForLoadState("networkidle");
-  // 페이지가 정상 로드되면 테스트 통과
-  await expect(page.locator("header")).toBeVisible();
-});
-
 /**
- * 비로그인 소비자 화면 — 최근 6개월 거래가 없는 단지(약 80%)에서도 대출 카드가 보이고 2년 범위로 집값을 채운다
+ * 단지 화면(누구에게나 같은 화면 · 세션 583) — 최근 6개월 거래가 없는 단지(약 80%)에서도 대출 카드가 보이고 2년 범위로 집값을 채운다
  * (세션 482 PR 1b 보완 F2·F5·F8, 결정 12). 서버는 page.route 로 대신 답한다(가짜 자료).
  */
-test("비로그인 — 6개월 거래 없는 단지도 질문 4개 · 대출 카드는 2년 범위 · 필터·갱신·엑셀 없음 · 잠금 카드 1장", async ({ page }) => {
+test("비로그인 — 6개월 거래 없는 단지도 질문 4개 · 대출 카드는 2년 범위 · 매물·잠금 카드 없음 · 매물·실시간 주소를 안 부른다", async ({ page }) => {
   await page.route("**/api/complexes/**", async (route) => {
     const sub = new URL(route.request().url()).pathname.split("/").filter(Boolean)[3];
     const json = (body: unknown, status = 200) =>
@@ -78,7 +71,8 @@ test("비로그인 — 6개월 거래 없는 단지도 질문 4개 · 대출 카
     if (sub === "kapt" || sub === "neighborhood") return json({ detail: "없음" }, 404);
     return json({ detail: "인증이 필요합니다" }, 401);
   });
-  await page.route("**/api/live/**", (route) => route.fulfill({ status: 401, body: "{}" }));
+  const naver: string[] = [];
+  page.on("request", (r) => { if (/\/articles|\/api\/live\//.test(r.url())) naver.push(r.url()); });
 
   const res = await page.goto("/complex/200000");
   expect(res?.status()).toBe(200);
@@ -92,12 +86,13 @@ test("비로그인 — 6개월 거래 없는 단지도 질문 4개 · 대출 카
   await page.getByRole("button", { name: "내 조건으로 계산하기" }).click();
   await expect(page.getByRole("button", { name: "보수적 1억 4,700만" })).toBeVisible();
   await expect(page.getByRole("button", { name: "이미 가진 집으로" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/로그인하면 볼 수 있어요/)).toHaveCount(1);
-  await expect(page.getByText(/필터 접기|필터 펼치기/)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "데이터 갱신" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "엑셀 내보내기" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "인쇄" })).toBeVisible();
+  await expect(page.getByText(/로그인하면 볼 수 있어요/)).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "매물", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /데이터 갱신|엑셀 내보내기/ })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  expect(naver).toEqual([]);
 });
 
-// 정보 위계 순서 회귀 가드는 page-level vitest 로 이관:
-// frontend/src/app/complex/[no]/__tests__/page-hierarchy.test.tsx
-// e2e 환경은 BE 단지 데이터 의존이라 ComplexLoadState 상태에 머물 수 있어 부적합.
+// 네 종류 손님(비로그인·회원·승인 중개사·관리자)이 같은 화면을 보는지는 vitest 가 본다:
+// frontend/src/app/complex/[no]/__tests__/page-one-screen.test.tsx

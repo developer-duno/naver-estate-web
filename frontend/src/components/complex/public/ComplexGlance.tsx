@@ -56,7 +56,7 @@ export default function ComplexGlance({ summary: s }: { summary: PublicSummary }
   const showTable = areas.length >= 2 || (areas.length === 1 && !repRange);
 
   return (
-    <BrandCard as="section" aria-labelledby="complex-glance" className="p-4 sm:p-5 space-y-3" data-testid="complex-glance">
+    <BrandCard as="section" aria-labelledby="complex-glance" className="print:break-inside-avoid p-4 sm:p-5 space-y-3" data-testid="complex-glance">
       <h2 id="complex-glance" className="text-sm font-bold text-brand-navy">한눈에 보기</h2>
       {rep && repRange && (
         <div data-testid="glance-headline">

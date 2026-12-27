@@ -150,3 +150,34 @@ export function dateDot(d: string | null | undefined): string | null {
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
   return d.replace(/-/g, ".");
 }
+
+/**
+ * 관리사무소 전화를 02-1234-5678 꼴로. 번호로 안 읽히는 글(「055......」)·국번 뒤가 모두 0 인 것(0310000000)·
+ * 개인 것일 수 있는 휴대전화(01x)는 null — 실제 값 5,426건으로 확인(세션 583)
+ */
+export function telText(raw: string): string | null {
+  // 「041-531-4033~4」·「… (내선 1)」에서 숫자만 이으면 없는 번호가 된다 → 번호 하나만 적힌 글만 읽는다
+  if (!/^[\d\s().-]*\d{4}$/.test(raw.trim())) return null;
+  const digits = raw.replace(/\D/g, "");
+  const m = /^(02|0[3-6][1-5]|0[78]0|050\d)(\d{3,4})(\d{4})$/.exec(digits) ?? /^(1[5-8]\d{2})(\d{4})$/.exec(digits);
+  if (!m || /^0+$/.test(m.slice(2).join(""))) return null;
+  return m.slice(1).join("-");
+}
+
+/**
+ * 관리사무소가 칸을 채우려고 적은 글은 정보가 아니라 null — 「모름」·「만 45년 되어 알수 없음」·「1212121212」·「(주)」·
+ * 「○○입주자대표회의」·「○○재건축조합」(시공사가 아니다). 회사 이름 뒤 법인번호도 뗀다. 낱말은 실제로 들어온 꼴만(세션 583, 5,426건)
+ */
+export function kaptFact(raw: string | null | undefined): string | null {
+  const text = (raw ?? "").replace(/\s*\d{6}-\d{7}$/, "").trim();
+  const letters = text.replace(/\(주\)|㈜|주식회사/g, "").replace(/[^가-힣A-Za-z]/g, "");
+  return letters.length < 2 || /모름|미상|없음|미정|불가|확인\s?안|^(?:기타|폐업)$|입주자대표회의|(?:조합|아파트)$|^\d+개 시공사$/.test(text) ? null : text;
+}
+
+const SIDO_WORD = /^(?:.+(?:특별시|광역시|자치시|도)|(?:서울|부산|대구|인천|광주|대전|울산|세종)시?|경기|강원|[충전경][남북]|제주)$/;
+
+/** 맨 앞 시·도를 뺀 도로명 주소 — "충청남도 아산시 …" → "아산시 …". 둘째 낱말이 시·군·구가 아니면(세종) 그대로 */
+export function cityRoadAddress(raw: string): string {
+  const words = raw.trim().split(/\s+/);
+  return SIDO_WORD.test(words[0]) && /[시군구]$/.test(words[1] ?? "") ? words.slice(1).join(" ") : words.join(" ");
+}

@@ -73,8 +73,12 @@
 
 /* 다크 모드 비활성화 — 라이트 모드 고정 */
 
+/* 종이에만 보이는 단지 이름 — 화면과, 띠의 h1 이 같이 찍히는 브라우저 인쇄(Ctrl+P)에서는 숨는다 */
+.print-title { display: none; }
+
 @media print {
   .no-print { display: none !important; }
+  body:not(:has(h1)) .print-title { display: block; font-size: 1.25rem; font-weight: 700; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .recharts-wrapper, table { break-inside: avoid; }
 

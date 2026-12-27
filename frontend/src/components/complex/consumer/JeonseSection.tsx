@@ -128,7 +128,7 @@ function RentDealTable({ deals }: { deals: RentDeal[] }) {
           aria-expanded={expanded}
           aria-controls={tableId}
           onClick={() => setExpanded(!expanded)}
-          className="flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-line text-sm font-bold text-brand-navy hover:bg-brand-bg"
+          className="no-print flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-line text-sm font-bold text-brand-navy hover:bg-brand-bg"
           data-testid="consumer-rents-toggle"
         >
           {expanded ? "접기 ▴" : `계약 ${deals.length}건 모두 보기 ▾`}
@@ -188,7 +188,7 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
         <div data-testid="consumer-jeonse-deposit">
           <p className="text-xs text-brand-muted">전용 {area}㎡ · 최근 6개월 신규 전세 {newCount}건</p>
           {rent.deposit_min != null && rent.deposit_max != null && (
-            // 금액 하나 안("2억 / 2,000만")에서 줄이 갈리지 않게 억 뒤 띄어쓰기만 붙인다(ComplexDashboard 와 같은 방식)
+            // 금액 하나 안("2억 / 2,000만")에서 줄이 갈리지 않게 억 뒤 띄어쓰기만 붙인다
             <p className="text-[22px] font-black leading-tight text-brand-navy">
               {priceRangeText(rent.deposit_min, rent.deposit_max, true).replace(/억 (?=\d)/g, "억\u00a0")}
             </p>

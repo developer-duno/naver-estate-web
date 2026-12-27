@@ -5,7 +5,6 @@
  * - 매물 거르기 창(FilterBarMobileSheet)은 없다 (세션 583 — 매물을 화면에서 내렸다)
  * - 지역 선택 H2 (hasSearchParams=false 시)
  *
- * complex/[no]/__tests__/page-hierarchy.test.tsx 답습 (PR 3a + PR 3b 단계 6 답습).
  * 실행: npx vitest run src/app/search/__tests__/page-search-hierarchy.test.tsx
  */
 import { describe, it, expect, vi } from "vitest";

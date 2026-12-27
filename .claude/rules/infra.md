@@ -62,8 +62,9 @@ URL이 고정(api.2u.pe.kr)이므로 Vercel 재배포 불필요.
 - **폭주 쿼리 안전망 = `connect` 이벤트의 `SET statement_timeout`** (env `STATEMENT_TIMEOUT_MS`, 기본 8000ms). connect 이벤트는 창고에 새 연결이 생길 때 한 번 돌고 그 값이 연결이 쓰이는 동안 유지된다. ⛔ 그래서 **세션 단위 `SET statement_timeout` 금지** — 반납된 연결이 다음 요청에 그 값을 들고 간다. 늘릴 땐 `SET LOCAL`(그 트랜잭션만, commit 뒤 8초로 복귀 · 세션 486 에 배치 3곳 전환).
 - ⚠ **`connect_args={"options": "-c statement_timeout=..."}` 는 작동 안 한다.** Supabase Supavisor 풀러가 startup `options` 파라미터를 무시함 (`SHOW statement_timeout` 이 기본 2min 그대로). [Supabase Timeouts 공식문서](https://supabase.com/docs/guides/database/postgres/timeouts): transaction mode 에선 role-level `ALTER ROLE` 도 무효, 연결 직후 명시 `SET` 만 세션에 적용.
 - 검증법 = prod 연결로 `SHOW statement_timeout` (8s 기대) + `SELECT pg_sleep(9)` (8.0초에 QueryCanceled 기대). 실제 앱·배치 쿼리는 0.03~0.05초라 false positive 없음 (인덱스 없는 풀스캔 GROUP BY 만 8초 초과 → 죽음).
-- **예외는 세는 명령으로 확인**(숫자를 문서에 고정하면 새 예외가 생겨도 안 갱신되니 — 세션 424 보완): `grep -rn 'text(f\?"SET \(LOCAL \)\?statement_timeout' backend --include=*.py | grep -v "/tests/"`(2026-10-01 현재 5곳: 관리자 상세 통계·정보 안 채워지면 알림(둘 다 `SET LOCAL`, 트랜잭션 단위) + service_discover 2곳·vacuum_maintenance 1곳(세션 486 부터 이 셋도 `SET LOCAL`)). 둘 다 PostgreSQL 일 때만 걸고 다른 연결·다른 잡은 8초 그대로다:
+- **예외는 세는 명령으로 확인**(숫자를 문서에 고정하면 새 예외가 생겨도 안 갱신되니 — 세션 424 보완): `grep -rn 'text(f\?"SET \(LOCAL \)\?statement_timeout' backend --include=*.py | grep -v "/tests/"`(2026-12-28 현재 6곳: 관리자 상세 통계·정보 안 채워지면 알림(둘 다 `SET LOCAL`, 트랜잭션 단위) + service_discover 2곳·vacuum_maintenance 1곳(세션 486 부터 이 셋도 `SET LOCAL`) + vacuum_maintenance 의 표 정리 1곳(아래 줄)). 모두 PostgreSQL 일 때만 걸고 다른 연결·다른 잡은 8초 그대로다:
 (상세: .claude/rules-detail/infra.md §statement_timeout 예외 두 곳의 경위)
+- **세션 단위로 늘리는 것은 매일 정비 잡의 표 정리(`crawler/vacuum_maintenance.py` `_vacuum_tables`) 하나뿐**(세션 584) — VACUUM 은 트랜잭션 밖이라 `SET LOCAL` 을 못 쓴다. 그 연결만 10분으로 늘리고 `finally` 에서 `STATEMENT_TIMEOUT_MS` 로 되돌리며, 되돌리기가 실패하면 연결을 버린다(`invalidate`). 8초로는 articles 정리가 매일 잘렸다(12-15~12-28). ⚠ 그래서 **03:50~04:10 에는 `articles`·`trades` 를 ALTER 하지 않는다** — ALTER 가 줄을 서면 그 뒤의 손님 읽기까지 최대 10분 막힌다.
 
 ### 슬로우 쿼리 로깅 (세션 255)
 

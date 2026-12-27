@@ -110,7 +110,7 @@ cron 잡은 코드 예약표로, interval 잡은 `scripts/backend.log` 의 APSch
 일요일 03:00 새 단지 찾기 `discover_regions` 는 `complex_list` 행을 지역마다 몇 초씩 229개 이어 붙여 평소 03:00~03:49 에 도는데,
 03:37 재시작이 그 틈에서 GO 를 받아 130/229 에서 끊었다). ①에 **최근 90초 안에 시작·종료된 행**도 본다 — 있으면 WAIT:
 `SELECT job_type, count(*) FROM crawl_jobs WHERE greatest(started_at, coalesce(completed_at, started_at)) >= now() - interval '90 seconds' GROUP BY 1`.
-**일요일 03:00~03:50 은 사실상 재시작 금지 구간**(아래 표는 시작 시각만 보여 준다).
+**맥 예약 서버는 일요일 03:00~03:50 이 사실상 재시작 금지 구간**(아래 표는 시작 시각만 보여 준다 · 본체 재시작에는 해당 없음).
 
 ```bash
 # (1) running 잡 — 있으면 끝날 때까지 대기. 특히 official_price 는 3~7h 라 절대 중단 금지
@@ -182,7 +182,7 @@ interval 잡(시각 `—` 행)의 주기는 **코드 기본값**이다 — 라�
 | — | `complex_detail_APT` | 4시간마다 | 1h |
 | — | `complex_detail_OPST` | 4시간마다 | 1h |
 
-⏰ = 재시작 절대 금지 구간(스윕 임계 1h 초과 = 오래 도는 잡): backfill_detail_dawn(4h) · collect_childcare(3h) · crawl_articles(2h) · backfill_price(12h) · collect_prices(3h) · collect_public_rents(8h) · collect_public_trades(8h) · kapt_costs(3h) · official_price(16h) · backfill_detail_noon(4h) · kapt_costs_noon(3h) · kapt_match(12h) · kapt_costs_evening(3h)
+⏰ = 맥 예약 서버 재시작 절대 금지 구간(본체 재시작에는 해당 없음 — 본체에서 손으로 돌린 일은 §3-0 대로 본다 · 스윕 임계 1h 초과 = 오래 도는 잡): backfill_detail_dawn(4h) · collect_childcare(3h) · crawl_articles(2h) · backfill_price(12h) · collect_prices(3h) · collect_public_rents(8h) · collect_public_trades(8h) · kapt_costs(3h) · official_price(16h) · backfill_detail_noon(4h) · kapt_costs_noon(3h) · kapt_match(12h) · kapt_costs_evening(3h)
 <!-- restart-schedule:end -->
 
 겹치면 **그 회차가 끝난 뒤로 미룬다.** 여러 PR 을 묶어 한 번에 재시작하는 것도 겹침을 줄인다(§1 말미).

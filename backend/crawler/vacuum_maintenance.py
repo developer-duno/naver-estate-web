@@ -47,6 +47,10 @@ logger = logging.getLogger(__name__)
 # VACUUM 대상 테이블 (bloat 누적 + 풀스캔 집계 대상)
 _VACUUM_TABLES = ("articles", "trades")
 
+# 정리하는 동안만 쓰는 문장 제한(ms). 연결 기본값 8초로는 articles 가 매일 잘렸다(세션 584).
+# 10분 = 큰 표도 끝날 만큼 넉넉하고, 두 표가 다 걸려도 20분이라 모니터의 멈춤 판정(1시간)보다 짧다.
+_VACUUM_TIMEOUT_MS = 600_000
+
 
 def _purge_expired_quota_counters(db) -> int:
     """만료된 rate_limit_counters 행 정리 — **best-effort 곁다리 작업**.
@@ -209,6 +213,44 @@ def _purge_old_opinions(now=None) -> dict:
         s.close()
 
 
+def _set_statement_timeout(conn, ms: int) -> None:
+    """이 연결의 문장 제한을 바꾼다 — VACUUM 은 트랜잭션 밖이라 SET LOCAL 을 못 쓴다.
+
+    세션 단위라 연결 창고로 돌아가도 남는다 → 부른 쪽이 반드시 되돌리거나 연결을 버린다.
+    0 이하(= 연결할 때 제한을 안 거는 설정)는 0 을 넣으면 무제한이 되므로 서버 기본값으로 돌린다.
+    """
+    from sqlalchemy import text
+
+    conn.execute(text(f"SET statement_timeout = {ms}") if ms > 0 else text("RESET statement_timeout"))
+
+
+def _vacuum_tables(conn, restore_ms: int) -> tuple[list[str], list[str]]:
+    """표를 차례로 정리하고 (정리한 표, 실패한 표)를 돌려준다. 늘린 제한은 어떤 길로 나가든 남기지 않는다."""
+    vacuumed: list[str] = []
+    failed: list[str] = []
+    try:
+        try:
+            _set_statement_timeout(conn, _VACUUM_TIMEOUT_MS)
+        except Exception:
+            logger.warning("정리용 문장 제한 늘리기 실패 — 원래 제한으로 정리해 본다", exc_info=True)
+        for table in _VACUUM_TABLES:
+            try:
+                conn.exec_driver_sql(f"VACUUM (ANALYZE) {table}")
+                vacuumed.append(table)
+                logger.info("VACUUM (ANALYZE) %s 완료", table)
+            except Exception:
+                logger.exception("VACUUM (ANALYZE) %s 실패", table)
+                failed.append(table)
+    finally:
+        try:
+            _set_statement_timeout(conn, restore_ms)
+        except Exception:
+            # 늘린 값이 남았을 수 있는 연결을 다음 요청이 쓰지 않게 창고로 돌려주지 않고 버린다.
+            logger.warning("문장 제한 되돌리기 실패 — 이 연결은 버린다", exc_info=True)
+            conn.invalidate()
+    return vacuumed, failed
+
+
 def run_vacuum_maintenance() -> dict:
     """articles/trades VACUUM (ANALYZE) 실행. 결과 요약 dict 반환.
 
@@ -263,18 +305,11 @@ def run_vacuum_maintenance() -> dict:
             "opinions_anonymized": opinions["anonymized"],
         }
 
-    vacuumed: list[str] = []
-    failed: list[str] = []
+    from db.database import STATEMENT_TIMEOUT_MS  # PostgreSQL 갈래에서만 — 시험용 가짜 모듈에는 없다
+
     # VACUUM 은 트랜잭션 밖에서만 실행 가능 → AUTOCOMMIT 격리
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        for table in _VACUUM_TABLES:
-            try:
-                conn.exec_driver_sql(f"VACUUM (ANALYZE) {table}")
-                vacuumed.append(table)
-                logger.info("VACUUM (ANALYZE) %s 완료", table)
-            except Exception:
-                logger.exception("VACUUM (ANALYZE) %s 실패", table)
-                failed.append(table)
+        vacuumed, failed = _vacuum_tables(conn, STATEMENT_TIMEOUT_MS)
 
     try:
         if failed and not vacuumed:
@@ -284,6 +319,11 @@ def run_vacuum_maintenance() -> dict:
             job.error_message = f"VACUUM 전체 실패: {failed}"[:500]
         else:
             job.status = "completed"
+            if failed:
+                # 관리자 화면에 그대로 보이는 글 — 안 적으면 매일 실패해도 아무도 모른다(세션 584).
+                job.error_message = (
+                    f"표 {len(_VACUUM_TABLES)}개 중 {len(failed)}개를 정리하지 못했어요 ({', '.join(failed)})"
+                )
         job.completed_at = utcnow()
         job.total_items = len(_VACUUM_TABLES)
         job.processed_items = len(vacuumed)

@@ -701,7 +701,8 @@ def create_scheduler() -> BackgroundScheduler:
 
     # 정기 VACUUM (ANALYZE) articles/trades — visibility map 재악화 차단 (세션 260).
     # 03:50 = 03:30 backfill·04:00 Wed 시세·04:30 metrics 와 instant 겹침 없는 빈 슬롯.
-    # DB 전용(네이버 API 0) 이라 IP 차단 무관. VACUUM 은 ACCESS SHARE only = 비차단.
+    # DB 전용(네이버 API 0) 이라 IP 차단 무관. VACUUM 은 읽기·쓰기를 안 막는다
+    # (SHARE UPDATE EXCLUSIVE — 표를 바꾸는 ALTER 만 줄을 선다).
     if VACUUM_MAINTENANCE_ENABLED:
         scheduler.add_job(
             run_vacuum_maintenance,

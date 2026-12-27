@@ -46,11 +46,11 @@ function renderRow(props: Partial<React.ComponentProps<typeof ComplexRow>> = {})
 
 describe("ComplexRow 컴포넌트", () => {
   /** 정상 케이스: 기본 렌더링 */
-  it("단지명·주소·매물수를 표시한다", () => {
-    renderRow();
+  it("단지명·주소를 표시하고 매물 수는 자료에 있어도 그리지 않는다 (세션 583)", () => {
+    const { container } = renderRow({ complex: makeComplex({ article_count: 10, trade_type_counts: { 매매: 7, 전세: 3, 월세: 0, 단기임대: 0 } }) });
     expect(screen.getByText("테스트단지")).toBeInTheDocument();
     expect(screen.getByText("서울시 강남구")).toBeInTheDocument();
-    expect(screen.getByText("10건")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\d건|매매|전세|매물/);
   });
 
   /** 터치타겟 회귀 가드 — 비교 버튼이 WCAG 44px 최소 터치타겟을 만족해야 한다 (개선플랜 P1-1) */
@@ -67,13 +67,6 @@ describe("ComplexRow 컴포넌트", () => {
     const button = screen.getByRole("button", { name: /가득 참/ });
     expect(button).toBeDisabled();
     expect(button.className).toContain("min-h-11");
-  });
-
-  /** 세션 481 공개 전환: 비로그인 검색 응답엔 매물 수 칸이 없다 — "0건" 이 아니라 빈 칸 */
-  it("비로그인(매물 수 칸 없음)이면 '0건' 대신 '-'", () => {
-    renderRow({ complex: makeComplex({ article_count: undefined, trade_type_counts: undefined }) });
-    expect(screen.queryByText(/건$/)).not.toBeInTheDocument();
-    expect(screen.getByText("테스트단지")).toBeInTheDocument();
   });
 
   it("단지명 글자만 진짜 링크(행 전체 감싸기 금지) — <tr> 안 <a> 는 이름 칸 하나뿐 (세션 483 PR 3b)", () => {
@@ -94,10 +87,5 @@ describe("ComplexRow 컴포넌트", () => {
     expect(nav.push).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("서울시 강남구"));
     expect(nav.push).toHaveBeenCalledWith("/complex/123");
-  });
-
-  it("로그인(매물 수 0)이면 지금처럼 '0건'", () => {
-    renderRow({ complex: makeComplex({ article_count: 0 }) });
-    expect(screen.getByText("0건")).toBeInTheDocument();
   });
 });

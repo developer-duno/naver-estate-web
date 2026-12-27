@@ -32,7 +32,7 @@ test("모바일 — 검색 결과 페이지 렌더링", async ({ page }) => {
 });
 
 // 세션 508 홈 개편: 홈 빈 상태는 매물유형 탭·필터 막대 대신 남색 머리 검색창을 그린다
-// (필터는 검색 뒤 「조건 수정」에서 그대로 — 사장님 승인 2026-11-15). 옛 「필터 창 열기」 노출 smoke 를 갈음.
+// (매물 거르기는 세션 583 에 검색 결과에서도 뺐다). 옛 「필터 창 열기」 노출 smoke 를 갈음.
 test("모바일 — 홈 빈 상태 검색창 노출 (smoke)", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   const res = await page.goto("/");

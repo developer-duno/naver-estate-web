@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import type { Complex, PriceStats, PriceHistoryResponse, PublicPriceHistory, PyeongDetail } from "../../src/types";
+import type { Complex, PublicPriceHistory } from "../../src/types";
 
 const COMPLEX_A: Complex = {
   complex_no: "100000",
@@ -86,49 +86,8 @@ const COMPLEX_B: Complex = {
   management_office_tel: "02-555-5678",
 };
 
-const EMPTY_STATS = (id: string): PriceStats => ({
-  complex_no: id,
-  total_articles: 0,
-  by_area: [],
-  by_floor: [],
-});
-
-const STATS_A: PriceStats = {
-  complex_no: "100000",
-  total_articles: 42,
-  by_area: [
-    { label: "59m²", maemae: 95000, jeonse: 58000, maemae_count: 8, jeonse_count: 5 },
-    { label: "84m²", maemae: 130000, jeonse: 80000, maemae_count: 12, jeonse_count: 7 },
-  ],
-  by_floor: [
-    { label: "저층", maemae_avg: 100000, maemae_min: 90000, maemae_max: 110000, maemae_count: 5 },
-    { label: "고층", maemae_avg: 135000, maemae_min: 120000, maemae_max: 150000, maemae_count: 8 },
-  ],
-};
-
-const STATS_B: PriceStats = {
-  complex_no: "200000",
-  total_articles: 28,
-  by_area: [
-    { label: "84m²", maemae: 180000, jeonse: 100000, maemae_count: 6, jeonse_count: 3 },
-    { label: "114m²", maemae: 240000, jeonse: 130000, maemae_count: 4, jeonse_count: 2 },
-  ],
-  by_floor: [
-    { label: "저층", maemae_avg: 170000, maemae_min: 160000, maemae_max: 185000, maemae_count: 3 },
-    { label: "고층", maemae_avg: 230000, maemae_min: 210000, maemae_max: 250000, maemae_count: 5 },
-  ],
-};
-
-const EMPTY_HISTORY = (id: string): PriceHistoryResponse => ({
-  complex_no: id,
-  items: [],
-  basis_range: null,
-});
-
-const EMPTY_PYEONG: { pyeong_details: PyeongDetail[] } = { pyeong_details: [] };
-
 /**
- * 비로그인 비교표 실거래가 추이(세션 491) — 띠 그래프 마지막 달 = 오늘 달(currentYm)이라
+ * 비교표 실거래가 추이(세션 491 · 세션 583 부터 모두에게) — 띠 그래프 마지막 달 = 오늘 달(currentYm)이라
  * spec 이 이 시각으로 시계를 고정한다(page.clock.setFixedTime) — 사진이 달마다 바뀌지 않게.
  * 고정 달 202511~202609 는 이 시각 기준 24개월 창(202411~202610) 안이다.
  */
@@ -166,6 +125,7 @@ async function fulfillJson(route: import("@playwright/test").Route, body: unknow
   });
 }
 
+/** 비교 화면은 단지 정보와 정부 실거래가 추이만 부른다 — 가격 통계·호가 추이·평형 주소는 가짜 응답을 두지 않는다(세션 583) */
 export async function applyCompareMocks(page: Page): Promise<void> {
   await page.route("**/api/complexes/**", async (route) => {
     const url = new URL(route.request().url());
@@ -173,13 +133,6 @@ export async function applyCompareMocks(page: Page): Promise<void> {
     const id = parts[2];
     const sub = parts[3];
 
-    if (sub === "price-stats") {
-      if (id === "100000") return fulfillJson(route, STATS_A);
-      if (id === "200000") return fulfillJson(route, STATS_B);
-      return fulfillJson(route, EMPTY_STATS(id));
-    }
-    if (sub === "price-history") return fulfillJson(route, EMPTY_HISTORY(id));
-    if (sub === "pyeong-details") return fulfillJson(route, EMPTY_PYEONG);
     if (sub === "public-price-history") {
       return fulfillJson(route, id === "100000" ? PUBLIC_HISTORY_A : PUBLIC_HISTORY_B);
     }

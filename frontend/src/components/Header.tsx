@@ -227,11 +227,6 @@ export default function Header() {
                       관리자
                     </span>
                   )}
-                  {userRole === "expert" && (
-                    <span className="text-xs bg-white text-brand-navy px-2 py-0.5 rounded-md font-semibold">
-                      전문가
-                    </span>
-                  )}
                   {/* 세션 400: 요금제가 잠겨 링크 제거 — 남은 기간 표시만 유지 */}
                   {subDaysLeft !== null && (
                     <span className="text-xs bg-brand-orange-soft text-brand-orange-text px-2 py-0.5 rounded-md font-semibold">
@@ -386,9 +381,6 @@ export default function Header() {
                   <div className="flex items-center gap-1.5 mb-1">
                     {isAdmin && (
                       <span className="text-xs bg-brand-orange text-brand-navy px-2 py-0.5 rounded-md font-semibold">관리자</span>
-                    )}
-                    {userRole === "expert" && (
-                      <span className="text-xs bg-white text-brand-navy px-2 py-0.5 rounded-md font-semibold">전문가</span>
                     )}
                     {subDaysLeft !== null && (
                       <span className="text-xs bg-brand-orange-soft text-brand-orange-text px-2 py-0.5 rounded-md font-semibold">구독 D-{subDaysLeft}</span>

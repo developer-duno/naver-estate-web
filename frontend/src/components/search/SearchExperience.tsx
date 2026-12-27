@@ -1,25 +1,20 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { searchComplexes, getComplexesByRegion } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
-import { createClient } from "@/lib/supabase";
 import RegionSelector from "@/components/RegionSelector";
-import FilterBar from "@/components/FilterBar";
-import FilterBarMobileSheet from "@/components/FilterBarMobileSheet";
-import { COMPLEX_SORT_OPTIONS, ESTATE_TYPE_TABS, DEFAULT_ESTATE_TYPES, NAVER_LISTING_LAST_DATE } from "@/lib/constants";
+import { COMPLEX_SORT_OPTIONS, ESTATE_TYPE_TABS, DEFAULT_ESTATE_TYPES } from "@/lib/constants";
 import EstateTypeTabs from "@/components/EstateTypeTabs";
 import HiddenTypesHint from "@/components/search/HiddenTypesHint";
 import ComplexSortDropdown from "@/components/ComplexSortDropdown";
 import { SkeletonPage } from "@/components/Skeleton";
-import { useFilterParams, buildFilterURL } from "@/hooks/useFilterParams";
+import { buildFilterURL } from "@/hooks/useFilterParams";
 import { useCompare } from "@/hooks/useCompare";
 import { useSearchHistory } from "@/hooks/useSearchHistory";
-import { useArticleFavorites } from "@/hooks/useArticleFavorites";
 import { useSearchViewMode } from "@/hooks/useSearchViewMode";
 import { useGeolocation } from "@/hooks/useGeolocation";
 import { sortComplexes } from "@/lib/sortComplexes";
@@ -29,9 +24,8 @@ import { ComplexCardMobile } from "@/components/search/ComplexCardMobile";
 import SearchBand from "@/components/search/SearchBand";
 import SearchResults from "@/components/search/SearchResults";
 import RecentSearchChips from "@/components/search/RecentSearchChips";
-import ActiveFilterChips from "@/components/search/ActiveFilterChips";
 import MbViewToggle from "@/components/mb/MbViewToggle";
-import type { ArticleFilters, Complex } from "@/types";
+import type { Complex } from "@/types";
 
 // 완전 지연 로드(계획 §핵심결정4) — 이 dynamic import 문 자체는 모듈 로드 시 평가되지만
 // 실제 청크 네트워크 요청은 컴포넌트가 처음 렌더(= 지도 토글 진입)될 때까지 발생하지 않는다.
@@ -60,25 +54,24 @@ export interface EmptySearchApi {
 }
 
 interface Props {
-  /** 있으면 검색어 없는 빈 화면 전체를 이것으로 그린다(매물유형 탭·필터·검색 카드 대신 — 홈 전용, 세션 508) */
+  /** 있으면 검색어 없는 빈 화면 전체를 이것으로 그린다(매물유형 탭·검색 카드 대신 — 홈 전용, 세션 508) */
   renderEmpty?: (api: EmptySearchApi) => ReactNode;
   /** 빈 화면이 아닐 때(결과·로딩·오류) 바깥 상자 클래스 */
   className?: string;
 }
 
 /**
- * 검색 경험 공용 컴포넌트 — 입력(매물유형/필터/검색창/지역) + 결과(단지 목록/비교/정렬).
+ * 검색 경험 공용 컴포넌트 — 입력(매물유형/검색창/지역) + 결과(단지 목록/비교/정렬).
  * URL(useSearchParams)이 진실의 원천이라 홈(/)·검색(/search) 어디서 렌더해도 동일 동작.
  * 검색 시 현재 pathname(usePathname) 기준으로 URL 갱신 → 홈에선 /?q=, 검색에선 /search?q=.
  * (세션 314 — search/page.tsx SearchContent 본문 이식, 동작 보존)
+ * 로그인·비로그인·승인 중개사 모두 같은 화면이다 — 매물 수·매물 거르기·매물 즐겨찾기는 세션 583 에 내렸다.
  */
 export default function SearchExperience({ renderEmpty, className }: Props) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname() || "/";
   const [inlineKeyword, setInlineKeyword] = useState("");
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
-  const [userStatus, setUserStatus] = useState<string | null>(null);
   const { viewMode, setViewMode } = useSearchViewMode();
   const [selectedMapComplex, setSelectedMapComplex] = useState<Complex | null>(null);
 
@@ -96,10 +89,8 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
   // 기본값과 다를 때만 URL 에 types 를 쓴다(6개 전부여도 씀 — 공유 주소가 같은 화면이 되도록).
   const typesForUrl = isDefaultTypes(selectedTypes) ? undefined : selectedTypes.join(",");
 
-  const { filters: urlFilters, setFilters: setUrlFilters, filterKey } = useFilterParams();
   const { list: compareList, toggle: toggleCompare, remove: removeCompare, clear: clearCompare, isInCompare, isFull: compareFull } = useCompare();
   const { history, add: addHistory } = useSearchHistory();
-  const { favorites: articleFavorites } = useArticleFavorites();
   const recentItems = history.slice(0, 5);
   const hasSearchParams = !!(keyword || (sido && sigungu));
   // 지역(시/도+시군구)을 명시적으로 고른 검색인지 — true 면 지도 카메라는 그 지역 결과에
@@ -109,18 +100,12 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
   // 위치 권한 팝업을 안 띄운다. MbPresaleTab.tsx:73 과 동일 패턴.
   const { coords: userLocation } = useGeolocation(viewMode === "map" && !regionSelected);
 
-  const filtersActive = Object.keys(urlFilters).some((k) => k !== "sort_by");
-  // 기본값(아파트만)과 다르면 활성 칩·필터 초기화 대상
+  // 기본값(아파트만)과 다르면 필터 초기화 대상
   const typesNarrowed = !isDefaultTypes(selectedTypes);
-  const hasActiveFilters = filtersActive || typesNarrowed;
 
   const rawComplexSort = searchParams.get("complex_sort") ?? "default";
-  // 비로그인으로 확정되면 매물 수 정렬은 쓰지 않는다 — 주소 글자는 그대로 두고(로그인하면 살아남) 기본순으로 본다(세션 491)
-  const publicView = isLoggedIn === false;
-  const complexSort =
-    VALID_COMPLEX_SORT.has(rawComplexSort) && !(publicView && rawComplexSort === "article_desc")
-      ? rawComplexSort
-      : "default";
+  // 목록에 없는 정렬 값(옛 주소의 매물 수 정렬 포함)은 기본순으로 본다
+  const complexSort = VALID_COMPLEX_SORT.has(rawComplexSort) ? rawComplexSort : "default";
   const setComplexSort = useCallback((next: string) => {
     const params = new URLSearchParams(searchParams.toString());
     if (next === "default" || !VALID_COMPLEX_SORT.has(next)) {
@@ -133,13 +118,12 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
   }, [searchParams, router, pathname]);
 
   const resetFilters = useCallback(() => {
-    setUrlFilters({});
     setSelectedTypes([...DEFAULT_ESTATE_TYPES]);
     const params = new URLSearchParams(searchParams.toString());
     params.delete("types");
     const qs = params.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }, [setUrlFilters, setSelectedTypes, searchParams, router, pathname]);
+  }, [searchParams, router, pathname]);
 
   const goToRecent = useCallback((item: SearchHistoryItem) => {
     const extra: Record<string, string> = {};
@@ -153,8 +137,8 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
       return;
     }
     if (typesForUrl) extra.types = typesForUrl;
-    router.push(buildFilterURL(pathname, extra, urlFilters));
-  }, [router, typesForUrl, urlFilters, pathname]);
+    router.push(buildFilterURL(pathname, extra));
+  }, [router, typesForUrl, pathname]);
 
   const title = keyword
     ? `"${keyword}" 검색 결과`
@@ -211,26 +195,6 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
     [filteredComplexes, complexSort],
   );
 
-  useEffect(() => {
-    const supabase = createClient();
-    const controller = new AbortController();
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session?.user) { setIsLoggedIn(false); return; }
-      setIsLoggedIn(true);
-      try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ""}/api/users/me`, {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-          signal: controller.signal,
-        });
-        if (res.ok && !controller.signal.aborted) {
-          const me = await res.json();
-          if (!controller.signal.aborted) setUserStatus(me.status);
-        }
-      } catch { /* abort 또는 네트워크 오류 무시 */ }
-    }).catch(() => setIsLoggedIn(false));
-    return () => controller.abort();
-  }, []);
-
   // 검색 화면에서만 제목을 바꾸고 떠날 때 원래 제목으로 돌린다 — 빈 화면은 layout 제목 그대로(세션 508: 옛 홈 h1 글자로 덮던 것)
   useEffect(() => {
     if (!hasSearchParams) return;
@@ -259,7 +223,7 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
     addHistory({ type: "keyword", keyword: q });
     const extra: Record<string, string> = { q };
     if (typesForUrl) extra.types = typesForUrl;
-    router.push(buildFilterURL(pathname, extra, urlFilters));
+    router.push(buildFilterURL(pathname, extra));
   }
 
   const handleInlineRegionSearch = (s: string, sg: string, d?: string) => {
@@ -267,14 +231,10 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
     const extra: Record<string, string> = { sido: s, sigungu: sg };
     if (d) extra.dong = d;
     if (typesForUrl) extra.types = typesForUrl;
-    router.push(buildFilterURL(pathname, extra, urlFilters));
+    router.push(buildFilterURL(pathname, extra));
   };
 
-  // ── F3: 적용 조건 칩 + 필터 접이식 ──
-  // 매물 필터는 로그인 확정 손님이 「조건 수정」을 눌렀을 때만 연다(모든 상태 · 👤 11-18 결정 3) — 유형·정렬은 띠 칩(누구나).
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const showResults = hasSearchParams && !loading && sortedFilteredComplexes.length > 0;
-  const canEditFilters = hasSearchParams && isLoggedIn === true;
   // 검색 결과 h1(세션 525 T1·T2) — 옛 결과를 잠깐 보여 주는 동안(isPlaceholderData)은 옛 단지 수 대신 「검색 중」
   const headName = keyword ? `「${keyword}」` : `${sido} ${sigungu}${dong ? ` ${dong}` : ""}`;
   const heading = loading || isPlaceholderData
@@ -282,21 +242,6 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
     : isError ? `${headName} 검색 결과` : `${headName} 단지 ${filteredComplexes.length}곳`;
   // 「더 보기」 펼친 수를 기억하는 목록 이름 — 검색어·지역·유형·정렬
   const listKey = [keyword, sido, sigungu, dong, typesForUrl ?? "", complexSort].join("|");
-
-  const estateTypeLabels = typesNarrowed
-    ? ESTATE_TYPE_TABS.filter((t) => selectedTypes.includes(t.code)).map((t) => t.label)
-    : [];
-
-  const removeFilter = (key: keyof ArticleFilters) => {
-    setUrlFilters({ ...urlFilters, [key]: undefined });
-  };
-  const resetEstateTypes = () => {
-    setSelectedTypes([...DEFAULT_ESTATE_TYPES]);
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("types");
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  };
 
   if (renderEmpty && !hasSearchParams) {
     return (
@@ -322,83 +267,27 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
         onTypesChange={handleTabChange}
         sort={complexSort}
         onSortChange={setComplexSort}
-        publicView={publicView}
       />
     )}
     <div className={className}>
-      {/* 제목 줄 — h1 + (비로그인) 안내 한 줄 · 오른쪽 (로그인) 즐겨찾기 매물 · 목록/지도 */}
+      {/* 제목 줄 — h1 · 오른쪽 목록/지도 */}
       {hasSearchParams && (
         <div className="mb-4 flex flex-wrap items-start gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-[22px] font-black leading-tight tracking-tight text-brand-navy sm:text-[28px]">{heading}</h1>
-            {isLoggedIn === false && !loading && complexes.length > 0 && (
-              <p className="mt-1.5 text-sm text-brand-muted">
-                단지 정보는 누구나 볼 수 있어요. 네이버 매물·호가는 <a href="/login" className="font-bold text-brand-navy underline">로그인</a> 뒤에 보입니다.
-              </p>
-            )}
           </div>
           <div className="flex items-center gap-3">
-            {/* 매물은 로그인 뒤 기능 — 로그인 확정일 때만 그린다(비로그인·세션 확인 전엔 숨김, 세션 493) */}
-            {isLoggedIn === true && (
-              <Link
-                href="/search/favorites"
-                className="inline-flex items-center gap-1 text-xs font-bold text-brand-navy hover:underline whitespace-nowrap"
-              >
-                <span className="text-brand-orange">&#9733;</span>
-                즐겨찾기 매물{articleFavorites.length > 0 ? ` (${articleFavorites.length})` : ""} &#8594;
-              </Link>
-            )}
             {showResults && <MbViewToggle viewMode={viewMode} onChange={setViewMode} />}
           </div>
         </div>
       )}
 
-      {/* F3: 로그인 확정이면 「조건 수정」 토글 + 적용 조건 칩 요약(모든 상태) */}
-      {canEditFilters && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((v) => !v)}
-            className="inline-flex items-center gap-1 text-xs font-bold text-brand-navy border border-brand-line bg-white rounded-full px-3 py-1.5 hover:bg-brand-bg"
-            aria-expanded={filtersOpen ? "true" : "false"}
-          >
-            {filtersOpen ? "조건 접기 ▲" : "조건 수정 ▼"}
-          </button>
-          {!filtersOpen && (
-            <div className="flex-1 min-w-0">
-              <ActiveFilterChips
-                filters={urlFilters}
-                estateTypeLabels={estateTypeLabels}
-                onRemoveFilter={removeFilter}
-                onResetEstateTypes={resetEstateTypes}
-              />
-            </div>
-          )}
+      {/* 검색어 없는 갈래(renderEmpty 없을 때) — 유형 탭·정렬을 함께 펼친다. 검색 결과에서는 띠 칩이 그 일을 한다 */}
+      {!hasSearchParams && (
+        <div className="mb-5 space-y-3">
+          <EstateTypeTabs selected={selectedTypes} onChange={handleTabChange} />
+          <ComplexSortDropdown value={complexSort} onChange={setComplexSort} />
         </div>
-      )}
-
-      {/* 매물 필터 — 검색 결과는 「조건 수정」을 눌렀을 때만(유형·정렬은 띠 칩) · 검색어 없는 갈래(renderEmpty 없을 때)는 옛 그대로 탭·정렬과 함께 펼침 */}
-      {(!hasSearchParams || (canEditFilters && filtersOpen)) && (
-        <>
-          {!hasSearchParams && (
-            <div className="mb-3">
-              <EstateTypeTabs selected={selectedTypes} onChange={handleTabChange} />
-            </div>
-          )}
-
-          <div className="mb-5" data-testid="search-filters">
-            <div className="md:hidden flex flex-wrap items-center gap-2">
-              <FilterBarMobileSheet key={`mobile-${filterKey}`} onChange={setUrlFilters} initialFilters={urlFilters} />
-              {!hasSearchParams && <ComplexSortDropdown value={complexSort} onChange={setComplexSort} publicView={publicView} />}
-            </div>
-            <div className="hidden md:flex flex-wrap items-start gap-2">
-              <div className="flex-1 min-w-0">
-                <FilterBar key={filterKey} onChange={setUrlFilters} initialFilters={urlFilters} />
-              </div>
-              {!hasSearchParams && <ComplexSortDropdown value={complexSort} onChange={setComplexSort} publicView={publicView} />}
-            </div>
-          </div>
-        </>
       )}
 
       {/* 검색 파라미터 없을 때: 인라인 검색 폼 */}
@@ -466,7 +355,7 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
                 {sigungu} 단위로 검색
               </button>
             )}
-            {hasActiveFilters && (
+            {typesNarrowed && (
               <button onClick={resetFilters} className="text-sm text-gray-600 hover:underline px-3 py-1.5">
                 필터 초기화
               </button>
@@ -505,13 +394,6 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
         </div>
       )}
 
-      {/* 승인 대기 안내 (비회원 안내는 제목 줄 아래 한 줄로 옮김 — 세션 525) */}
-      {isLoggedIn === true && userStatus === "pending" && hasSearchParams && !loading && complexes.length > 0 && (
-        <div className="mb-4 p-3 bg-white border border-brand-line-soft rounded-xl text-sm text-brand-navy">
-          회원가입이 완료되었습니다! {NAVER_LISTING_LAST_DATE}까지 받은 네이버 매물·호가를 볼 수 있어요. 공인중개사 인증을 받으면 엑셀까지 쓸 수 있어요.
-        </div>
-      )}
-
       {/* 필터 통과 0건 */}
       {!loading && !error && complexes.length > 0 && sortedFilteredComplexes.length === 0 && (
         <div className="text-center py-12 space-y-3">
@@ -544,8 +426,7 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
       )}
 
       {/* 지도 뷰 — SearchClusterMap 은 next/dynamic(ssr:false) 완전 지연 로드(계획 §핵심결정4).
-          비로그인/승인대기 사용자도 목록과 동일하게 진입 가능(목록도 이미 노출되는 데이터라 별도
-          가드 불필요 — 계획 §핵심결정8). loading 중엔 이 블록 자체가 안 그려져(SkeletonPage 가
+          누구나 목록과 동일하게 진입 가능(계획 §핵심결정8). loading 중엔 이 블록 자체가 안 그려져(SkeletonPage 가
           대신 렌더) 빈 지도 깜빡임 없음 — placeholderData 유지 구간(필터 변경 중 isFetching)은
           loading=false 라 이전 마커가 자연스럽게 유지된다. */}
       {!loading && sortedFilteredComplexes.length > 0 && viewMode === "map" && (
@@ -562,7 +443,6 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
               <ComplexCardMobile
                 complex={selectedMapComplex}
                 index={0}
-                urlFilters={urlFilters}
                 isCompared={isInCompare(selectedMapComplex.complex_no)}
                 compareFull={compareFull}
                 onToggleCompare={toggleCompare}
@@ -583,7 +463,6 @@ export default function SearchExperience({ renderEmpty, className }: Props) {
           complexes={sortedFilteredComplexes}
           listKey={listKey}
           hidden={viewMode === "map"}
-          urlFilters={urlFilters}
           isInCompare={isInCompare}
           compareFull={compareFull}
           onToggleCompare={toggleCompare}

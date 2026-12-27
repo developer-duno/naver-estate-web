@@ -1,13 +1,12 @@
 /**
  * SearchExperience 새 틀(세션 525 · B40 PR 2a)
  * - 제목 줄: h1 「래미안」 단지 N곳(T1) · 지역 = 서울특별시 강남구 단지 N곳(T2) · 옛 결과를 잠깐 보여 주는 동안 = 「…」 검색 중(사)
- * - 비로그인 안내 한 줄(「로그인」 = /login 링크) · 탭 제목은 그대로
- * - 「조건 수정」·매물 필터 = 로그인 확정만(마) · 받는 중·결과 없음·오류에서도 비로그인엔 필터 막대 없음 · 유형·정렬 칩은 누구나
+ * - 로그인 안내 줄·「조건 수정」·매물 필터는 누구에게도 없다(세션 583) · 유형·정렬 칩은 모든 상태에서 누구나 · 탭 제목은 그대로
  * - 띠 검색창 값 = 주소의 q(주소가 바뀌면 다시 맞춤)
  * 실행: npx vitest run src/components/search/__tests__/SearchExperience.b40.test.tsx
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import SearchExperience from "../SearchExperience";
 
@@ -72,12 +71,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SearchExperience 새 틀 — 제목 줄", () => {
-  it("검색어: h1 하나 「래미안」 단지 3곳 · 비로그인 안내 한 줄 · 탭 제목은 그대로", async () => {
+  it("검색어: h1 하나 「래미안」 단지 3곳 · 로그인 안내 줄 없음 · 탭 제목은 그대로", async () => {
     renderIt();
     await waitFor(() => expect(h1Text()).toEqual(["「래미안」 단지 3곳"]));
-    const notice = screen.getByText(/단지 정보는 누구나 볼 수 있어요/);
-    expect(notice.textContent).toBe("단지 정보는 누구나 볼 수 있어요. 네이버 매물·호가는 로그인 뒤에 보입니다.");
-    expect(screen.getByRole("link", { name: "로그인" })).toHaveAttribute("href", "/login");
+    expect(document.body.textContent).not.toMatch(/매물|호가/);
+    expect(screen.queryByRole("link", { name: "로그인" })).toBeNull();
     expect(document.title).toBe('"래미안" 검색 결과 - 아파트·오피스텔');
   });
 
@@ -122,11 +120,12 @@ describe("SearchExperience 새 틀 — 제목 줄", () => {
   });
 });
 
-describe("SearchExperience 새 틀 — 조건 수정은 로그인 확정만(👤 결정 3)", () => {
-  it("(마) 비로그인: 「조건 수정」 없음 · 필터 막대 없음 · 유형·정렬·지역 칩은 보임", async () => {
+describe("SearchExperience 새 틀 — 매물 거르기는 누구에게도 없음 (세션 583)", () => {
+  it.each(["public", "login", "pending"] as const)("(마) %s: 「조건 수정」 없음 · 필터 막대 없음 · 유형·정렬·지역 칩은 보임", async (mode) => {
+    session.mode = mode;
     renderIt();
     await waitFor(() => expect(h1Text()).toEqual(["「래미안」 단지 3곳"]));
-    await waitFor(() => expect(screen.getByText(/단지 정보는 누구나/)).toBeInTheDocument()); // 비로그인 확정 뒤
+    await new Promise((r) => setTimeout(r, 0)); // 세션 응답이 화면에 반영될 틈
     expect(screen.queryByRole("button", { name: /조건 수정/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId("search-filters")).not.toBeInTheDocument();
     expect(screen.getByTestId("type-chip").textContent).toContain("아파트");
@@ -138,7 +137,7 @@ describe("SearchExperience 새 틀 — 조건 수정은 로그인 확정만(👤
     ["받는 중", () => api.search.mockReturnValue(new Promise(() => {})), /검색 중입니다/],
     ["결과 없음", () => api.search.mockResolvedValue({ complexes: [], total: 0 }), /검색 결과가 없습니다/],
     ["오류", () => api.search.mockRejectedValue(new Error("x")), /검색에 실패했습니다/],
-  ])("비로그인 %s 상태에서도 필터 막대가 펼쳐지지 않고 유형·정렬 칩은 보인다", async (_n, arrange, sign) => {
+  ])("%s 상태에서도 필터 막대가 펼쳐지지 않고 유형·정렬 칩은 보인다", async (_n, arrange, sign) => {
     arrange();
     renderIt();
     await waitFor(() => expect(screen.getByText(sign)).toBeInTheDocument());
@@ -147,22 +146,5 @@ describe("SearchExperience 새 틀 — 조건 수정은 로그인 확정만(👤
     expect(screen.queryByRole("button", { name: /필터 창 열기/ })).not.toBeInTheDocument();
     expect(screen.getByTestId("type-chip")).toBeInTheDocument();
     expect(screen.getByLabelText("단지 정렬")).toBeInTheDocument();
-  });
-
-  it("세션 확인 전: 「조건 수정」 없음", async () => {
-    session.mode = "pending";
-    renderIt();
-    await waitFor(() => expect(h1Text()).toEqual(["「래미안」 단지 3곳"]));
-    expect(screen.queryByRole("button", { name: /조건 수정/ })).not.toBeInTheDocument();
-  });
-
-  it("로그인: 「조건 수정」 보임 · 누르기 전엔 필터 막대 없음 · 누르면 열림(결과 없음 상태에서도)", async () => {
-    session.mode = "login";
-    api.search.mockResolvedValue({ complexes: [], total: 0 });
-    renderIt();
-    const btn = await screen.findByRole("button", { name: /조건 수정/ });
-    expect(screen.queryByTestId("search-filters")).not.toBeInTheDocument();
-    fireEvent.click(btn);
-    expect(screen.getByTestId("search-filters")).toBeInTheDocument();
   });
 });

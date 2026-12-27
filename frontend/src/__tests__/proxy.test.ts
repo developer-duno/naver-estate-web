@@ -74,11 +74,11 @@ describe("proxy — 새 주소·옛 주소 어느 쪽으로 들어와도 그 주
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
     supa.user = null;
     const locked = await proxy(new NextRequest(`${origin}/pricing`));
-    const verify = await proxy(new NextRequest(`${origin}/verify`));
+    const admin = await proxy(new NextRequest(`${origin}/admin`));
     vi.unstubAllEnvs();
 
     expect(locked.headers.get("location")).toBe(`${origin}/`);
-    expect(verify.headers.get("location")).toBe(`${origin}/login?redirect=%2Fverify`);
+    expect(admin.headers.get("location")).toBe(`${origin}/login?redirect=%2Fadmin`);
   });
 });
 
@@ -161,15 +161,21 @@ describe("proxy — 단지 화면은 비로그인도 연다 (세션 481 공개 �
     expect(res.headers.get("location")).toBeNull();
   });
 
-  it("비로그인 /verify 는 지금처럼 로그인 화면으로 보낸다", async () => {
+  // 세션 583 — 인증 신청·매물 즐겨찾기 화면은 잠긴 길: 누가 와도 로그인 화면이 아니라 홈으로(옛 즐겨찾기 주소도 404 아님)
+  it.each([
+    ["비로그인", "/verify", null],
+    ["로그인", "/verify", { id: "u1", email: "user@test.com" }],
+    ["비로그인", "/search/favorites", null],
+    ["로그인", "/search/favorites", { id: "u1", email: "user@test.com" }],
+  ])("%s %s → 홈", async (_who, path, user) => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-test-key");
-    supa.user = null;
+    supa.user = user;
 
-    const res = await proxy(new NextRequest("https://xn--2i0b17tjtjo6d.com/verify"));
+    const res = await proxy(new NextRequest(`https://xn--2i0b17tjtjo6d.com${path}`));
 
     expect([307, 308]).toContain(res.status);
-    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/login?redirect=%2Fverify");
+    expect(res.headers.get("location")).toBe("https://xn--2i0b17tjtjo6d.com/");
   });
 });
 

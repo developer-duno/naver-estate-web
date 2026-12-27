@@ -3,25 +3,21 @@
 import { Fragment, memo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Complex, ArticleFilters } from "@/types";
+import type { Complex } from "@/types";
 import { ESTATE_TYPE_COLORS, ESTATE_TYPE_DEFAULT_COLOR } from "@/lib/constants";
-import { buildFilterURL } from "@/hooks/useFilterParams";
 import { type CompareItem } from "@/hooks/useCompare";
 import { useComplexPrefetch } from "@/hooks/useComplexPrefetch";
-import { tradeTypeSummary } from "./tradeTypeSummary";
 
 /**
  * 검색 결과 단지 카드(모바일 · 세션 525 B40 PR 2a 새 틀) — 1줄 이름 + 유형 배지 + 비교 단추 · 2줄 「주소 · 세대수 · 준공」
- * (없는 조각은 뺀다 — 빈 「-」 칸을 그리지 않는다) · 매물 수가 자료에 있을 때만(로그인) 3줄 「매물 N건 · 매매 n 전세 n」.
+ * (없는 조각은 뺀다 — 빈 「-」 칸을 그리지 않는다).
  * index 는 옛 번호 칸 자리 — 지금은 쓰지 않는다(지도 위 고른 단지 카드와 호환).
  */
-export const ComplexCardMobile = memo(function ComplexCardMobile({ complex, urlFilters, isCompared, compareFull, onToggleCompare }: { complex: Complex; index?: number; urlFilters?: ArticleFilters; isCompared?: boolean; compareFull?: boolean; onToggleCompare?: (item: CompareItem) => void }) {
+export const ComplexCardMobile = memo(function ComplexCardMobile({ complex, isCompared, compareFull, onToggleCompare }: { complex: Complex; index?: number; isCompared?: boolean; compareFull?: boolean; onToggleCompare?: (item: CompareItem) => void }) {
   const router = useRouter();
   const year = complex.use_approve_ymd?.slice(0, 4);
-  const tradeSummary = tradeTypeSummary(complex.trade_type_counts).split("·").join(" ");
   const colorClass = complex.real_estate_type_name ? (ESTATE_TYPE_COLORS[complex.real_estate_type_name] ?? ESTATE_TYPE_DEFAULT_COLOR) : "";
-  const filterURL = buildFilterURL(`/complex/${complex.complex_no}`, undefined, urlFilters);
-  const href = filterURL || `/complex/${complex.complex_no}`;
+  const href = `/complex/${complex.complex_no}`;
   const prefetch = useComplexPrefetch(complex.complex_no);
   const facts = [
     complex.cortar_address,
@@ -70,13 +66,6 @@ export const ComplexCardMobile = memo(function ComplexCardMobile({ complex, urlF
               <span>{f}</span>
             </Fragment>
           ))}
-        </p>
-      )}
-      {/* 비로그인은 BE 가 매물 수를 걷어낸다(세션 481) — 줄째 그리지 않는다 */}
-      {complex.article_count !== undefined && (
-        <p className="mt-1 text-xs text-brand-muted">
-          <span className="font-bold text-brand-orange-text">{`매물 ${complex.article_count}건`}</span>
-          {tradeSummary && ` · ${tradeSummary}`}
         </p>
       )}
     </div>

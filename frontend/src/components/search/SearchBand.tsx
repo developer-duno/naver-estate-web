@@ -15,8 +15,6 @@ interface Props {
   onTypesChange: (types: string[]) => void;
   sort: string;
   onSortChange: (v: string) => void;
-  /** 비로그인 확정 — 정렬에서 매물 수 기준을 뺀다(세션 491) */
-  publicView: boolean;
 }
 
 type Panel = "region" | "type" | null;
@@ -24,7 +22,7 @@ type Panel = "region" | "type" | null;
 const chipCls =
   "inline-flex h-10 max-w-full items-center gap-1 rounded-full border border-brand-navy-line px-3.5 text-sm font-medium text-white hover:bg-white/10";
 
-/** 고른 매물유형 글자 — 적용 조건 칩(ActiveFilterChips)과 같은 규칙(탭 순서 · 가운뎃점으로 잇기) */
+/** 고른 매물유형 글자 — 탭 순서대로 가운뎃점으로 잇기 */
 export function typeChipLabel(selected: string[]): string {
   return ESTATE_TYPE_TABS.filter((t) => selected.includes(t.code)).map((t) => t.label).join("·");
 }
@@ -34,7 +32,7 @@ export function typeChipLabel(selected: string[]): string {
  * 홈 검색 상자(HomeSearchBox)와 같은 색·폭(max-w-[1160px])이라 홈에서 검색해도 검색창이 옆으로 안 튄다. 홈 부품은 손대지 않는다.
  * 유형·정렬 칩은 결과의 모든 상태(받는 중·결과 없음·오류)에서 누구에게나 보인다.
  */
-export default function SearchBand({ query, onSubmitKeyword, onSearchRegion, selectedTypes, onTypesChange, sort, onSortChange, publicView }: Props) {
+export default function SearchBand({ query, onSubmitKeyword, onSearchRegion, selectedTypes, onTypesChange, sort, onSortChange }: Props) {
   const [value, setValue] = useState(query);
   const [prevQuery, setPrevQuery] = useState(query);
   // 주소가 바뀌면(뒤로·앞으로 가기 포함) 입력칸을 주소 글자로 다시 맞춘다 — 렌더 중 이전 값 비교
@@ -82,7 +80,7 @@ export default function SearchBand({ query, onSubmitKeyword, onSearchRegion, sel
             <span className="truncate">{typeChipLabel(selectedTypes)}</span>
             <span aria-hidden="true">{open === "type" ? "▴" : "▾"}</span>
           </button>
-          <ComplexSortDropdown value={sort} onChange={onSortChange} publicView={publicView} tone="navy" />
+          <ComplexSortDropdown value={sort} onChange={onSortChange} tone="navy" />
         </div>
         {open === "region" && (
           <div className="mt-3 rounded-xl bg-white p-4 text-brand-navy">

@@ -131,8 +131,8 @@ describe("/search 빈 결과·에러 UI 보강", () => {
     expect(screen.getByRole("button", { name: "필터 초기화" })).toBeInTheDocument();
   });
 
-  it("에러 + 필터 활성 → '다시 시도' + '필터 초기화' 둘 다 노출", async () => {
-    mockSearchParams.mockReturnValue(new URLSearchParams("q=에러&min_price=10000"));
+  it("에러 + 매물유형을 좁힌 상태 → '다시 시도' + '필터 초기화' 둘 다 노출", async () => {
+    mockSearchParams.mockReturnValue(new URLSearchParams("q=에러&types=OPST"));
     mockSearchComplexes.mockRejectedValue(new Error("서버 오류"));
 
     renderSearch();
@@ -144,8 +144,9 @@ describe("/search 빈 결과·에러 UI 보강", () => {
     expect(screen.getByRole("button", { name: "필터 초기화" })).toBeInTheDocument();
   });
 
-  it("에러 + 필터 비활성 → '다시 시도'만, '필터 초기화' 미노출", async () => {
-    mockSearchParams.mockReturnValue(new URLSearchParams("q=에러"));
+  // 옛 주소에 남은 매물 거르기 값(min_price 등)은 읽지 않는다 — 거를 매물이 화면에 없다(세션 583)
+  it.each(["q=에러", "q=에러&min_price=10000&trade_types=A1"])("에러 + 유형 그대로(%s) → '다시 시도'만, '필터 초기화' 미노출", async (qs) => {
+    mockSearchParams.mockReturnValue(new URLSearchParams(qs));
     mockSearchComplexes.mockRejectedValue(new Error("서버 오류"));
 
     renderSearch();
@@ -218,7 +219,7 @@ describe("/search 빈 결과·에러 UI 보강", () => {
     expect(mockPush).toHaveBeenCalledWith("/search?q=%EB%9E%98%EB%AF%B8%EC%95%88");
   });
 
-  it("0건 + 필터·유형 설정 상태에서 최근 검색 칩 클릭 → 필터/유형 보존 push (세션 299 A4)", async () => {
+  it("0건 + 유형 설정 상태에서 최근 검색 칩 클릭 → 유형은 이어 가고 옛 매물 거르기 값은 버린다 (세션 299 A4 · 583)", async () => {
     localStorage.setItem(
       "search_history",
       JSON.stringify([{ type: "keyword", keyword: "래미안", timestamp: 1000 }]),
@@ -233,19 +234,17 @@ describe("/search 빈 결과·에러 UI 보강", () => {
       expect(screen.getByText("최근 검색")).toBeInTheDocument();
     });
     fireEvent.click(screen.getByRole("button", { name: "래미안" }));
-    expect(mockPush).toHaveBeenCalledWith(
-      "/search?q=%EB%9E%98%EB%AF%B8%EC%95%88&types=OPST&min_price=10000",
-    );
+    expect(mockPush).toHaveBeenCalledWith("/search?q=%EB%9E%98%EB%AF%B8%EC%95%88&types=OPST");
   });
 
-  it("직접 진입 + URL 필터 설정 상태에서 인라인 키워드 검색 → 필터 보존 push (세션 299 A4)", async () => {
-    mockSearchParams.mockReturnValue(new URLSearchParams("min_price=10000"));
+  it("직접 진입 + 유형 설정 상태에서 인라인 키워드 검색 → 유형은 이어 가고 옛 매물 거르기 값은 버린다 (세션 299 A4 · 583)", async () => {
+    mockSearchParams.mockReturnValue(new URLSearchParams("types=OPST&min_price=10000"));
 
     renderSearch();
 
     const input = await screen.findByLabelText("단지명 검색");
     fireEvent.change(input, { target: { value: "테스트" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(mockPush).toHaveBeenCalledWith("/search?q=%ED%85%8C%EC%8A%A4%ED%8A%B8&min_price=10000");
+    expect(mockPush).toHaveBeenCalledWith("/search?q=%ED%85%8C%EC%8A%A4%ED%8A%B8&types=OPST");
   });
 });

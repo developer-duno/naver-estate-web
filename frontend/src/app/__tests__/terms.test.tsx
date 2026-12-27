@@ -47,7 +47,15 @@ describe("/terms 이용약관", () => {
       "제7조 (청약철회 및 환불)",
       "제8조 (약관 변경)",
     ]);
-    expect(screen.getByText(/부칙: 이 약관은 2026년 11월 16일 제1조·제2조·제4조를, 2026년 12월 20일 제1조\(서비스 이름\)를 고쳤습니다\./)).toBeInTheDocument();
+    expect(screen.getByText(/부칙: 이 약관은 2026년 11월 16일 제1조·제2조·제4조를, 2026년 12월 20일 제1조\(서비스 이름\)를, 2026년 12월 27일 제2조·제4조\(매물 자료\)를 고쳤습니다\./)).toBeInTheDocument();
+  });
+
+  it("매물 자료를 약속하지 않는다 — 제2조에 매물 기능이 없고 제4조 ② 가 지금 사실을 적는다 (세션 583)", () => {
+    const { container } = render(<TermsPage />);
+    const text = (container.textContent ?? "").replace(/\s+/g, " ");
+    expect(text).not.toContain("인증한 공인중개사에게 제공하는");
+    expect(text).not.toContain("외부에 공개된 광고를 모은 것");
+    expect(text).toContain("서비스는 지금 매물 광고를 보여 주지 않으며, 집을 중개하지 않습니다.");
   });
 
   it("메타 canonical /terms 그대로", () => {

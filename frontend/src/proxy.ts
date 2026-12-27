@@ -7,6 +7,7 @@ import { isLockedPath } from "@/lib/locked-paths";
 const ADMIN_PATHS = ["/admin"];
 // 로그인 필수 경로 — 단지 화면(/complex)은 세션 481 공개 전환으로 뺐다(비로그인도 공공 자료를 본다.
 // 네이버 매물·호가는 화면 안에서 로그인 잠금 카드로 막고, API 가 비로그인 응답에서 걷어낸다).
+// /verify 는 지금 잠긴 길(lib/locked-paths.ts)이라 여기까지 오지 않는다 — 다시 열면 이 줄이 다시 쓰인다.
 const AUTH_REQUIRED_PATHS = ["/verify"];
 // 관리자 user_id 목록 — 서버 전용 env `ADMIN_USER_IDS`(쉼표 구분, NEXT_PUBLIC 아님).
 // ⛔ 이메일로 판정하지 않는다(세션 417): 이메일 목록은 가입 안 된 주소가 들어가는 순간
@@ -23,7 +24,7 @@ function adminUserIds(): Set<string> {
 }
 
 export async function proxy(request: NextRequest) {
-  // 잠긴 페이지(세션 400 무료 전환 — /pricing)는 로그인 여부·역할 무관 전원 홈으로.
+  // 잠긴 페이지(lib/locked-paths.ts — /pricing·/verify·/search/favorites)는 로그인 여부·역할 무관 전원 홈으로.
   // 아래 분기들보다 먼저 두는 이유 2가지:
   //   1) 인증 분기 뒤면 미인증자가 /login?redirect=/pricing 을 거쳐 로그인 후 잠긴 화면에 도달한다.
   //   2) Supabase env 가드(조기 return) 뒤면 env 가 비는 환경에서 잠금이 통째로 풀린다 —

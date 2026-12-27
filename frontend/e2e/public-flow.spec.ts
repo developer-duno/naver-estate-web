@@ -240,7 +240,7 @@ test.describe("public visual regression", () => {
    * 절대 픽셀(maxDiffPixels)로 본다 — 메뉴 1개 변경이 프레임의 약 6% 라 확실히 잡힌다.
    *
    * 범위를 이 한 장으로 한정한 이유:
-   *   - 관리자 헤더 = admin fullPage 5장이 이미 로그인 상태 헤더를 담고 있고, 전문가·구독
+   *   - 관리자 헤더 = admin fullPage 5장이 이미 로그인 상태 헤더를 담고 있고, 구독
    *     배지가 계정 상태에 따라 흔들려(비결정) 전용 스냅샷을 두면 flaky 가 된다.
    *   - 모바일 헤더 = `hidden md:flex` 라 nav 자체가 렌더되지 않고 닫힌 햄버거뿐이다.
    *     열린 드로어의 링크 집합은 Header.test.tsx(DOM 레인)가 집합 동일성으로 본다.

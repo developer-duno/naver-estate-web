@@ -1,6 +1,6 @@
 /**
- * 홈 '★ 즐겨찾기 매물 →' 링크 — 로그인한 손님에게만 보인다 (세션 493).
- * 매물은 로그인 뒤 기능이라 비로그인·세션 확인 전에는 링크를 그리지 않는다.
+ * 홈 '★ 즐겨찾기 매물 →' 링크 — 누구에게도 없다 (세션 583, 매물을 화면에서 내렸다).
+ * 손님이 이 브라우저에 저장해 둔 매물 즐겨찾기(favorite_articles)는 지우지 않는다.
  * 실행: npx vitest run src/app/__tests__/home-favorites-link.test.tsx
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -59,10 +59,22 @@ describe("홈 — 즐겨찾기 매물 링크", () => {
     expect(favoritesLinks()).toHaveLength(0);
   });
 
-  it("로그인 상태면 링크가 1개 보인다", () => {
+  it("로그인 상태 + 저장해 둔 매물이 있어도 링크가 없고, 저장된 자료는 그대로다", async () => {
+    const saved = JSON.stringify([{ article_no: "2400000001", complex_no: "F1", article_name: "예시", saved_price: 50000, added_at: 1000 }]);
+    localStorage.setItem("favorite_articles", saved);
+    localStorage.setItem("favorite_complexes", JSON.stringify([{ complex_no: "F1", complex_name: "예시 단지 A", added_at: 1000 }]));
+    const fetchSpy = vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+    vi.stubGlobal("fetch", fetchSpy);
     sessionState.sessionToken = "token-abc";
     render(<HomePage />, { wrapper: TestQueryProvider });
-    expect(favoritesLinks()).toHaveLength(1);
-    expect(screen.getByText(/즐겨찾기 매물/)).toBeInTheDocument();
+    await screen.findByRole("link", { name: /예시 단지 A/ });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(favoritesLinks()).toHaveLength(0);
+    expect(screen.queryByText(/즐겨찾기 매물|가격 변동/)).not.toBeInTheDocument();
+    // 가격 변동 점을 셈하던 매물 주소도 부르지 않는다
+    expect(fetchSpy.mock.calls.filter((c) => String(c[0]).includes("article"))).toEqual([]);
+    expect(localStorage.getItem("favorite_articles")).toBe(saved);
+    vi.unstubAllGlobals();
+    localStorage.clear();
   });
 });

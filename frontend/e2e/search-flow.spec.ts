@@ -37,6 +37,7 @@ test("검색 결과 새 틀 — h1 하나 · 20곳씩 더 보기", async ({ page
     real_estate_type_code: "APT",
     real_estate_type_name: "아파트",
     cortar_address: "서울시 서초구 반포동",
+    article_count: 7, // 응답에 매물 수가 와도 그리지 않는다(세션 583)
   }));
   await page.route("**/api/live/search**", (route) =>
     route.request().method() === "OPTIONS"
@@ -46,6 +47,8 @@ test("검색 결과 새 틀 — h1 하나 · 20곳씩 더 보기", async ({ page
   await page.goto("/?q=래미안");
   await expect(page.getByRole("heading", { level: 1, name: "「래미안」 단지 45곳" })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("h1:visible")).toHaveCount(1);
+  await expect(page.getByText(/매물수|매물 \d|^\d+건$/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /조건 수정/ })).toHaveCount(0);
   const names = page.locator('a[href^="/complex/"]:visible');
   await expect(names).toHaveCount(20);
   await page.getByRole("button", { name: "더 보기 · 20 / 45" }).click();

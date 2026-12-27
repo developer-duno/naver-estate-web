@@ -126,7 +126,7 @@ function LoginForm() {
   return (
     <AuthLayout
       title="로그인"
-      description="공인중개사 도구를 사용하려면 로그인해주세요"
+      description="의견을 보내면 답장을 이메일로 받을 수 있습니다"
     >
       <form onSubmit={handleLogin} className="space-y-4">
         {error && isLocked && (

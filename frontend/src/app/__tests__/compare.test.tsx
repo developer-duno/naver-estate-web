@@ -5,10 +5,10 @@
  * 검증 시나리오:
  * - partial failure: 4개 중 2개 단지 API 실패 → 배너 + 헤더 "(2개 단지 / 선택 4개)"
  * - 전체 fail: 모든 단지 API 실패 → 본문 대체 안내 + 재시도 버튼
- * - 평당가 statsQueries 1개 fail → 해당 단지 평당가 셀에 "불러오기 실패" 표시
+ * - 비로그인·로그인·승인 중개사가 같은 표를 보고, 매물·가격 통계 주소를 부르지 않는다 (세션 583)
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { currentYm, monthsEndingAt } from "@/components/complex/consumer/consumer-format";
 import userEvent from "@testing-library/user-event";
 import ComparePage from "../compare/page";
@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => mockSearchParams(),
 }));
 
-// 로그인 상태 가짜(세션 490) — 기본 = 로그인(네이버 행·차트가 있는 화면). 비로그인 시험만 토큰을 비운다
+// 로그인 상태 가짜 — 화면이 신분에 따라 갈라지면 아래 「세 신분 같은 화면」 시험이 잡는다 (세션 583)
 const mockSession = vi.hoisted(() => ({ sessionToken: "tok" as string | undefined, tokenReady: true }));
 vi.mock("@/hooks/useSessionToken", () => ({
   useSessionToken: () => ({
@@ -36,6 +36,17 @@ vi.mock("@/hooks/useSessionToken", () => ({
 
 vi.mock("@/components/CompareCharts", () => ({
   default: () => <div data-testid="compare-charts" />,
+}));
+
+// 신분(role)까지 화면이 읽는 길 — 세션 + GET /api/users/me
+vi.mock("@/lib/supabase", () => ({
+  createClient: () => ({
+    auth: {
+      getSession: () =>
+        Promise.resolve({ data: { session: mockSession.sessionToken ? { user: { id: "u1" }, access_token: mockSession.sessionToken } : null } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+    },
+  }),
 }));
 
 function makeComplex(no: string) {
@@ -124,18 +135,6 @@ describe("단지 비교 — 에러 분기", () => {
     expect(screen.getByText("다시 시도")).toBeInTheDocument();
   });
 
-  it("statsQueries 1개 fail 시 평당가 셀에 '불러오기 실패' 가 표시된다", async () => {
-    vi.mocked(api.getPriceStats).mockImplementation((no: string) =>
-      no === "A"
-        ? Promise.reject(new Error("stats fail"))
-        : Promise.resolve(makeStats(no)),
-    );
-    renderPage("ids=A,B");
-    await waitFor(() => {
-      expect(screen.getByText("불러오기 실패")).toBeInTheDocument();
-    });
-  });
-
   it("전세가율은 BE 퍼센트값을 그대로 표시 (×100 이중적용 회귀 차단)", async () => {
     // 세션278 발견: BE jeonse_rate=67.7(퍼센트)인데 compare 가 ×100 → 6770% 오표시.
     // 세션 489 범위화 뒤: makeComplex jeonse_rate_min/max 64.2·67.7 → "64.2%~67.7%" 그대로, "6770%" 절대 금지.
@@ -156,23 +155,7 @@ describe("단지 비교 — 에러 분기", () => {
     expect(mockPush).toHaveBeenCalledWith("/search");
   });
 
-  it("평당가 행이 '건폐율' 바로 다음에 삽입된다 (findIndex 위치 가드 — 세션287)", async () => {
-    // 매직넘버 splice(17) → findIndex('건폐율')+1 교체. BASE_ROWS 순서가 바뀌어도
-    // 평당가가 건폐율 다음에 오는지 행 라벨 순서로 가드. (데스크톱 테이블 좌측 라벨 th)
-    renderPage("ids=A,B");
-    await waitFor(() => {
-      expect(screen.getAllByText("64.2%~67.7% (신규 7건)").length).toBeGreaterThanOrEqual(1);
-    });
-    // 데스크톱 테이블 행의 좌측 라벨(첫 셀) 텍스트를 순서대로 수집
-    const labelCells = Array.from(
-      document.querySelectorAll("table tbody tr th:first-child, table tbody tr td:first-child"),
-    ).map((el) => el.textContent?.trim() ?? "");
-    const bcrIdx = labelCells.indexOf("건폐율");
-    expect(bcrIdx).toBeGreaterThanOrEqual(0);
-    expect(labelCells[bcrIdx + 1]).toBe("평당가");
-  });
-
-  it("비교 표에 '최근 6개월 거래' 줄이 없고 매물수 줄은 남는다 (세션 429 — 시세 기록 줄 수를 거래로 보이던 것)", async () => {
+  it("비교 표에 '최근 6개월 거래' 줄도 매물수 줄도 없다 (세션 429 — 시세 기록 줄 수를 거래로 보이던 것 · 세션 583 매물 내림)", async () => {
     renderPage("ids=A,B");
     await waitFor(() => {
       expect(screen.getAllByText("64.2%~67.7% (신규 7건)").length).toBeGreaterThanOrEqual(1);
@@ -180,7 +163,8 @@ describe("단지 비교 — 에러 분기", () => {
     const labelCells = Array.from(
       document.querySelectorAll("table tbody tr th:first-child, table tbody tr td:first-child"),
     ).map((el) => el.textContent?.trim() ?? "");
-    expect(labelCells).toContain("매물수");
+    expect(labelCells).toContain("대표 면적 시세");
+    expect(labelCells).not.toContain("매물수");
     expect(labelCells).not.toContain("최근 6개월 거래");
     expect(screen.queryByText("최근 6개월 거래")).toBeNull();
   });
@@ -201,17 +185,19 @@ describe("모바일 비교 화면 tablist (Radix Tabs, PR 5b)", () => {
     expect(screen.getByRole("tab", { name: "시설" })).toHaveAttribute("data-state", "inactive");
   });
 
-  it("탭 클릭 시 mobileRows 가 실제 변경 (시설 → 난방 등장 + 주소 사라짐)", async () => {
-    // 검증 의도: ROW_CATEGORIES.facility 의 "난방" 등장 + ROW_CATEGORIES.basic 의 "주소" 사라짐 양방향 검증
-    // F7: jsdom 은 CSS 무시 → desktop <td>"주소"·"난방" 항상 매칭 → 카운트로 모바일 영역 변경 검증
-    // 초기(basic): desktop "난방" 1 + mobile dl "난방" 0 = 1건 / desktop "주소" 1 + mobile dl "주소" 1 = 2건
-    // 시설 클릭 후: desktop "난방" 1 + mobile dl "난방" 1 (단지 1개) = 2건 / "주소" mobile dl 사라짐 = 1건
+  it("탭 클릭 시 mobileRows 가 실제 변경 (시설 → 총 주차 등장 + 주소 사라짐)", async () => {
+    // 검증 의도: ROW_CATEGORIES.facility 의 "총 주차" 등장 + ROW_CATEGORIES.basic 의 "주소" 사라짐 양방향 검증
+    // F7: jsdom 은 CSS 무시 → desktop <td>"주소"·"총 주차" 항상 매칭 → 카운트로 모바일 영역 변경 검증
+    // 초기(basic): desktop "총 주차" 1 + mobile dl "총 주차" 0 = 1건 / desktop "주소" 1 + mobile dl "주소" 1 = 2건
+    // 시설 클릭 후: desktop "총 주차" 1 + mobile dl "총 주차" 2 (단지 2개) = 3건 / "주소" mobile dl 사라짐 = 1건
     const user = userEvent.setup();
     renderPage("ids=A,B");
-    await user.click(await screen.findByRole("tab", { name: "시설" }));
+    const facilityTab = await screen.findByRole("tab", { name: "시설" });
+    expect(screen.getAllByText("총 주차")).toHaveLength(1);
+    await user.click(facilityTab);
     // F-it2 정정: 양방향 검증 (등장 + 사라짐 카운트로 silent failure 차단)
     await waitFor(() => {
-      expect(screen.getAllByText("난방").length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByText("총 주차")).toHaveLength(3);
     });
     expect(screen.getAllByText("주소").length).toBe(1);
   });
@@ -295,7 +281,9 @@ describe("단지 비교 — 값과 출처만 (판정 표시 없음)", () => {
     renderPage("ids=A,B");
     const footer = await screen.findByTestId("compare-sources-footer");
     expect(footer).toHaveTextContent("출처:");
-    expect(footer).toHaveTextContent("네이버부동산 매물 호가 집계");
+    // 단지 기본 정보는 건축물대장이 아니라 네이버에서 받아 둔 값이다(세션 583 정정 — backend services/enricher.py)
+    expect(footer).toHaveTextContent("단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 네이버 부동산에서 받아 둔 값(2026.12.23까지)");
+    expect(footer).not.toHaveTextContent(/건축물대장|매물|호가/);
     expect(footer).toHaveTextContent("국토교통부 실거래가");
   });
 
@@ -454,109 +442,69 @@ describe("단지 비교 — 대표 면적 시세 두 줄 (세션 474 B27)", () =
   });
 });
 
-// 세션 490 — 비로그인 손님: 네이버 자료 행·차트·상세 상자를 그리지 않고 로그인 전용 가격 통계도 부르지 않는다
-describe("단지 비교 — 비로그인이면 네이버 자료 행·상자 숨김 (세션 490)", () => {
-  const NAVER_LABELS = ["난방", "난방 연료", "시공사", "평당가", "매물수", "수영장", "관리사무소"];
+// 세션 583 — 비교 화면은 누구에게나 하나: 네이버 자료 행·차트가 없고 매물·가격 통계·평형 주소를 부르지 않는다
+describe("단지 비교 — 비로그인·로그인·승인 중개사가 같은 화면 (세션 583)", () => {
+  const REMOVED_LABELS = ["난방", "난방 연료", "시공사", "평당가", "매물수", "수영장", "관리사무소"];
+  const KEPT_LABELS = [
+    "주소", "도로명주소", "유형", "세대수", "동수", "최저층", "최고층", "준공일", "최소 공급면적", "최대 공급면적",
+    "총 주차", "세대당 주차", "용적률", "건폐율", "대표 면적 시세", "전세가율(이 단지, 같은 면적)", "시군구 전세가율(부동산원)",
+  ];
+  const WHO = [
+    ["비로그인", undefined, null],
+    ["로그인", "tok", "user"],
+    ["승인 중개사", "tok", "expert"],
+    ["세션 확인 전", "pending", null],
+  ] as const;
+  const fetchSpy = vi.fn();
 
   beforeEach(() => {
     vi.mocked(api.getComplex).mockImplementation((no: string) => Promise.resolve(makeComplex(no)));
     vi.mocked(api.getPriceStats).mockClear();
-    vi.mocked(api.getPriceStats).mockImplementation((no: string) => Promise.resolve(makeStats(no)));
+    fetchSpy.mockReset();
+    vi.stubGlobal("fetch", fetchSpy);
   });
+  afterEach(() => vi.unstubAllGlobals());
 
-  function rowLabels(container: HTMLElement): string[] {
-    return Array.from(container.querySelectorAll("tbody tr")).map((tr) => tr.querySelector("td")?.textContent ?? "");
-  }
-
-  it("비로그인: 네이버 행 7개·차트 묶음이 없고 가격 통계를 부르지 않으며 출처에 네이버가 없다", async () => {
-    mockSession.sessionToken = undefined;
-    const { container } = renderPage("ids=A,B");
-    await screen.findByTestId("compare-sources-footer");
-    const labels = rowLabels(container);
-    expect(labels).toContain("주소");
-    expect(labels).toContain("건폐율");
-    expect(labels).toContain("대표 면적 시세");
-    // 이 단지 전세가율은 정부 신고라 비로그인에도 보인다(사장님 결정 「모든 손님에게 공개」, 세션 581)
-    expect(labels).toContain("전세가율(이 단지, 같은 면적)");
-    expect(screen.getAllByText("64.2%~67.7% (신규 7건)").length).toBeGreaterThanOrEqual(1);
-    for (const l of NAVER_LABELS) expect(labels).not.toContain(l);
-    // 휴대폰 탭(시설)에도 네이버 행이 없다 — 데스크톱 표엔 이미 없으니 화면 전체에서 0
-    await userEvent.click(screen.getByRole("tab", { name: "시설" }));
-    expect(screen.queryByText("난방")).toBeNull();
-    expect(screen.queryByText("관리사무소")).toBeNull();
-    expect(screen.queryByTestId("compare-charts")).toBeNull();
-    expect(api.getPriceStats).not.toHaveBeenCalled();
-    const footer = screen.getByTestId("compare-sources-footer");
-    expect(footer.textContent).not.toMatch(/네이버/);
-    // 이 시험 단지들은 고를 면적이 없어 실거래가 추이 카드가 없다 → '실거래가 추이' 낱말이 빠진 출처(세션 491)
-    expect(footer.textContent).toBe(
-      "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)" +
-        " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)",
+  async function renderAs(token: string | undefined, role: string | null) {
+    mockSession.sessionToken = token === "pending" ? undefined : token;
+    mockSession.tokenReady = token !== "pending";
+    fetchSpy.mockImplementation(() =>
+      Promise.resolve({ ok: role != null, status: role ? 200 : 401, json: () => Promise.resolve({ role, verified: role === "expert" }) }),
     );
-    expect(screen.getByTestId("compare-region-footnote")).toHaveTextContent("시군구 전세가율");
-  });
-
-  it("로그인: 네이버 행 7개·차트 묶음이 있고 가격 통계를 부르며 출처는 기존 글자", async () => {
-    const { container } = renderPage("ids=A,B");
-    await screen.findByTestId("compare-sources-footer");
-    await waitFor(() => expect(api.getPriceStats).toHaveBeenCalledTimes(2));
-    const labels = rowLabels(container);
-    for (const l of NAVER_LABELS) expect(labels).toContain(l);
-    expect(screen.getByTestId("compare-charts")).toBeInTheDocument();
-    expect(screen.getByTestId("compare-sources-footer")).toHaveTextContent("네이버부동산 매물 호가 집계");
-  });
-
-  // 로그인 확인 전 = 단지 응답이 와도 표·차트·출처를 그리지 않고 로딩 모양만(세션 493 — 네이버 칸 깜빡임 차단)
-  async function renderBeforeTokenReady() {
-    mockSession.sessionToken = undefined;
-    mockSession.tokenReady = false;
     const view = renderPage("ids=A,B");
-    await waitFor(() => expect(api.getComplex).toHaveBeenCalledTimes(2));
-    // 단지 응답이 화면에 반영될 시간을 준다 — 옛 코드는 이 사이에 표(네이버 행 포함)를 그렸다
-    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    await screen.findByTestId("compare-sources-footer");
+    // 신분을 읽는 코드가 다시 생기면 그 결과가 화면에 반영될 시간
+    await new Promise((r) => setTimeout(r, 30));
     return view;
   }
 
-  it("로그인 확인 전(tokenReady false): 네이버 칸 0개 · 차트 없음 · 로딩 모양 · 가격 통계를 쏘지 않는다", async () => {
-    vi.mocked(api.getComplex).mockClear();
-    const { container } = await renderBeforeTokenReady();
-    const labels = rowLabels(container);
-    for (const l of NAVER_LABELS) expect(labels).not.toContain(l);
-    expect(screen.queryByText("난방")).toBeNull();
+  it.each(WHO)("%s: 17행만 · 차트 묶음 없음 · 가격 통계 호출 0", async (_who, token, role) => {
+    const { container } = await renderAs(token, role);
+    const labels = Array.from(container.querySelectorAll("tbody tr")).map((tr) => tr.querySelector("td")?.textContent ?? "");
+    expect(labels).toEqual(KEPT_LABELS);
+    await userEvent.click(screen.getByRole("tab", { name: "시설" }));
+    for (const l of REMOVED_LABELS) expect(screen.queryByText(l)).toBeNull();
     expect(screen.queryByTestId("compare-charts")).toBeNull();
-    expect(screen.queryByTestId("compare-sources-footer")).toBeNull();
-    expect(screen.getByRole("status", { name: "로딩 중" })).toBeInTheDocument();
     expect(api.getPriceStats).not.toHaveBeenCalled();
+    // 매물·호가 추이·평형 주소를 화면이 직접 부르는 길도 없다
+    const urls = fetchSpy.mock.calls.map((c) => String(c[0]));
+    expect(urls.filter((u) => /articles|price-stats|price-history|pyeong|api\/live/.test(u))).toEqual([]);
   });
 
-  it("확인 전 → 비로그인 확정: 네이버 칸 없이 공개 화면만 나온다", async () => {
-    vi.mocked(api.getComplex).mockClear();
-    const { container, rerender } = await renderBeforeTokenReady();
-    mockSession.tokenReady = true;
-    rerender(<TestQueryProvider><ComparePage /></TestQueryProvider>);
-    await screen.findByTestId("compare-sources-footer");
-    const labels = rowLabels(container);
-    expect(labels).toContain("주소");
-    for (const l of NAVER_LABELS) expect(labels).not.toContain(l);
-    expect(screen.queryByTestId("compare-charts")).toBeNull();
-  });
-
-  it("확인 전 → 로그인 확정: 네이버 행·차트가 나오고 가격 통계를 부른다", async () => {
-    vi.mocked(api.getComplex).mockClear();
-    const { container, rerender } = await renderBeforeTokenReady();
-    mockSession.sessionToken = "tok";
-    mockSession.tokenReady = true;
-    rerender(<TestQueryProvider><ComparePage /></TestQueryProvider>);
-    await screen.findByTestId("compare-sources-footer");
-    await waitFor(() => expect(api.getPriceStats).toHaveBeenCalledTimes(2));
-    const labels = rowLabels(container);
-    for (const l of NAVER_LABELS) expect(labels).toContain(l);
-    expect(screen.getByTestId("compare-charts")).toBeInTheDocument();
+  it("네 경우의 화면 글자가 한 글자도 다르지 않다", async () => {
+    const texts: string[] = [];
+    for (const [, token, role] of WHO) {
+      const { container, unmount } = await renderAs(token, role);
+      texts.push(container.textContent ?? "");
+      unmount();
+    }
+    expect(texts[0]).toContain("단지A");
+    expect(new Set(texts).size).toBe(1);
   });
 });
 
-// 세션 491 — 비로그인 비교표: 실거래가 추이(단지마다 작은 그래프 · 같은 세로 눈금 · 기록 없는 단지는 칸 없음 · 실패는 다시 시도)
-describe("단지 비교 — 비로그인 실거래가 추이 (세션 491)", () => {
+// 세션 491 — 비교표: 실거래가 추이(단지마다 작은 그래프 · 같은 세로 눈금 · 기록 없는 단지는 칸 없음 · 실패는 다시 시도)
+describe("단지 비교 — 실거래가 추이 (세션 491 · 세션 583 부터 모두에게)", () => {
   // 띠 그래프 창(오늘 달까지 24개월) 안에 드는 달 — 시험 날짜와 무관하게
   const recent = monthsEndingAt(currentYm(), 24).slice(-3);
   function history(area: number, lo: number, hi: number) {
@@ -572,7 +520,7 @@ describe("단지 비교 — 비로그인 실거래가 추이 (세션 491)", () =
   }
   const NO_RECORD = { area_m2: null, months: [], two_year: null, basis: null };
   const SHORT_FOOTER =
-    "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 건축물대장 기준 · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)" +
+    "출처: 단지 기본 정보(세대수·동수·층·주차·용적률·건폐율) = 네이버 부동산에서 받아 둔 값(2026.12.23까지) · 대표 면적 시세 = 국토교통부 실거래가(공공데이터포털)" +
     " · 전세가율 = 정부 신고 신규 전세 최근 6개월 가운데 값(같은 면적) ÷ 정부 실거래 최저~최고(중개거래 기준)";
   // 대표 면적이 있는 단지(면적 고르기 = 단지 화면 defaultArea)
   const REP: Record<string, number> = { A: 84, B: 59, C: 84 };
@@ -588,7 +536,7 @@ describe("단지 비교 — 비로그인 실거래가 추이 (세션 491)", () =
     });
   });
 
-  it("비로그인: 기록 있는 단지마다 칸 1개 · 제목 = 이름+면적 · 모든 칸 같은 눈금 · 기록 없는 단지는 칸 없음", async () => {
+  it("기록 있는 단지마다 칸 1개 · 제목 = 이름+면적 · 모든 칸 같은 눈금 · 기록 없는 단지는 칸 없음", async () => {
     mockSession.sessionToken = undefined;
     renderPage("ids=A,B,C");
     const card = await screen.findByTestId("compare-public-trend");
@@ -609,7 +557,10 @@ describe("단지 비교 — 비로그인 실거래가 추이 (세션 491)", () =
     expect(screen.queryByText("최근 2년 실거래 없음")).toBeNull();
     // 공개 창구 — 단지 번호 + 단지 화면과 같은 면적(토큰 인자 없음)
     expect(vi.mocked(api.getPublicPriceHistory).mock.calls).toEqual([["A", 84], ["B", 59], ["C", 84]]);
-    expect(screen.getByTestId("compare-sources-footer")).toHaveTextContent("실거래가 추이");
+    // 추이 카드가 있을 때의 출처 — 짧은 글에 「·실거래가 추이」 낱말만 더 붙는다(단지 기본 정보 출처는 네이버에서 받아 둔 값 그대로)
+    expect(screen.getByTestId("compare-sources-footer").textContent).toBe(
+      SHORT_FOOTER.replace("대표 면적 시세 =", "대표 면적 시세·실거래가 추이 ="),
+    );
   });
 
   it("전부 기록 없음: 카드 없음 · 출처는 짧은 글자", async () => {
@@ -700,12 +651,11 @@ describe("단지 비교 — 비로그인 실거래가 추이 (세션 491)", () =
     }
   });
 
-  it("로그인: 새 카드 없음 · 공개 창구 호출 0", async () => {
+  it("로그인해도 같은 카드가 나온다", async () => {
     renderPage("ids=A,B");
-    await screen.findByTestId("compare-sources-footer");
-    await waitFor(() => expect(api.getPriceStats).toHaveBeenCalled());
-    expect(screen.queryByTestId("compare-public-trend")).toBeNull();
-    expect(api.getPublicPriceHistory).not.toHaveBeenCalled();
+    const card = await screen.findByTestId("compare-public-trend");
+    expect(within(card).getAllByTestId("compare-public-trend-cell")).toHaveLength(2);
+    expect(vi.mocked(api.getPublicPriceHistory).mock.calls).toEqual([["A", 84], ["B", 59]]);
   });
 
   it("실패한 단지 칸은 남아 '다시 시도'(기록 없음으로 숨기지 않음) · 누르면 다시 부른다", async () => {

@@ -41,14 +41,13 @@
 - 단지 표(`ComplexTable`): `<table class="region-table">` 하나 · role(table·rowgroup·row·columnheader·rowheader·cell) 명시 · 모양은 전부 `app/globals.css` `.region-table` 규칙 한 곳(칸마다 클래스를 붙이면 동 46곳 허브 HTML 이 35% 커졌다 — 마크업 표시는 범위 있는 칸 `data-r` · 배지 `data-g` 뿐 · 열은 끝에서 센 자리로). 1280 = 표 / 390 = 줄 쌓기(1줄 이름 + 오른쪽 배지 · 2줄 값들 · `min-w` 없음 → 표 안 가로 스크롤 0). 390 이름표 「최근 6개월」「공시가격」은 `::before`, 값 사이 가운데 점은 `:has()` + `::after`(첫 HTML 글자 = 1280 표와 같음 · jsdom 은 못 봐서 playwright 로 잰다). 가격 범위는 `<span>` 한 덩어리 nowrap(숫자 가운데서 줄이 안 바뀜). 빈 값 = 1280 빈칸 · 390 `:empty` 생략 · 범위 없음만 「최근 6개월 거래 없음」(`NO_RECENT_TEXT` · 「—」 0). 순서 `sortComplexes` = 범위 있는 단지 → 등급 A → 세대수 → 이름(허브 12곳 · 동 장 전부)
 - 동 장: 단지 20곳까지 표 하나 + 나머지는 `<details><summary>나머지 N곳 보기</summary>` 안 둘째 표(스크립트 0 · 첫 HTML 에 전부) → 동네 정보(`NeighborhoodFull` 을 흰 카드에) → 「다른 동」 카드(`DongChips` = 동 장 링크만) + 시군구 전체 보기
 
-## 단지 비교 (CompareFloatingBar + CompareCharts)
+## 단지 비교 (CompareFloatingBar + ComparePublicTrend)
 - 검색 결과 테이블에 "+" 버튼 → useCompare로 localStorage 관리 (최대 4개)
 - 단지 상세 헤더(ComplexHeader)에 "+ 비교" pill 토글 — 진입점 2곳 (세션 296). /complex 플로팅 바는 printRef 내부라 no-print 래퍼 + 모달보다 DOM 앞 필수 · 소비자 화면은 같은 단추(`FavoriteCompareButtons tone="navy"`)가 남색 띠 안 「☆ 즐겨찾기」「+ 비교」 테두리 단추(44px)로 간다(세션 524)
 - 하단 플로팅 바에 선택 단지 표시 + "비교하기" 버튼
-- /compare 페이지: useQueries로 병렬 조회, 24행 비교 테이블 (평당가 포함) — 값만 나란히, 맨 아래 출처 각주(data-testid=compare-sources-footer). 우위 판정 ★·초록 강조·범례는 세션 472 PR 3 에 삭제(공인 기준 아님)
-- 차트 3종: ComparePriceTrendChart, ComparePriceBarChart(매매/전세/월세 평균), CompareFloorChart — 판정 ★·"최고" 줄 없음. CompareRadarChart(신축도·종합 우위)는 세션 472 PR 3 에 삭제
-- 상세 테이블 3종: 면적별 가격, 관리비, 세대구성
-- 인쇄: @media print .no-print + expandAll(아코디언 전체 펼침) + rAF 2회
+- /compare 페이지: useQueries로 병렬 조회, 17행 비교 테이블(누구에게나 같은 표 — 평당가·매물수·난방·시공사·수영장·관리사무소 행은 세션 583 에 뺌) — 값만 나란히, 맨 아래 출처 각주(data-testid=compare-sources-footer). 우위 판정 ★·초록 강조·범례는 세션 472 PR 3 에 삭제(공인 기준 아님)
+- 차트 = `ComparePublicTrend`(단지마다 정부 실거래가 작은 그래프) 하나. 매물 호가 차트 3종(`CompareCharts` 아래 ComparePriceTrendChart·ComparePriceBarChart·CompareFloorChart)과 상세 테이블 3종은 세션 583 부터 아무 데서도 안 쓴다(코드만 남김) — 판정 ★·"최고" 줄 없음. CompareRadarChart(신축도·종합 우위)는 세션 472 PR 3 에 삭제
+- 인쇄: @media print .no-print + window.print()
 - 엑셀: xlsx dynamic import + safeCellValue 수식 인젝션 방어 (compare-export.ts)
 
 ## 미분양 비교 (MbCompareFloatingBar + /mibunyang/compare)
@@ -106,11 +105,11 @@
 - 순서 = 홈 · 미분양 · **중개 실무**(`/broker`, 세션 511) · 블로그 · 도움말 · [관리] + 계산기 ▾ 드롭다운(세션 530: 6줄 = 후순위 대출 한도 · 중개수수료 · 취득세 · 양도소득세 · 보유세 · 평·㎡ 변환 — 드롭다운과 휴대폰 서랍은 **배열 공용이 아니라 따로 적혀 있어** 둘 다 고친다 · 시험이 두 순서를 같은 목록과 대조). PC nav 와 휴대폰 드로어가 같은 `navLinks` 배열을 쓴다 — 회귀 = `components/__tests__/Header.test.tsx`(메뉴 경로 집합·「중개 실무」 순서) + e2e 헤더 좁은 스냅샷 `header-public-desktop.png`(메뉴를 바꾸면 CI 재촬영)
 - **메뉴를 한 칸 더 늘리기 전에**: ① 768px 에서 관리자 로그인(관리 메뉴 + 뱃지 + 내 계정·로그아웃이 다 붙는 최악) 헤더 넘침을 playwright 로 먼저 잰다 — 세션 511 실측 여유 24px(중개사 계정 64px)라 한 칸이면 넘친다 ② PC 기준 그림은 헤더가 들어간 장이 전부 바뀐다(세션 511 = 15장 · 휴대폰 0장 — 닫힌 햄버거뿐) → CI dispatch 재촬영을 PR 일정에 넣는다
 
-## 홈/검색 통합 (SearchExperience + ActiveFilterChips) — 세션 314
-- **SearchExperience**: 검색 경험 공용 컴포넌트 (입력=매물유형/필터/검색창/지역 + 결과=단지목록/비교/정렬). 홈(`/`)과 옛 `/search` 가 공유 — `/search` 는 `/` 로 리다이렉트(쿼리 보존)
+## 홈/검색 통합 (SearchExperience) — 세션 314
+- **SearchExperience**: 검색 경험 공용 컴포넌트 (입력=매물유형/검색창/지역 + 결과=단지목록/비교/정렬). 홈(`/`)과 옛 `/search` 가 공유 — `/search` 는 `/` 로 리다이렉트(쿼리 보존)
   - 매물유형 탭 기본 선택 = **아파트만**(`DEFAULT_ESTATE_TYPES`, 사장님 결정 2026-10-11) · 선택은 URL `types` 로만 전달(기기 기억 없음 · 기본값이면 URL·서버 모두 types 미전달, 6개 전부여도 URL 에 씀) · 보이는 결과 5개 미만이고 탭에 가려진 단지가 있으면 **HiddenTypesHint** 한 줄("숨긴 유형: 오피스텔 12 · … [모두 보기]")
-- **ActiveFilterChips**: 적용 조건 한글 칩 요약 (결과 화면에서 "지금 무슨 조건인지"). urlFilters(ArticleFilters) + 매물유형 narrowing(estateTypeLabels) → 칩, ✕ 클릭 시 개별 해제. 핵심 조건만(YAGNI). verified_only 칩 라벨 "인증매물만"(FilterChips·FilterSections 와 통일, 세션 317)
-- **검색 결과 새 틀(세션 525 · B40 PR 2a)**: 얇은 남색 띠 `components/search/SearchBand`(검색창 값 = 주소 `q` · 칩 줄 「지역으로 찾기 ▾」(흰 판 RegionSelector) · 유형 칩(흰 판 EstateTypeTabs · 글자 = 고른 유형 「·」 잇기) · 정렬 칩 `ComplexSortDropdown tone="navy"`) — 유형·정렬 칩은 모든 상태에서 누구나 → 제목 줄 h1 「래미안」 단지 N곳 / 지역 「서울특별시 강남구 단지 N곳」 / 받는 중·옛 결과 표시 중(`isPlaceholderData`) 「…검색 중」 / 오류 「…검색 결과」 + 비로그인 안내 한 줄 + 오른쪽 목록/지도 → 목록 `components/search/SearchResults`(20곳씩 「더 보기 · n / N」 · 펼친 수 = sessionStorage `search_shown_v1` 에 목록 이름(검색어·지역·유형·정렬)별 · 지도 보기 때도 목록은 붙여 둔 채 숨김). 매물수 칸·카드 셋째 줄은 **자료에 매물 수가 있을 때만**(비로그인은 칸째 없음 · 빈 값은 빈칸, 「-」 안 씀). 「조건 수정」·적용 조건 칩·즐겨찾기 매물 링크 = 로그인 확정(`isLoggedIn === true`)만 · 매물 필터 막대는 「조건 수정」을 눌렀을 때만(모든 상태). 검색어 없는 갈래(renderEmpty 없을 때 — 시험에서만)는 옛 탭·필터 그대로. 회귀 = `components/search/__tests__/{SearchResults,SearchExperience.b40}.test.tsx`·`app/__tests__/home-search-hero.test.tsx`
+- **로그인·비로그인·승인 중개사가 같은 화면**(세션 583 사장님 결정): 매물 수·「매물 많은순」·「조건 수정」(매물 거르기)·적용 조건 칩(`ActiveFilterChips`)·즐겨찾기 매물 링크·로그인 안내 줄을 뺐다. 옛 주소의 `complex_sort=article_desc` 는 기본순으로, 매물 거르기 값은 읽지 않는다. 회귀 = `components/search/__tests__/SearchExperience.same-for-all.test.tsx`
+- **검색 결과 새 틀(세션 525 · B40 PR 2a)**: 얇은 남색 띠 `components/search/SearchBand`(검색창 값 = 주소 `q` · 칩 줄 「지역으로 찾기 ▾」(흰 판 RegionSelector) · 유형 칩(흰 판 EstateTypeTabs · 글자 = 고른 유형 「·」 잇기) · 정렬 칩 `ComplexSortDropdown tone="navy"`) — 유형·정렬 칩은 모든 상태에서 누구나 → 제목 줄 h1 「래미안」 단지 N곳 / 지역 「서울특별시 강남구 단지 N곳」 / 받는 중·옛 결과 표시 중(`isPlaceholderData`) 「…검색 중」 / 오류 「…검색 결과」 + 오른쪽 목록/지도 → 목록 `components/search/SearchResults`(20곳씩 「더 보기 · n / N」 · 펼친 수 = sessionStorage `search_shown_v1` 에 목록 이름(검색어·지역·유형·정렬)별 · 지도 보기 때도 목록은 붙여 둔 채 숨김). 빈 값은 빈칸(「-」 안 씀). 검색어 없는 갈래(renderEmpty 없을 때 — 시험에서만)는 유형 탭·정렬을 펼친다. 회귀 = `components/search/__tests__/{SearchResults,SearchExperience.b40}.test.tsx`·`app/__tests__/home-search-hero.test.tsx`
 - **홈 칸 + 푸터 둘러보기 (세션 508 홈 개편 — 옛 세션 458 소개 섹션·「무료로 시작하기」는 없어짐)**: 남색 머리 `components/home/HomeHero`(h1·설명 — 세션 525 부터 `HomeSections` 맨 위, 검색 결과 화면엔 없음) + `HomeSections`(검색창 → 대출 판 `HomeLoanPanel` → 지역 17곳 `HomeRegionLinks` → 지역 시세 흐름 `HomeRegionTrend` → 계산기 모음 `HomeToolCards` 6칸 → 즐겨찾기 `HomeFavorites` → 가이드 `HomeGuide` 3편). `HomeSections` 는 Suspense 대기 화면(정적 GET 검색창·즐겨찾기/차트 자리만 · `HomeFallback`)과 `SearchExperience renderEmpty` 가 같이 그린다. 색은 globals.css `brand-*` 토큰만. 회귀 = `app/__tests__/home-intro-cta.test.tsx`·`components/home/__tests__/`. `Footer.tsx` 에 `<nav aria-label="둘러보기">`(계산기 6종 /tools · 블로그 /blog) — 공개 페이지 내부 링크 경로
 
 ### 검색 결과 지도뷰 (SearchClusterMap) — FEATURE_BACKLOG 항목1, 2026-08-02 (세션 351 클러스터링 엔진 교체로 mb 와 분기)

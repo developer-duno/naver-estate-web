@@ -45,7 +45,7 @@ Next.js + FastAPI + Supabase 기반 웹 서비스. 실시간 네이버 부동산
 
 > **인프라·운영**: 상세 = `.claude/rules/infra.md` §스케줄러 (APScheduler) + 서버 자동 시작 / Named Tunnel / 공유 쿼터 / 연결 창고(QueuePool) / CSP·Hydration.
 >
-> **공인중개사 검증 (B2B 구독 모델)**: FE = `/verify` + `/admin/users` + Header 전문가 뱃지 (role=expert). BE 워크플로 상세 = `backend/.claude/details.md` §공인중개사 검증 워크플로 참조.
+> **공인중개사 검증 (B2B 구독 모델)**: FE = `/verify`(세션 583 부터 잠긴 길 — `frontend/src/lib/locked-paths.ts`, 누구든 홈으로) + `/admin/users`(role=expert). BE 워크플로 상세 = `backend/.claude/details.md` §공인중개사 검증 워크플로 참조.
 
 ## 환경변수
 
@@ -104,7 +104,7 @@ cd frontend && npx tsc --noEmit && npm run lint && npm test \
 |---|---|---|
 | 배포 곳 | **Vercel** 자동(main push → 그집얼마.com) | **집 서버 nssm `naver-orchestrator`** — 자동 배포 없음, 사람이 재시작해야 반영(`.claude/rules/release.md` §1·§3 · 여러 PR 은 묶어 한 번) |
 | 그 커밋 배포 확인 | `gh api repos/developer-duno/naver-estate-web/commits/<전체 해시>/status --jq '.state, (.statuses[]\|"\(.context) \(.state)")'` → `success` + `Vercel success`(맨 위 기록 아님 — 해시로). BE 전용 커밋에도 Vercel 기록이 붙어 `Vercel success` 가 나온다(2026-12-08 실측 84079c4e·fe3bb0dc·83b059fd — 옛 「빈다」는 틀림) | release.md §2 4중 지표(`scripts/orchestrator.pid` mtime · `scripts/backend.log` 첫 줄 시각 · 해당 잡 crawl_jobs · 관리자 라이브 GET) |
-| 라이브 확인 주소(기대) | `https://xn--2i0b17tjtjo6d.com/` 200 · `https://2u.pe.kr/` 307 · `/complex/13543` 200(비로그인 열림) · `/admin` 307 · `/search/favorites` 200 | `https://api.2u.pe.kr/health` 200 · `/health/db` `{"status":"ok","db":"ok"}` · `/api/live/article/1/detail` 401(비로그인 잠금 — 200 이면 결함) |
+| 라이브 확인 주소(기대) | `https://xn--2i0b17tjtjo6d.com/` 200 · `https://2u.pe.kr/` 307 · `/complex/13543` 200(비로그인 열림) · `/admin` 307 · `/verify`·`/search/favorites`·`/pricing` 307(잠긴 길 — 홈으로) | `https://api.2u.pe.kr/health` 200 · `/health/db` `{"status":"ok","db":"ok"}` · `/api/live/article/1/detail` 401(비로그인 잠금 — 200 이면 결함) |
 | 바뀐 글자 | 서버 렌더 글자 = `curl.exe -s https://xn--2i0b17tjtjo6d.com/<경로> \| grep -c "<글자>"` · 클라 번들·버튼은 playwright(글로벌 스킬 `live-verify`, chromium 데스크톱 + webkit 390px) | 바뀐 API 의 라이브 GET 응답 칸 |
 | 로그인 뒤 화면 | ① 시험 관리자 계정 qa-admin(메모리 `project_qa_admin_account` — 켜고 끄기 SQL · 끝나면 반드시 끔) ② 비로그인 응답·번들 grep ③ 사장님이 연 별도 크롬에 로그인 뒤 Claude 조종 ④ 사장님 새로고침 확인 | 관리자 API 는 왼쪽 ① qa-admin 로그인으로(release.md §2 표 4번째 행 · `.env` 비밀값으로 토큰 직접 서명 금지) |
 

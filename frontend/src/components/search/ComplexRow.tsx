@@ -3,26 +3,18 @@
 import { memo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Complex, ArticleFilters } from "@/types";
+import type { Complex } from "@/types";
 import { ESTATE_TYPE_COLORS, ESTATE_TYPE_DEFAULT_COLOR } from "@/lib/constants";
-import { buildFilterURL } from "@/hooks/useFilterParams";
 import { type CompareItem } from "@/hooks/useCompare";
 import { useComplexPrefetch } from "@/hooks/useComplexPrefetch";
-import { tradeTypeSummary } from "./tradeTypeSummary";
 
 const tdCls = "px-3 py-2 text-brand-navy whitespace-nowrap border-r border-brand-line-soft";
 
-/**
- * 검색 결과 단지 테이블 행(데스크톱 · 세션 525 B40 PR 2a 새 색) — 빈 값은 빈칸(「-」 안 씀).
- * showArticleCount = 표에 매물수 칸이 있는가(자료에 매물 수가 하나라도 있을 때만 — SearchResults 가 정한다).
- */
-export const ComplexRow = memo(function ComplexRow({ complex, index, urlFilters, showArticleCount = true, isCompared, compareFull, onToggleCompare }: { complex: Complex; index: number; urlFilters?: ArticleFilters; showArticleCount?: boolean; isCompared?: boolean; compareFull?: boolean; onToggleCompare?: (item: CompareItem) => void }) {
+/** 검색 결과 단지 테이블 행(데스크톱 · 세션 525 B40 PR 2a 새 색) — 빈 값은 빈칸(「-」 안 씀). */
+export const ComplexRow = memo(function ComplexRow({ complex, index, isCompared, compareFull, onToggleCompare }: { complex: Complex; index: number; isCompared?: boolean; compareFull?: boolean; onToggleCompare?: (item: CompareItem) => void }) {
   const router = useRouter();
-  const filterURL = buildFilterURL(`/complex/${complex.complex_no}`, undefined, urlFilters);
-  const href = filterURL || `/complex/${complex.complex_no}`;
+  const href = `/complex/${complex.complex_no}`;
   const year = complex.use_approve_ymd?.slice(0, 4);
-  const articleCount = complex.article_count ?? 0;
-  const tradeSummary = tradeTypeSummary(complex.trade_type_counts);
   const isEven = index % 2 === 0;
   const prefetch = useComplexPrefetch(complex.complex_no);
 
@@ -48,15 +40,6 @@ export const ComplexRow = memo(function ComplexRow({ complex, index, urlFilters,
           <span className={`text-xs px-1.5 py-0.5 rounded border ${ESTATE_TYPE_COLORS[complex.real_estate_type_name] ?? ESTATE_TYPE_DEFAULT_COLOR}`}>{complex.real_estate_type_name}</span>
         )}
       </td>
-      {showArticleCount && (
-        <td className="px-3 py-2 text-right whitespace-nowrap">
-          {/* 비로그인은 BE 가 매물 수를 걷어낸다(세션 481) — 칸은 남아도 「0건」·「-」 대신 빈칸 */}
-          {complex.article_count !== undefined && (
-            <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${articleCount > 0 ? "bg-brand-orange-soft text-brand-orange-text" : "bg-brand-bg text-brand-muted"}`}>{articleCount}건</span>
-          )}
-          {tradeSummary && <div className="text-[11px] text-brand-muted mt-0.5">{tradeSummary}</div>}
-        </td>
-      )}
       <td className="px-2 py-2 text-center whitespace-nowrap">
         <button
           type="button"

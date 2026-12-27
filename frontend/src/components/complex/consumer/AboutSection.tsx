@@ -4,14 +4,19 @@ import { formatCostMonth } from "@/lib/kapt-format";
 import { cityRoadAddress, kaptFact, telText } from "./consumer-format";
 
 type Kapt = KaptInfo | null | undefined;
+type Floor = number | null | undefined;
+
+/** 우리 단지 기록의 최고층과 이만큼 넘게 다르면 어느 쪽이 맞는지 몰라 층을 비운다 — 실측(12-27) 견줄 수 있는 9,729곳 가운데 5곳(예: 50층과 5층) */
+const FLOOR_GAP = 2;
 
 /** 새 다섯 칸 — 이 가운데 하나라도 있어야 상자를 그린다(복도는 전부터 있던 칸이라 세지 않는다) */
-function basisFacts(kapt: KaptInfo) {
+function basisFacts(kapt: KaptInfo, highFloor: Floor) {
+  const doubtful = !!highFloor && !!kapt.top_floor && Math.abs(kapt.top_floor - highFloor) > FLOOR_GAP;
   return {
     builder: kaptFact(kapt.builder),
     heat: kaptFact(kapt.heat_type),
     // 1층은 안 채운 기본값이다 — 실측(12-27) 1층이라 적힌 11곳이 모두 우리 자료로는 3층 이상이거나 모름 · 100층 넘게 적힌 둘은 실제 17·18층이다
-    floor: kapt.top_floor && kapt.top_floor > 1 && kapt.top_floor <= 100 ? `${kapt.top_floor}층` : null,
+    floor: kapt.top_floor && kapt.top_floor > 1 && kapt.top_floor <= 100 && !doubtful ? `${kapt.top_floor}층` : null,
     tel: kapt.office_tel?.trim() ? telText(kapt.office_tel) : null,
     road: kapt.road_address?.trim() ? cityRoadAddress(kapt.road_address) : null,
   };
@@ -21,8 +26,8 @@ function basisFacts(kapt: KaptInfo) {
  * 「이 단지는」 상자를 그리나 — 받는 중·실패(undefined)·K-apt 에 없는 단지(null)·새 다섯 칸이 모두 빈 단지면 안 그린다.
  * 격자 행 수가 상자 유무에 따라 달라 부모(ConsumerComplexView)도 이 판정을 쓴다(hasJeonseCard 와 같은 방식).
  */
-export function hasAboutCard(kapt: Kapt): kapt is KaptInfo {
-  return !!kapt && Object.values(basisFacts(kapt)).some(Boolean);
+export function hasAboutCard(kapt: Kapt, highFloor?: Floor): kapt is KaptInfo {
+  return !!kapt && Object.values(basisFacts(kapt, highFloor)).some(Boolean);
 }
 
 /** 합계 ÷ 세대수와 한 달 관리비, 보이는 개별 사용료와 실제 값이 이만큼(원) 넘게 다르면 안 그린다 */
@@ -75,9 +80,9 @@ function CostDetails({ kapt }: { kapt: KaptInfo }) {
 }
 
 /** 이 단지는(세션 583) — K-apt 기본정보 여섯 가지. 값이 없는 칸은 그리지 않는다 */
-export default function AboutSection({ kapt }: { kapt: Kapt }) {
-  if (!hasAboutCard(kapt)) return null;
-  const { builder, heat, floor, tel, road } = basisFacts(kapt);
+export default function AboutSection({ kapt, highFloor }: { kapt: Kapt; highFloor?: Floor }) {
+  if (!hasAboutCard(kapt, highFloor)) return null;
+  const { builder, heat, floor, tel, road } = basisFacts(kapt, highFloor);
   const facts = [
     { label: "시공사", value: builder },
     { label: "난방", value: heat },

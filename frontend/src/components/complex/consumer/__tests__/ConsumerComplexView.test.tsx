@@ -4,7 +4,7 @@
  * 실행: npx vitest run src/components/complex/consumer/__tests__/ConsumerComplexView.test.tsx
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import ConsumerComplexView, { CONSUMER_SOURCE_LINE, defaultArea } from "../ConsumerComplexView";
 import { ABOUT, END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
@@ -117,6 +117,20 @@ describe("ConsumerComplexView", () => {
     expect(grid.className).toContain(`lg:grid-rows-[repeat(${rows},auto)_1fr]`);
     expect(screen.getByTestId("consumer-loan-col").className).toMatch(new RegExp(`lg:row-span-${span}$`));
   });
+
+  it.each([{ high: 5, about: false, rows: 4 }, { high: 50, about: true, rows: 5 }])(
+    "K-apt 는 50층뿐, 우리 기록은 $high층 → 이 단지는 $about · 왼쪽 행 $rows(세션 583)",
+    async ({ high, about, rows }) => {
+      api.getComplexKapt.mockResolvedValue({ ...KAPT, top_floor: 50 });
+      renderView(makeComplex({ high_floor: high }));
+      await screen.findByTestId("consumer-region-sentence");
+      await waitFor(() => expect(api.getComplexKapt).toHaveBeenCalledWith("6139"));
+      await act(async () => { await new Promise((done) => setTimeout(done, 50)); }); // 답이 화면에 닿은 뒤 본다 — 받는 중에도 4행이다
+      expect(screen.getByTestId("consumer-grid").className).toContain(`lg:grid-rows-[repeat(${rows},auto)_1fr]`);
+      expect(screen.queryByText("50층") !== null).toBe(about);
+      expect(screen.getByTestId("consumer-grid").children).toHaveLength(rows + 1);
+    },
+  );
 
   it("K-apt 자료가 없거나(404 → null) 못 받거나 받는 중이면 「이 단지는」 없이 나머지는 그대로 · 다시 시도 단추도 없다(세션 583)", async () => {
     const never = new Promise<never>(() => {});

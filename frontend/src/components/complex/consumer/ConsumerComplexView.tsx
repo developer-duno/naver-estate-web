@@ -130,7 +130,7 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
   const twoYearReady = area == null || history != null;
 
   // 왼쪽 열 카드 수 = 머리·최근 거래·(전세)·2년·(이 단지는)·주변 — 괄호 친 카드가 있는 만큼 행을 늘린다
-  const rows = LG_ROWS[Number(hasJeonseCard(complex, area)) + Number(hasAboutCard(kaptQuery.data))];
+  const rows = LG_ROWS[Number(hasJeonseCard(complex, area)) + Number(hasAboutCard(kaptQuery.data, complex.high_floor))];
 
   // 대출 판 집값 단계(결정 12) — 6개월 범위가 있으면 다시 시도 단추를 안 둔다
   const stage = priceStage(selected, twoYear);
@@ -189,7 +189,7 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
             />
           )}
         </div>
-        <AboutSection kapt={kaptQuery.data} />
+        <AboutSection kapt={kaptQuery.data} highFloor={complex.high_floor} />
         <NeighborhoodSection
           stations={subwayQuery.data?.stations ?? []}
           neighborhood={hoodQuery.data}

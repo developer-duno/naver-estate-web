@@ -46,6 +46,22 @@ describe("AboutSection", () => {
     expect(cells()).toHaveLength(1);
   });
 
+  it.each([[29, "27층"], [25, "27층"], [30, null], [24, null], [null, "27층"], [undefined, "27층"], [0, "27층"]])(
+    "우리 기록 최고층이 %s 이면 「가장 높은 층」은 %s — 2층 넘게 다르면 비운다",
+    (highFloor, shown) => {
+      render(<AboutSection kapt={{ ...KAPT, ...ABOUT }} highFloor={highFloor} />);
+      expect(pairs().find(([label]) => label === "가장 높은 층")?.[1] ?? null).toBe(shown);
+      expect(pairs()).toHaveLength(shown ? 6 : 5); // 다른 칸은 그대로
+    },
+  );
+
+  it("층 하나뿐인데 그 층이 어긋나면 상자도 없다(부모의 행 수 판정과 같은 답)", () => {
+    const kapt = { ...KAPT, corridor_type: null, top_floor: 50 };
+    expect(hasAboutCard(kapt, 5)).toBe(false);
+    expect(hasAboutCard(kapt, 50)).toBe(true);
+    expect(render(<AboutSection kapt={kapt} highFloor={5} />).container).toBeEmptyDOMElement();
+  });
+
   it("복도만 있거나(옛 서버 응답 포함) 자료가 없으면 상자를 안 그린다", () => {
     const empty = { builder: null, office_tel: null, heat_type: "", road_address: null, top_floor: null };
     for (const kapt of [KAPT, { ...KAPT, ...empty }, null, undefined]) {
@@ -173,6 +189,8 @@ describe("kaptFact — 채우려고 적은 글은 비우기", () => {
     ["만  45년 되어 알수 없음", null], ["확인안됨", null], ["폐업", null], ["미정", null], ["(주)김", null], ["김", null], ["알수없음", null], ["(주)", null], ["**", null],
     ["41780117260 문수코아루수아파트입주자대표회의", null],
     ["(주세창)", "(주세창)"],
+    ["대책위원회장 가나다(부도때문)", null], ["시공사 망해서 모르겠습니다", null], ["불명", null], ["건축물대장미표기", null],
+    ["SKT", null], ["LG U+", null], ["알뜰폰", null], ["성원연립재건축", null], ["석수주공아파트 재건축 조함", null], ["KT", "KT"],
     ["재건축조합", null], ["한성주택조합", null], ["세창짜임주상복합아파트", null], ["6개 시공사", null],
     ["대성연합건축조합(주)동신", "대성연합건축조합(주)동신"], ["부산도시공사", "부산도시공사"],
     // 진짜 값은 글자 그대로 — 숫자나 「기타」가 섞여 있어도 지우지 않는다

@@ -1,4 +1,4 @@
-"""알림 13창구 + 미지 에러 렌더가 전부 쉬운 우리말로 나가는지 한 번에 확인 (세션 409·410·411·421·433).
+"""알림 14창구 + 미지 에러 렌더가 전부 쉬운 우리말로 나가는지 한 번에 확인 (세션 409·410·411·421·433·582).
 
 재시작 직후 "PR 이 라이브에 반영됐나"를 판정하는 용도. 텔레그램은 mock 이라
 **실발송 0** (conftest 없이 단독 실행되므로 patch 로 직접 막는다).
@@ -346,6 +346,31 @@ def main() -> int:
     results.append(("⑬-4 오류 알림 잠시 멈춤", msg, bad))
     oa._reset_for_tests()
 
+    # ── 14. policy_news_alert — 정부 새 소식(큰 규제 바로 · 아침 모음) + 게시판을 사흘 내리 못 받음 (세션 582) ──
+    #
+    # 앞 둘은 서버 고장이 아니라 소식이라 승인된 시안대로 머리글이 `[그집얼마 새 소식]` 이다.
+    from datetime import date
+
+    import crawler.policy_news_alert as pna
+
+    def news(title: str, notice_no: str | None = None, area: str | None = None) -> SimpleNamespace:
+        return SimpleNamespace(id=title, title=title, agency="국토교통부", published_on=date(2026, 12, 24),
+                               url="https://www.molit.go.kr/", notice_no=notice_no, area=area)
+
+    big = [news("토지거래허가구역 재지정 공고", "국토교통부공고 제2026-1691호", "서울특별시 용산구 이촌동")]
+    with patch("crawler.policy_news_alert.send_telegram") as tg:
+        pna.send_posts(big, True, {big[0].id: "2027년 1월 1일 ~ 2027년 12월 31일"})
+        pna.send_posts([news("2025년 부동산서비스산업 실태조사 결과")], False)
+        pna.send_broken_board([("금융위원회 보도자료", "답이 늦음")], 3)
+    for call, label, musts in zip(tg.call_args_list, ("⑭-1 새 소식 큰 규제", "⑭-2 새 소식 아침 모음", "⑭-3 새 소식 게시판 고장"), (
+        ("[그집얼마 새 소식] 큰 규제", "확인할 화면 1곳", "언제부터: 2027년 1월 1일", "제2026-1691호"),
+        ("[그집얼마 새 소식] 아침 모음 · 1건", "확인 필요", "국토교통부 12월 24일 발표"),
+        ("[서버 알림]", "금융위원회 보도자료: 답이 늦음", "3일 내리"),
+    )):
+        msg = call[0][0]
+        bad = check("", msg) + [f"빠진 말:{m}" for m in musts if m not in msg]
+        results.append((label, msg, bad))
+
     # ── 출력 ──
     failed = 0
     for label, msg, bad in results:
@@ -358,9 +383,9 @@ def main() -> int:
 
     print(f"\n{'=' * 64}")
     if failed:
-        print(f"❌ 13창구 + 미지 에러 렌더 중 {failed}곳에 어려운 말이 남아 있다")
+        print(f"❌ 14창구 + 미지 에러 렌더 중 {failed}곳에 어려운 말이 남아 있다")
         return 1
-    print("✅ 13창구 + 미지 에러 렌더 전부 쉬운 우리말 — 라이브 반영 확인")
+    print("✅ 14창구 + 미지 에러 렌더 전부 쉬운 우리말 — 라이브 반영 확인")
     return 0
 
 

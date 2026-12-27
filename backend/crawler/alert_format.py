@@ -216,7 +216,10 @@ def _body_freshness(data: dict) -> str:
     # 처리율·신규행 = PR #44 후 batch 합계 기준 (60분 윈도우 같은 scheduler_job_id 합산).
     # "마지막 작업 1건" 으로 오해하면 batch 32% 가 0/0 단지일 때 false alarm 추정 —
     # 그 "합계" 라는 뜻은 그대로 두고 말만 우리말로 옮긴다("batch" 는 사장님이 모르는 말).
-    lines.append(f"  이번에 처리한 양: {_rate(data.get('processed'), data.get('total'))}")
+    # 예약표에 없는 일(다른 컴퓨터·다른 프로젝트가 채우는 자료)은 회차 기록을 여기서 모른다 — 그때 `_rate` 의
+    # "건수를 세지 않는 작업" 은 거짓이라 줄째 뺀다(`_body_failed` 와 같은 처리, 세션 582).
+    if data.get("processed") is not None or data.get("total") is not None:
+        lines.append(f"  이번에 처리한 양: {_rate(data.get('processed'), data.get('total'))}")
     if data.get("new_rows") is not None:
         lines.append(f"  이번에 새로 쌓인 건수: {data['new_rows']}")
     return "\n".join(lines)

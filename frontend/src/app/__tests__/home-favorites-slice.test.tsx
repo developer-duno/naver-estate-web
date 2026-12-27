@@ -24,7 +24,7 @@ vi.mock("@/lib/api", () => ({
   getRegionHubTrend: vi.fn().mockResolvedValue(null), // 홈 「지역 시세 흐름」(세션 508)
 }));
 
-import HomePage from "../page";
+import HomePage from "@/components/home/HomeView";
 
 /** favorite_complexes 시드 — toggleFavorite(unshift) 답습으로 최신이 앞 */
 function seedFavorites(count: number) {

@@ -32,6 +32,13 @@ export default function Footer() {
             부동산 계산기 6종
           </Link>
           <Link
+            href="/news"
+            prefetch={false}
+            className="text-white hover:text-brand-orange hover:underline"
+          >
+            부동산 새 소식
+          </Link>
+          <Link
             href="/blog"
             className="text-white hover:text-brand-orange hover:underline"
           >

@@ -193,7 +193,7 @@ describe("DataFreshnessCard 컴포넌트", () => {
     expect(container.textContent).toContain("빈손 의심");
   });
 
-  it("last_job=null 종목은 '정기 작업 없음' 표시", async () => {
+  it("last_job=null 종목은 '이 서버의 작업 기록 없음' 표시", async () => {
     mockGet.mockClear();
     mockGet.mockResolvedValueOnce(baseFixture());
     renderCard();
@@ -201,7 +201,7 @@ describe("DataFreshnessCard 컴포넌트", () => {
       expect(screen.getByText("미분양 이력")).toBeInTheDocument();
     });
     // 미분양/시세이력/공공실거래/단지/동네 공식 통계 등 last_job=null 인 종목들 ≥ 1
-    expect(screen.getAllByText("정기 작업 없음").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("이 서버의 작업 기록 없음").length).toBeGreaterThanOrEqual(1);
   });
 
   it("기준금리 줄: 법정 전환율 상한 5.25 는 「5.25%」로 — 5.3% 로 올리지 않는다 (세션 532 · B49)", async () => {

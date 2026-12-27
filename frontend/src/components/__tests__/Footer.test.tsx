@@ -52,6 +52,12 @@ describe("Footer — 광고법 면책 조항", () => {
     expect(screen.getByRole("link", { name: "지역별 실거래가" })).toHaveAttribute("href", "/region");
   });
 
+  it("둘러보기 — 계산기 · 새 소식 · 블로그 (세션 582)", () => {
+    render(<Footer />);
+    const links = within(screen.getByRole("navigation", { name: "둘러보기" })).getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/tools", "/news", "/blog"]);
+  });
+
   /**
    * 세션 400 — 잠긴 경로로 가는 뒷문이 푸터에 없는지. 헤더 메뉴만 막고 푸터 링크를
    * 남기면 사용자가 그리로 들어간다(무료 전환의 구멍). 상수를 순회하므로 나중에

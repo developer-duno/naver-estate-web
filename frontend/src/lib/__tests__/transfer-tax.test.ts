@@ -223,7 +223,7 @@ describe("calculateTransferTax — 도메인 15 케이스 (plan v1.8 매트릭�
   });
 
   // 세션 264 검증 갭 보강: 단기+중과 경합에서 *중과가* max로 이기는 케이스 (기존 #8은 단기 우세만).
-  // 소득세법 §104① 단서 "산출세액 중 큰 것" = 중과액. 표시 설계(R11/R13):
+  // 소득세법 §104⑨ "산출세액 중 큰 것" = 중과액. 표시 설계(R11/R13):
   //   - totalTax = 중과액 (법령 max)
   //   - appliedRate = 단기율 유지 (단기 note 우선 — 현 의도된 설계)
   //   - surchargeTax 별도 행으로 중과 가산분 노출 (TransferResultCard R13)

@@ -37,7 +37,7 @@ vi.mock("@/hooks/useSessionToken", () => ({
   }),
 }));
 
-import HomePage from "../page";
+import HomePage from "@/components/home/HomeView";
 
 /** favorite_complexes 시드 — 가짜 단지 이름 */
 function seedFavorites(names: string[]) {

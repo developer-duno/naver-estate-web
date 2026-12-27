@@ -30,10 +30,39 @@ export const SHORT_TERM_1Y_TO_2Y = 0.60;
 export const HEAVY_RATE_2_HOUSES = 0.20;
 export const HEAVY_RATE_3_HOUSES = 0.30;
 
+// ===== 낮춘 중과 가산율 (소득세법 §104⑧ · 부칙 제14조② · 법률 제22151호, 2026-12-22 공포 · 2027-01-01 시행) =====
+// 대상은 「보유기간 등을 고려하여 대통령령으로 정하는 주택」 — 시행령은 2026-12-27 현재 없음(정해지면 조건을 엔진에 넣는다).
+export interface LoweredHeavyPeriod {
+  from: string;             // 양도일 시작 (포함)
+  to: string;               // 양도일 끝 (포함)
+  houses2: number;          // 2주택 가산
+  houses3: number;          // 3주택 이상 가산
+  needsFilingAfter2027: boolean; // 2027-01-01 이후 예정·확정신고해야 적용
+}
+
+export const LOWERED_HEAVY_PERIODS: LoweredHeavyPeriod[] = [
+  { from: "2026-05-10", to: "2026-12-31", houses2: 0.05, houses3: 0.10, needsFilingAfter2027: true },
+  { from: "2027-01-01", to: "2027-12-31", houses2: 0.05, houses3: 0.10, needsFilingAfter2027: false },
+  { from: "2028-01-01", to: "2028-12-31", houses2: 0.10, houses3: 0.15, needsFilingAfter2027: false },
+];
+
+export function findLoweredHeavyPeriod(transferDate: string): LoweredHeavyPeriod | undefined {
+  return LOWERED_HEAVY_PERIODS.find((p) => transferDate >= p.from && transferDate <= p.to);
+}
+
 // ===== 핵심 상수 =====
 export const EXEMPTION_END_DATE = "2026-05-09";   // 한시배제 종료일
+// 그날까지 계약한 유예분(계약일부터 4~6개월)이 있을 수 있는 마지막 해 끝 — 이 뒤 양도에는 「강제 적용」 권유를 내지 않는다.
+export const EXEMPTION_CONTRACT_LAST_DATE = "2026-12-31";
 export const HIGH_VALUE_THRESHOLD = 1_200_000_000;    // 12억 (1주택 비과세·안분)
-export const BASIC_DEDUCTION = 2_500_000;             // 기본공제 250만 (소득세법 §103)
+export const BASIC_DEDUCTION = 2_500_000;             // 기본공제 250만 (소득세법 §103① 본문)
+// 오래 산 1세대1주택 기본공제 (§103① 단서 · 부칙 제13조): 양도일 2027-01-01 이후 · 보유기간 중 거주 10년 이상 · 양도가 30억 이하
+export const LONG_RESIDENCE_DEDUCTION = 25_000_000;
+export const LONG_RESIDENCE_FROM = "2027-01-01";
+export const LONG_RESIDENCE_MIN_YEARS = 10;
+export const LONG_RESIDENCE_MAX_PRICE = 3_000_000_000;
+// 장기보유공제가 거주 중심으로 바뀌는 첫 양도일 (§95 개정 · 부칙 제1조 1호) — 이 계산기엔 아직 반영 전.
+export const LONG_TERM_REFORM_DATE = "2028-01-01";
 export const MAX_AMOUNT_WON = 1_000_000_000_000;      // 1조 (검증 한도)
 
 // ===== 표1: 일반 장기보유공제 (소득세법 §95② 표1) =====

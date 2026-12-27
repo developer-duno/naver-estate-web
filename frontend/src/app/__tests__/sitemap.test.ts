@@ -4,6 +4,7 @@
  * 실행: npx vitest run src/app/__tests__/sitemap.test.ts
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { stubHangingServer } from "@/lib/news/__tests__/news-fixture";
 import sitemap from "../sitemap";
 
 const API = "http://test-api:8000";
@@ -26,6 +27,7 @@ afterEach(() => {
   fetchMock.mockReset();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("sitemap /updates lastModified", () => {
@@ -103,11 +105,15 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       expect(byPath.get("/broker/jeonse-guarantee")!).toBe(new Date("2026-11-17").getTime());
       // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)은 2026-11-20 그대로
       expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
-      // 세션 570 — 계산기 6장 아래 「이렇게 계산해요」 글을 더한 날 2026-12-22(옛 날짜: 후순위·취득 11-20 · 양도 12-19 · 중개·평 06-09)
-      for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee", "/tools/acquisition-tax", "/tools/transfer-tax",
-        "/tools/property-tax", "/tools/area-converter"]) {
+      // 세션 570 — 계산기 6장 아래 「이렇게 계산해요」 글을 더한 날 2026-12-22(양도세·보유세는 세션 582 에 다시 바뀜)(옛 날짜: 후순위·취득 11-20 · 양도 12-19 · 중개·평 06-09)
+      for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee", "/tools/acquisition-tax",
+        "/tools/area-converter"]) {
         expect(byPath.get(p)).toBe(new Date("2026-12-22").getTime());
       }
+      // 세션 582 — 양도세 장(2027년 시행 소득세법 반영) 2026-12-27
+      expect(byPath.get("/tools/transfer-tax")).toBe(new Date("2026-12-27").getTime());
+      // 세션 582 — 보유세 장(2027년 종합부동산세 안내 상자) 2026-12-27
+      expect(byPath.get("/tools/property-tax")).toBe(new Date("2026-12-27").getTime());
       expect(byPath.get("/checklist/jeonse-tenant")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/checklist/jeonse-landlord")!).toBe(new Date("2026-11-16").getTime());
       for (const p of [
@@ -134,6 +140,47 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
     const posts = entries.filter((e) => new URL(e.url).pathname.startsWith("/blog/"));
     const latest = Math.max(...posts.map((e) => new Date(e.lastModified as Date).getTime()));
     expect(new Date(blog!.lastModified as Date).getTime()).toBe(latest);
+  });
+});
+
+describe("sitemap — 새 소식 (세션 582)", () => {
+  const news = async () =>
+    (await sitemap())
+      .map((e) => [new URL(e.url).pathname, (e.lastModified as Date).toISOString().slice(0, 10)] as const)
+      .filter(([p]) => p === "/news" || p.startsWith("/news/"));
+  const NEWS_IDS = [
+    "molit-notice-270963",
+    "molit-notice-270859",
+    "molit-notice-270858",
+    "molit-press-95092786",
+    "molit-press-95092772",
+    "molit-press-95092753",
+    "molit-press-95092739",
+    "molit-notice-270717",
+    "molit-notice-270718",
+    "mois-131825",
+  ];
+  const DETAILS = NEWS_IDS.map((id) => [`/news/${id}`, "2026-12-27"]);
+
+  it("목록 = 가장 최근 게시일 · 정리한 소식만 장으로(종류 주소는 없음)", async () => {
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ items: [{ id: "fsc-1", published_on: "2026-12-30" }], total: 1 }), { status: 200 }),
+    );
+    expect(await news()).toEqual([["/news", "2026-12-30"], ...DETAILS]);
+  });
+
+  it("서버가 대답 없이 멈춰도 못 받은 때와 같다", async () => {
+    stubHangingServer(fetchMock);
+    expect(await news()).toEqual([["/news", "2026-12-27"], ...DETAILS]);
+  });
+
+  it("못 받거나 소식이 더 오래됐으면 정리한 날", async () => {
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
+    expect(await news()).toEqual([["/news", "2026-12-27"], ...DETAILS]);
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ items: [{ id: "fsc-1", published_on: "2026-12-01" }], total: 1 }), { status: 200 }),
+    );
+    expect(await news()).toEqual([["/news", "2026-12-27"], ...DETAILS]);
   });
 });
 

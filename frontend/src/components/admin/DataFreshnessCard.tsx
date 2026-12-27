@@ -1,6 +1,6 @@
 "use client";
 
-/** 데이터 신선도 카드 — 8개 종목별 행 수 + 갱신 시각 + 작업 메타 + 헛바퀴 감지 */
+/** 데이터 신선도 카드 — 종목별 행 수 + 갱신 시각 + 작업 메타 + 헛바퀴 감지 */
 
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
@@ -37,7 +37,7 @@ interface Props {
 
 function JobSummary({ item }: { item: DataFreshnessItem }) {
   if (!item.last_job) {
-    return <span className="text-gray-400">정기 작업 없음</span>;
+    return <span className="text-gray-400">이 서버의 작업 기록 없음</span>;
   }
   const { processed_items, total_items, completed_at } = item.last_job;
   const ratio =
@@ -80,7 +80,7 @@ export default function DataFreshnessCard({ token, hideTitle = false }: Props) {
     return (
       <AdminCard hideTitle={hideTitle} title="데이터 신선도" help={HELP_TEXT}>
         <ul className="space-y-2" aria-label="로딩 중">
-          {Array.from({ length: 16 }).map((_, i) => (
+          {Array.from({ length: 19 }).map((_, i) => (
             <li key={i} className="h-10 bg-gray-100 rounded animate-pulse" />
           ))}
         </ul>

@@ -24,9 +24,18 @@ function TrendPlaceholder() {
  * SearchExperience renderEmpty 가 **같은 컴포넌트**를 그린다(모양이 같아 깜빡임 없음).
  * interactive=false(대기 화면)면 브라우저 저장소·세션·요청을 쓰는 칸(지역 시세 차트)은 자리만 둔다.
  * 즐겨찾기는 세션 509 부터 검색 상자(HomeSearchBox — 대화형 판만) 안에 있다.
+ * news = 서버가 그려 넘긴 「부동산 새 소식」 칸(세션 582 · 두 판이 같은 것을 같은 자리에 · 못 받으면 아무것도 안 그림).
  * 머리(HomeHero · h1)도 세션 525 부터 여기 맨 위 — 대기 화면(첫 HTML)에 그대로 들어가고, 검색 결과 화면엔 안 그려진다(h1 하나).
  */
-export default function HomeSections({ search, interactive }: { search: ReactNode; interactive: boolean }) {
+export default function HomeSections({
+  search,
+  interactive,
+  news,
+}: {
+  search: ReactNode;
+  interactive: boolean;
+  news?: ReactNode;
+}) {
   return (
     <>
       <HomeHero />
@@ -37,6 +46,7 @@ export default function HomeSections({ search, interactive }: { search: ReactNod
         <div className="-mt-16 sm:-mt-[72px]">
           <HomeLoanPanel />
         </div>
+        {news}
         <HomeRegionLinks />
         {interactive ? <HomeRegionTrend /> : <TrendPlaceholder />}
         <HomeToolCards />

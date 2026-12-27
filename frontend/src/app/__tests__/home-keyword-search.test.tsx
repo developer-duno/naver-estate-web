@@ -26,7 +26,7 @@ vi.mock("@/lib/api", () => ({
   getRegionHubTrend: vi.fn().mockResolvedValue(null), // 홈 「지역 시세 흐름」(세션 508)
 }));
 
-import HomePage from "../page";
+import HomePage from "@/components/home/HomeView";
 
 function renderHome() {
   return render(<HomePage />, { wrapper: TestQueryProvider });

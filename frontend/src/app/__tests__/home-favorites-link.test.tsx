@@ -35,7 +35,7 @@ vi.mock("@/hooks/useSessionToken", () => ({
   }),
 }));
 
-import HomePage from "../page";
+import HomePage from "@/components/home/HomeView";
 
 function favoritesLinks() {
   return document.querySelectorAll('a[href="/search/favorites"]');

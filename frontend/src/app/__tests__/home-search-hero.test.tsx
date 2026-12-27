@@ -29,7 +29,7 @@ vi.mock("@/lib/supabase", () => ({
   createClient: () => ({ auth: { getSession: () => Promise.resolve({ data: { session: null } }) } }),
 }));
 
-import HomePage from "../page";
+import HomePage from "@/components/home/HomeView";
 
 const HOME_H1 = "우리 아파트, 요즘 얼마에 거래됐을까요";
 

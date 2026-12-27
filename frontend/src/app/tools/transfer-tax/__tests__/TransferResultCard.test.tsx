@@ -85,19 +85,27 @@ describe("TransferResultCard R15: 비과세/양도차손 본세 라벨 명확화
   });
 });
 
-describe("TransferResultCard R13: 단기+중과 동시 케이스 가산세 별도 행", () => {
-  it("surchargeTax > 0 → '가산세 (중과 분)' 행 표시", () => {
+describe("TransferResultCard R13: 단기+중과 동시 케이스 — 중과로 늘어난 세금 별도 행", () => {
+  it("단기세율과 겹치면 「늘어난 세금」이 아니라 비교용이라고 적는다 — 큰 쪽 하나만 내기 때문", () => {
     render(<TransferResultCard result={buildTestResult({
       appliedRate: 0.70, baseTax: 341_600_000, surchargeTax: 146_400_000, totalTax: 341_600_000,
       notes: ["disclaimer", "short-term-70", "multi-heavy-applied"],
     })} />);
-    expect(screen.getByText("가산세 (중과 분)")).toBeInTheDocument();
+    expect(screen.getByText("중과 가산분 (단기세율과 비교용)")).toBeInTheDocument();
+    expect(screen.queryByText(/중과로 늘어난 세금/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/가산세/)).not.toBeInTheDocument(); // 가산세 = 늦게 신고할 때 붙는 돈
     expect(screen.getByText("146,400,000원")).toBeInTheDocument();
   });
 
-  it("surchargeTax = 0 → 가산세 행 숨김 (일반 누진 케이스)", () => {
+  it("중과만 걸리면 '중과로 늘어난 세금' 행 표시", () => {
+    render(<TransferResultCard result={buildTestResult({ surchargeTax: 146_400_000, notes: ["disclaimer", "multi-heavy-applied"] })} />);
+    expect(screen.getByText("중과로 늘어난 세금")).toBeInTheDocument();
+    expect(screen.queryByText(/비교용/)).not.toBeInTheDocument();
+  });
+
+  it("surchargeTax = 0 → 그 행 숨김 (일반 누진 케이스)", () => {
     render(<TransferResultCard result={buildTestResult({ surchargeTax: 0 })} />);
-    expect(screen.queryByText("가산세 (중과 분)")).not.toBeInTheDocument();
+    expect(screen.queryByText(/중과로 늘어난 세금/)).not.toBeInTheDocument();
   });
 });
 

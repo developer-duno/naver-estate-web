@@ -89,7 +89,9 @@ export function singleHouseProrateBranch(input: TransferInput, gain: number): Tr
 export function generalBranch(
   input: TransferInput, gain: number, shortRate: number, heavyAddRate: number, fullHeavyRate?: number,
 ): TransferResult {
-  // 단기·중과 시 장특공 미적용 (§95② 단서 + §104⑦). 한시배제 시 표1 적용 가능.
+  // 단기·중과 시 장특공 미적용. 한시배제 시 표1 적용 가능.
+  // 중과의 근거: 2027년까지 양도 = §95② 본문 괄호(「제104조제7항 각 호에 따른 자산은 제외」) · 2028년부터 = 개정 §95④2호(법률 제22151호)가
+  // 「제104조제7항 각 호에 따른 자산」을 새 공제에서도 뺀다. 둘 다 자산으로 정하므로 낮춘 가산(§104⑧)을 써도 0.
   const longTermDeduction = (shortRate > 0 || heavyAddRate > 0)
     ? 0
     : computeTable1Deduction(input.holdYears, gain);
@@ -97,7 +99,7 @@ export function generalBranch(
   const progressiveTax = applyProgressive(taxBase);
   const surchargeTax = Math.floor(taxBase * heavyAddRate);
   const shortTax = taxBase * shortRate;
-  // 단기·중과 경합 → max (소득세법 §104① 단서).
+  // 단기·중과 경합 → max (소득세법 §104⑨).
   const finalTax = (shortRate > 0 && heavyAddRate > 0)
     ? Math.max(progressiveTax + surchargeTax, shortTax)
     : (shortRate > 0) ? shortTax

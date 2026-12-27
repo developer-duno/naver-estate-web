@@ -18,6 +18,7 @@ export type TransferNoticeKey =
   | "single-house-fail-hold" | "single-house-fail-live"
   | "short-term-70" | "short-term-60"
   | "multi-heavy-suspended" | "multi-heavy-applied" | "multi-heavy-lowered"
+  | "multi-heavy-short-hold" | "multi-heavy-contract-exempt" | "multi-heavy-file-after-2027"
   | "long-residence-deduction" | "long-term-reform-2028"
   | "local-income-tax" | "relief-rental-house" | "exemption-forced-after-end";
 

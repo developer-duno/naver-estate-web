@@ -8,7 +8,7 @@ import { type TransferInput, type TransferResult, type TransferNoticeKey, EMPTY_
 import {
   SHORT_TERM_UNDER_1Y, SHORT_TERM_1Y_TO_2Y,
   HEAVY_RATE_2_HOUSES, HEAVY_RATE_3_HOUSES,
-  EXEMPTION_END_DATE, HIGH_VALUE_THRESHOLD, MAX_AMOUNT_WON,
+  EXEMPTION_END_DATE, EXEMPTION_CONTRACT_LAST_DATE, HIGH_VALUE_THRESHOLD, MAX_AMOUNT_WON,
   LONG_TERM_REFORM_DATE, findLoweredHeavyPeriod,
 } from "./transfer-brackets";
 import {
@@ -55,7 +55,8 @@ export function canChooseFiledAfter2027(
 }
 
 // 낮춘 가산 (§104⑧ · 부칙 제14조②) — 자동 판정 · 다주택 · 조정 · 보유 2년 이상만. 해당 없으면 undefined.
-// 보유 2년 미만에 쓰지 않는 까닭: 대상 주택을 정할 시행령이 「보유기간 등을 고려」해 나오는데 아직 없다(2026-12-27) → 본래 가산으로 센다.
+// 보유 2년 미만에 쓰지 않는 것은 법이 아니라 시행령이 나오기 전 우리 가정이다(2026-12-27): 대상 주택을 정할 시행령이 「보유기간 등을 고려」해
+// 나오는데 아직 없고, §104⑨ 는 2년 미만에도 제8항 세율을 견주게 해 여지가 있다 → 본래 가산으로 세고 안내(multi-heavy-short-hold)를 붙인다.
 function computeLoweredHeavyRate(input: TransferInput): number | undefined {
   if (input.exemptionOverride !== "auto") return undefined;
   if (input.houses === 1 || !input.isRegulatedAtTransfer || input.holdYears < 2) return undefined;
@@ -106,13 +107,29 @@ export function computeHoldYears(acquisitionDate: string, transferDate: string):
 // 「multi-heavy-suspended」 자리를 경고로 바꿔 끼운다 → 1주택·비조정·미등기·양도차손엔 그 안내가 없어 경고도 없고,
 // 「지난 양도분 신고용 — 2026-05-09까지 양도분, 중과 0」 상자가 경고 옆에 같이 떠서 반대 말을 하지도 않는다.
 export function calculateTransferTax(input: TransferInput): TransferResult {
-  const result = withReformNotice(input, calculateCore(input));
+  const result = withReformNotice(input, withHeavyHints(input, calculateCore(input)));
   if (input.exemptionOverride !== "force-exclude" || input.transferDate <= EXEMPTION_END_DATE) return result;
   const at = result.notes.indexOf("multi-heavy-suspended");
   if (at < 0) return result;
   const notes = [...result.notes];
   notes[at] = "exemption-forced-after-end";
   return { ...result, notes };
+}
+
+// 다주택 중과가 걸린 결과에 「다음에 볼 것」 안내를 중과 상자 바로 뒤에 붙인다 — 세액은 건드리지 않는다.
+// 신고 칸·보유 2년 미만 판정은 조건을 다시 쓰지 않고 computeLoweredHeavyRate 에 그 값만 바꿔 넣어 본다.
+function withHeavyHints(input: TransferInput, result: TransferResult): TransferResult {
+  const at = result.notes.findIndex((n) => n === "multi-heavy-applied" || n === "multi-heavy-lowered");
+  if (at < 0) return result;
+  const hints: TransferNoticeKey[] = [];
+  const filed = { ...input, filedAfter2027: true };
+  if (input.holdYears < 2 && computeLoweredHeavyRate({ ...filed, holdYears: 2 }) !== undefined) hints.push("multi-heavy-short-hold");
+  if (input.transferDate <= EXEMPTION_CONTRACT_LAST_DATE) hints.push("multi-heavy-contract-exempt");
+  // 켜면 세액이 실제로 바뀔 때만: 지금은 본래 가산인데 켜면 낮춘 가산이 되고, 낼 세금이 있을 때.
+  if (result.totalTax > 0 && computeLoweredHeavyRate(input) === undefined && computeLoweredHeavyRate(filed) !== undefined) {
+    hints.push("multi-heavy-file-after-2027");
+  }
+  return { ...result, notes: [...result.notes.slice(0, at + 1), ...hints, ...result.notes.slice(at + 1)] };
 }
 
 // 2028-01-01 이후 양도: 장기보유공제 식이 바뀌는데 아직 옛 식이라 경고를 붙인다 — 세액이 나올 수 있는 두 갈래에만(비과세·미등기·양도차손 제외).

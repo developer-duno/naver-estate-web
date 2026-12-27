@@ -32,11 +32,13 @@ describe("다주택 중과 가산 — 양도일마다 (§104⑦⑧)", () => {
     for (const r of [r2, r3]) {
       expect(r.notes).toContain(lowered ? "multi-heavy-lowered" : "multi-heavy-applied");
       expect(r.notes).not.toContain(lowered ? "multi-heavy-applied" : "multi-heavy-lowered");
-      // 낮춘 가산이어도 보유 10년 장기보유공제는 0 (§95② 가 §104⑦ 각 호 자산을 뺀다)
+      // 낮춘 가산이어도 보유 10년 장기보유공제는 0 — 2027년까지는 §95② 본문 괄호가, 2028·2029년은
+      // 2028-01-01 시행 §95④2호(법률 제22151호)가 똑같이 「제104조제7항 각 호에 따른 자산」을 공제에서 뺀다.
       expect([r.longTermDeduction, r.taxBase, r.appliedTable]).toEqual([0, 687_500_000, "none"]);
     }
   });
 
+  // 법이 아니라 시행령이 나오기 전 우리 가정이다(2026-12-27): 2년 미만도 낮은 가산을 쓸 수 있는지는 시행령이 정한다.
   it("보유 2년 미만은 2027년에도 본래 가산과 단기세율 중 큰 쪽 — 3주택 1년 = +30%p 459,060,000원 (60%면 412,500,000원)", () => {
     const r = at({ houses: 3, holdYears: 1 });
     expect(r.totalTax).toBe(459_060_000);
@@ -78,5 +80,30 @@ describe("2026-05-10~12-31 양도분을 2027년에 신고 (부칙 제14조②)",
     expect([show({}), show({ houses: 3 }), show({ transferDate: "2026-05-10" }), show({ transferDate: "2026-12-31" })]).toEqual([true, true, true, true]);
     expect([show({ houses: 1 }), show({ isRegulatedAtTransfer: false }), show({ transferDate: "2026-05-09" }), show({ transferDate: "2027-01-01" }),
       show({ transferDate: "" })]).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe("중과 상자 뒤에 붙는 안내 — 맞는 경우에만", () => {
+  const HINTS = ["multi-heavy-short-hold", "multi-heavy-contract-exempt", "multi-heavy-file-after-2027"];
+  const hints = (over: Partial<TransferInput>) => at(over).notes.filter((n) => HINTS.includes(n)).map((n) => n.replace("multi-heavy-", ""));
+
+  it.each<[string, Partial<TransferInput>, string[]]>([
+    ["2026-07-01 · 안 켬 → 켜 보세요", { transferDate: "2026-07-01" }, ["contract-exempt", "file-after-2027"]],
+    ["2026-07-01 · 이미 켬", { transferDate: "2026-07-01", filedAfter2027: true }, ["contract-exempt"]],
+    ["2026-07-01 · 보유 2년 미만", { transferDate: "2026-07-01", holdYears: 1 }, ["short-hold", "contract-exempt"]],
+    ["2026-07-01 · 강제 미적용", { transferDate: "2026-07-01", exemptionOverride: "force-apply" }, ["contract-exempt"]],
+    ["2026-07-01 · 세금 0원(차익 200만)", { transferDate: "2026-07-01", acquisitionWon: 1_188_000_000 }, ["contract-exempt"]],
+    ["2026-05-09 · 보유 2년 미만(낮춘 가산 기간 전)", { transferDate: "2026-05-09", holdYears: 1 }, ["contract-exempt"]],
+    ["2026-12-31", { transferDate: "2026-12-31" }, ["contract-exempt", "file-after-2027"]],
+    ["2027-01-01", { transferDate: "2027-01-01" }, []],
+    ["2027-06-01 · 보유 2년 미만", { holdYears: 1 }, ["short-hold"]],
+    ["2027-06-01 · 보유 2년 미만 · 강제 미적용", { holdYears: 1, exemptionOverride: "force-apply" }, []],
+    ["2028-06-01 · 보유 2년 미만", { transferDate: "2028-06-01", holdYears: 0 }, ["short-hold"]],
+    ["2029-03-01", { transferDate: "2029-03-01" }, []],
+    ["2029-03-01 · 보유 2년 미만(낮춘 가산 끝남)", { transferDate: "2029-03-01", holdYears: 1 }, []],
+    ["비조정", { transferDate: "2026-07-01", isRegulatedAtTransfer: false }, []],
+    ["강제 적용", { transferDate: "2026-07-01", exemptionOverride: "force-exclude" }, []],
+  ])("%s", (_label, over, expected) => {
+    expect(hints(over)).toEqual(expected);
   });
 });

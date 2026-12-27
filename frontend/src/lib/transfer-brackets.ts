@@ -52,6 +52,8 @@ export function findLoweredHeavyPeriod(transferDate: string): LoweredHeavyPeriod
 
 // ===== 핵심 상수 =====
 export const EXEMPTION_END_DATE = "2026-05-09";   // 한시배제 종료일
+// 그날까지 계약한 유예분(계약일부터 4~6개월)이 있을 수 있는 마지막 해 끝 — 이 뒤 양도에는 「강제 적용」 권유를 내지 않는다.
+export const EXEMPTION_CONTRACT_LAST_DATE = "2026-12-31";
 export const HIGH_VALUE_THRESHOLD = 1_200_000_000;    // 12억 (1주택 비과세·안분)
 export const BASIC_DEDUCTION = 2_500_000;             // 기본공제 250만 (소득세법 §103① 본문)
 // 오래 산 1세대1주택 기본공제 (§103① 단서 · 부칙 제13조): 양도일 2027-01-01 이후 · 보유기간 중 거주 10년 이상 · 양도가 30억 이하

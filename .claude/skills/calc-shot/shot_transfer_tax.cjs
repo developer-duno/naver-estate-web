@@ -41,6 +41,8 @@ const VIEWS = [{ name: "m390", width: 390, height: 844 }, { name: "d1280", width
           await page.getByLabel("거주연수").fill(String(c.lived));
           await page.locator(`input[type="radio"][name="houses"][value="${c.houses}"]`).check();
           if (c.regAcq) await page.getByRole("checkbox", { name: /취득시 조정대상지역/ }).check();
+          if (c.regTrf) await page.getByRole("checkbox", { name: /양도시 조정대상지역/ }).check();
+          if (c.filed27) await page.getByRole("checkbox", { name: /2027년.*신고/ }).check({ timeout: 3000 }).catch(() => console.log("(2027년 신고 칸 없음 — 옛 화면)"));
           await page.waitForTimeout(800);
           if (!(await card.innerText()).includes("입력값이 부족")) break;
         }

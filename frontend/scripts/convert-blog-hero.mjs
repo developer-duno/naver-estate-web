@@ -19,7 +19,6 @@ const MAP = {
   "2e2cb912e6ed": "category-tools",             // 3D 평면도
   "4bad3a80ab0f": "complex-price-analysis",     // 신축 단지 조감
   "79e6d82a547f": "category-mibunyang",         // 한강뷰 일출 초고층
-  "8b6fc773254b": "agent-verification-guide",   // 타워팰리스 4동
   "8fed102545cf": "asking-vs-actual-price",     // 도시 스카이라인 석양
   "a7228175b596": "category-price",             // 신축 단지 조감 (재건축)
   "b480bf4a97e7": "jeonse-ratio",               // 한국 신축 단지 정면

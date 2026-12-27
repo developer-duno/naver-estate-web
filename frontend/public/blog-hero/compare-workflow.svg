@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="단지 비교 화면 — 4개 단지 24행을 값만 나란히, 맨 아래 자료 출처 각주">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-label="단지 비교 화면 — 4개 단지 17줄을 값만 나란히, 맨 아래 자료 출처 각주">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#F5F1EB"/>
@@ -31,12 +31,12 @@
   <text x="120" y="510"
         font-family="'Pretendard', sans-serif"
         font-size="32" font-weight="400" fill="#4B5563">
-    4개 단지 24행 비교표 · 값과 출처 각주
+    4개 단지 17줄 비교표 · 값과 출처 각주
   </text>
   <text x="120" y="555"
         font-family="'Pretendard', sans-serif"
         font-size="28" font-weight="300" fill="#6B7280">
-    세대수 · 평당가 · 주차 · 전세가율 한눈에
+    세대수 · 주차 · 용적률 · 전세가율 한눈에
   </text>
 
   <!-- 우측 비교표 mockup 카드 -->
@@ -81,11 +81,11 @@
       <text x="660" y="226" font-size="18" text-anchor="middle">22</text>
 
       <rect x="40" y="244" width="640" height="48" fill="#FFFFFF" stroke="#F3F4F6"/>
-      <text x="60" y="274" font-size="16" font-weight="500" fill="#6B7280">평당가</text>
-      <text x="240" y="274" font-size="18" text-anchor="middle">5,800</text>
-      <text x="380" y="274" font-size="18" text-anchor="middle">7,200</text>
-      <text x="520" y="274" font-size="18" text-anchor="middle">8,100</text>
-      <text x="660" y="274" font-size="18" text-anchor="middle">6,500</text>
+      <text x="60" y="274" font-size="16" font-weight="500" fill="#6B7280">용적률</text>
+      <text x="240" y="274" font-size="18" text-anchor="middle">249%</text>
+      <text x="380" y="274" font-size="18" text-anchor="middle">199%</text>
+      <text x="520" y="274" font-size="18" text-anchor="middle">220%</text>
+      <text x="660" y="274" font-size="18" text-anchor="middle">230%</text>
 
       <rect x="40" y="292" width="640" height="48" fill="#FAFAF7" stroke="#F3F4F6"/>
       <text x="60" y="322" font-size="16" font-weight="500" fill="#6B7280">전세가율</text>
@@ -117,11 +117,11 @@
       판정 표시 없이 값만 · 출처는 맨 아래
     </text>
     <g font-family="'Pretendard', sans-serif" fill="#FFFFFF">
-      <text x="60" y="532" font-size="16" font-weight="600">단지 정보 · 매물 호가 = 네이버부동산</text>
-      <text x="60" y="560" font-size="16" font-weight="600">가격 추이 = 네이버 시세 · 국토교통부 실거래가</text>
+      <text x="60" y="532" font-size="16" font-weight="600">대표 면적 시세 · 추이 = 국토교통부 실거래가</text>
+      <text x="60" y="560" font-size="16" font-weight="600">시군구 전세가율 = 한국부동산원 · 단지 정보 = 네이버 부동산</text>
     </g>
     <text x="60" y="592" font-family="'Pretendard', sans-serif" font-size="14" fill="#FFFFFF" opacity="0.7">
-      무엇이 좋은지는 손님 기준으로 · 값은 그대로
+      그림 속 숫자는 보기용으로 지어낸 값
     </text>
   </g>
 

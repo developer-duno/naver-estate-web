@@ -1,19 +1,19 @@
 # Blog 라인업 — `/blog` MDX 박제 (단일 진실 공급원)
 
-> 26편 발행 (draft 0편). posts.ts BlogCategory 4종 = 시세 분석 / 세금 / 도구 활용 / 미분양.
+> 24편 발행 (draft 0편). posts.ts BlogCategory 5종 = 시세 분석 / 세금 / 도구 활용 / 미분양 / 대출.
+> 세션 584 에 내린 글 3편 = `realtime-listing`·`agent-verification-guide`·`asking-price-trend`(그 화면이 없어짐 · 옛 주소는 `next.config.ts` 가 `/blog` 로 넘긴다).
 > 새 글 발행 시 본 파일 표 1행 + 발행일 git log 실측 동시 갱신 의무.
 
-## 발행 글 26편 (BlogCategory 4종)
+## 발행 글 24편 (BlogCategory 5종)
 
-### 시세 분석 (5편)
+### 시세 분석 (4편)
 
 | slug | 제목 | 발행일 |
 |---|---|---|
 | `jeonse-ratio` | 전세가율 계산법과 활용 — 공인중개사 실무 가이드 | 2026-05-02 |
-| `complex-price-analysis` | 단지 시세 분석법 — 평당가·시세 추이·비교 줄세우기 | 2026-05-02 |
-| `asking-vs-actual-price` | 호가 vs 실거래가 — 손님 협상 카드 1장으로 5천만원 절약 | 2026-05-08 |
-| `buy-timing-signals` | 매수 타이밍 신호 — 시세 추이 + 거래량 + 미분양율 3 축 5분 판독법 | 2026-05-13 |
-| `asking-price-trend` | 호가 변동 추이 — 매물 상세 가격 변동 이력으로 협상 타이밍 읽기 | 2026-05-17 |
+| `complex-price-analysis` | 단지 시세 보는 법 — 거래 범위, 전세, 2년 흐름을 차례로 | 2026-05-02 |
+| `asking-vs-actual-price` | 호가와 실거래가 — 부르는 값과 신고된 값 견주는 법 | 2026-05-08 |
+| `buy-timing-signals` | 매수 타이밍, 예측 대신 숫자로 — 거래 범위·건수·미분양 읽는 법 | 2026-05-13 |
 
 ### 세금 (6편)
 
@@ -26,18 +26,16 @@
 | `transfer-tax-exemption-guide` | 1세대1주택 양도세 비과세 요건 가이드 — 거주요건·조정대상지역 판정 | 2026-05-17 |
 | `hold-period-special-guide` | 1세대1주택 보유기간 계산 특례 가이드 — 재개발·배우자 상속 보유기간 승계 | 2026-05-17 |
 
-### 도구 활용 (9편)
+### 도구 활용 (7편)
 
 | slug | 제목 | 발행일 |
 |---|---|---|
-| `realtime-listing` | 네이버 매물 실시간 조회 노하우 | 2026-05-02 |
-| `compare-workflow` | /compare 24행 비교 — 4단지 줄세우기 5분 워크플로 | 2026-05-07 |
+| `compare-workflow` | 아파트 단지 비교하는 법 — 2~4곳을 17줄 표로 나란히 | 2026-05-07 |
 | `acquisition-tax-tool-guide` | 취득세 계산기 사용법 — 손님 30초 응대 워크플로 | 2026-05-08 |
 | `transfer-tax-tool-guide` | 양도세 계산기 사용법 — 손님 30초 응대 워크플로 | 2026-05-08 |
 | `property-tax-tool-guide` | 보유세 계산기 사용법 — 손님 30초 응대 워크플로 | 2026-05-08 |
-| `agent-verification-guide` | 공인중개사 인증 5분 가이드 — B2B 구독 가입 첫 단계 | 2026-05-09 |
 | `search-history-workflow` | 검색 히스토리 활용법 — 손님 재방문 5분 응대 | 2026-05-13 |
-| `print-excel-workflow` | 인쇄·엑셀 내보내기 노하우 — 손님 응대 자료 1분 워크플로 | 2026-05-13 |
+| `print-excel-workflow` | 인쇄·엑셀로 자료 남기기 — 인쇄 3곳, 엑셀 7곳 | 2026-05-13 |
 | `brokerage-area-tool-guide` | 중개수수료·면적 변환 계산기 사용법 — 손님 30초 응대 워크플로 | 2026-05-17 |
 
 ### 미분양 (6편)
@@ -51,12 +49,18 @@
 | `mibunyang-detail-sections-guide` | 단지 상세 5 단원 30초 도해 — 손님 신뢰 응대 카드 | 2026-05-16 |
 | `mibunyang-batch-compare-guide` | 미분양 즐겨찾기 일괄 비교 — 후보 200개에서 4단지 한 화면에 | 2026-05-17 |
 
+### 대출 (1편)
+
+| slug | 제목 | 발행일 |
+|---|---|---|
+| `illegal-loan-filter` | 대출이 급할 때, 불법·고금리 대출 걸러 내는 법 — 연 20%·연 60% 선과 조회 3곳 | 2026-11-07 |
+
 ## /blog 페이지 빌드 메커니즘
 
 - **MDX dynamic import**: `@/content/blog/${slug}.mdx`
 - **generateStaticParams** + **dynamicParams=false** (Next 16 정석)
 - **mdx-components.tsx** 17종 매핑 (img→next/Image 강제, 외부 a→target=\_blank rel=noopener)
-- **draft 미사용** = 26편 전부 발행 (영구 제외 박제: "draft N편" 표현 금지)
+- **draft 미사용** = 24편 전부 발행 (영구 제외 박제: "draft N편" 표현 금지)
 
 ## 새 글 발행 4단 절차 (의무)
 
@@ -74,13 +78,13 @@
 
 ## 카테고리별 다음 후보 (세션 125 박제 + 167 갱신)
 
-- 시세 분석 6편째: (현재 5편 = 전세가율·시세 분석·호가 vs 실거래가·매수 타이밍·호가 변동 추이) 추가 후보 협의 — 평당가 비교는 complex-price-analysis 중복으로 제외
+- 시세 분석 5편째: (현재 4편 = 전세가율·단지 시세·호가와 실거래가·매수 타이밍) 추가 후보 협의 — 평당가 비교는 complex-price-analysis 중복으로 제외
 - 세금 7편째: (현재 6편 = 계산기 우산 + 양도세·보유세·종부세 합산배제·비과세 요건·보유기간 특례) 추가 후보 협의 — 부부 공동명의·임대주택은 기존 글 중복으로 제외
-- 도구 활용 10편째: (현재 9편 = 도구 5종 사용법 + 비교/검색/인쇄 워크플로 커버, 세션 191 brokerage-area-tool-guide 로 도구 5종 전용 글 공백 해소) 추가 후보 협의
+- 도구 활용 8편째: (현재 7편 = 도구 5종 사용법 + 비교/검색/인쇄 워크플로 커버, 세션 191 brokerage-area-tool-guide 로 도구 5종 전용 글 공백 해소) 추가 후보 협의
 - 미분양 7편째: (현재 6편 = for-agents·radar-weights·detail-bars·price-discount·detail-sections·batch-compare, 세션 187 batch-compare-guide 로 즐겨찾기 일괄 비교 워크플로 커버) 추가 후보 협의 — 미분양 추이 차트 글은 unsold_history base_month 2개월치(202601·202602)뿐 + post_completion_unsold·change 0% 채움으로 사실상 보류 (185·186 세션 DB 실측)
 
 ## 회귀 가드 (영구 제외 박제 답습)
 
-- "draft N편" 표현 금지 (26편 전부 발행, draft 미사용)
+- "draft N편" 표현 금지 (24편 전부 발행, draft 미사용)
 - 미분양 지도 뷰 / 비교 4→6~8 확장 = 영구 제외 (사용자 명시 제외)
 - 6번째 도구 도입 = 영구 제외 (사용자 명시 요청 0)

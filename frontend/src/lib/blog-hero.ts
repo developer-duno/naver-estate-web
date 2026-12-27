@@ -4,12 +4,10 @@ const SLUG_ASSET: Record<string, string> = {
   "jeonse-ratio": "/blog-hero/jeonse-ratio.webp",
   "complex-price-analysis": "/blog-hero/complex-price-analysis.webp",
   "asking-vs-actual-price": "/blog-hero/asking-vs-actual-price.webp",
-  "agent-verification-guide": "/blog-hero/agent-verification-guide.webp",
   "property-tax-tool-guide": "/blog-hero/property-tax-tool-guide.svg",
   "acquisition-tax-tool-guide": "/blog-hero/acquisition-tax-tool-guide.svg",
   "transfer-tax-tool-guide": "/blog-hero/transfer-tax-tool-guide.svg",
   "compare-workflow": "/blog-hero/compare-workflow.svg",
-  "realtime-listing": "/blog-hero/realtime-listing.svg",
   "mibunyang-radar-weights": "/blog-hero/mibunyang-radar-weights.svg",
   "mibunyang-for-agents": "/blog-hero/mibunyang-for-agents.svg",
 };

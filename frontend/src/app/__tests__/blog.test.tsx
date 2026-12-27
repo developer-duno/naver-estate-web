@@ -5,13 +5,15 @@
  * NOTE: /blog/[slug] 상세 페이지는 dynamic import 와 async server component 라
  * vitest jsdom 에서 직접 렌더하기 어렵다 — 메타데이터 단계까지만 검증한다.
  */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import BlogIndexPage from "../blog/page";
 import { POSTS, getPostBySlug } from "../blog/posts";
 
 describe("/blog 목록 페이지", () => {
-  it("Hero 제목과 27편 카드가 모두 렌더된다", () => {
+  it("Hero 제목과 24편 카드가 모두 렌더된다", () => {
     const { container } = render(<BlogIndexPage />);
     expect(screen.getByRole("heading", { name: /부동산 인사이트/, level: 1 })).toBeInTheDocument();
     // 모든 글 제목이 카드에 표시
@@ -37,24 +39,49 @@ describe("/blog 목록 페이지", () => {
     expect(linkedSlugs).toEqual(publishedSlugs);
   });
 
-  it("CTA 푸터가 /signup 으로 링크된다", () => {
-    render(<BlogIndexPage />);
-    const links = screen.getAllByRole("link");
-    const signupLinks = links.filter((a) => a.getAttribute("href") === "/signup");
-    expect(signupLinks.length).toBeGreaterThanOrEqual(1);
+  // 단지 화면은 로그인 없이 열린다(세션 583) — 가입 안내 대신 홈의 단지 찾기로 보낸다
+  it("맨 아래 상자는 가입이 아니라 홈의 단지 찾기로 링크된다", () => {
+    const { container } = render(<BlogIndexPage />);
+    expect(screen.getByRole("link", { name: /단지 찾아보기/ })).toHaveAttribute("href", "/");
+    expect(container.querySelector('a[href="/signup"]')).toBeNull();
+    expect(container.textContent).not.toContain("가입");
+  });
+});
+
+// 세션 584 — 네이버 매물·매물 상세·중개사 인증 화면이 없어져 내린 글
+describe("내린 글 3편", () => {
+  const REMOVED = ["realtime-listing", "agent-verification-guide", "asking-price-trend"];
+  const blogDir = resolve(__dirname, "../../content/blog");
+  // next.config.ts 는 MDX 플러그인 래핑 탓에 import 하지 않고 글자로 본다(next-config-csp-portone.test.ts 와 같은 방식)
+  const configSrc = readFileSync(resolve(__dirname, "../../../next.config.ts"), "utf-8");
+
+  it.each(REMOVED)("%s — 글이 없고 옛 주소는 /blog 로 영구 이동한다", (slug) => {
+    expect(getPostBySlug(slug)).toBeUndefined();
+    expect(existsSync(resolve(blogDir, `${slug}.mdx`))).toBe(false);
+    const line = configSrc.split(/\r?\n/).find((l) => l.includes(`source: "/blog/${slug}"`)) ?? "";
+    expect(line.trim()).toBe(`{ source: "/blog/${slug}", destination: "/blog", permanent: true },`);
+  });
+
+  it("글 안의 /blog/ 링크는 모두 있는 글을 가리킨다", () => {
+    const files = readdirSync(blogDir).filter((f) => f.endsWith(".mdx"));
+    expect(files.map((f) => f.replace(".mdx", "")).sort()).toEqual(POSTS.map((p) => p.slug).sort());
+    const broken = files.flatMap((f) =>
+      [...readFileSync(resolve(blogDir, f), "utf-8").matchAll(/\]\(\/blog\/([a-z0-9-]+)/g)]
+        .filter((m) => !getPostBySlug(m[1]))
+        .map((m) => `${f} → ${m[1]}`),
+    );
+    expect(broken).toEqual([]);
   });
 });
 
 describe("blog/posts 메타데이터", () => {
-  it("POSTS — slug 가 모두 unique 하고 발행 글 27편 (전체)", () => {
-    expect(POSTS.length).toBe(27);
+  it("POSTS — slug 가 모두 unique 하고 발행 글 24편 (전체)", () => {
+    expect(POSTS.length).toBe(24);
     const slugs = POSTS.map((p) => p.slug);
-    expect(new Set(slugs).size).toBe(27);
+    expect(new Set(slugs).size).toBe(24);
     const publishedSlugs = POSTS.filter((p) => !p.draft).map((p) => p.slug).sort();
     expect(publishedSlugs).toEqual([
       "acquisition-tax-tool-guide",
-      "agent-verification-guide",
-      "asking-price-trend",
       "asking-vs-actual-price",
       "brokerage-area-tool-guide",
       "buy-timing-signals",
@@ -74,7 +101,6 @@ describe("blog/posts 메타데이터", () => {
       "property-tax-guide",
       "property-tax-tool-guide",
       "realestate-calculators",
-      "realtime-listing",
       "search-history-workflow",
       "transfer-tax-exemption-guide",
       "transfer-tax-guide",
@@ -82,12 +108,14 @@ describe("blog/posts 메타데이터", () => {
     ]);
   });
 
-  it("buy-timing-signals 메타 — 시세 분석 카테고리, 3 축 신호 키워드", () => {
+  it("buy-timing-signals 메타 — 시세 분석 카테고리, 거래 범위·건수·미분양 키워드 (예측 없음)", () => {
     const post = getPostBySlug("buy-timing-signals");
     expect(post).toBeDefined();
     expect(post?.draft).toBeUndefined();
     expect(post?.title).toContain("매수 타이밍");
-    expect(post?.description).toMatch(/시세 추이|거래량|미분양률/);
+    expect(post?.description).toMatch(/거래 건수/);
+    expect(post?.description).toMatch(/미분양/);
+    expect(post?.description).not.toMatch(/반등|저점|회복/);
     expect(post?.category).toBe("시세 분석");
   });
 
@@ -145,12 +173,14 @@ describe("blog/posts 메타데이터", () => {
     expect(post?.category).toBe("세금");
   });
 
-  it("compare-workflow 메타 — 도구 활용 카테고리, /compare 24행 키워드", () => {
+  it("compare-workflow 메타 — 도구 활용 카테고리, 17줄 비교표 키워드", () => {
     const post = getPostBySlug("compare-workflow");
     expect(post).toBeDefined();
     expect(post?.draft).toBeUndefined();
-    expect(post?.title).toContain("24행");
-    expect(post?.description).toMatch(/평당가|차트|엑셀|5분/);
+    expect(post?.title).toContain("17줄");
+    expect(post?.description).toMatch(/실거래가 범위/);
+    expect(post?.description).toMatch(/엑셀/);
+    expect(post?.description).not.toMatch(/평당가|매물|24행/);
     expect(post?.category).toBe("도구 활용");
   });
 
@@ -172,21 +202,13 @@ describe("blog/posts 메타데이터", () => {
     expect(post?.category).toBe("도구 활용");
   });
 
-  it("asking-price-trend 메타 — 시세 분석 카테고리, 호가 변동 추이 키워드", () => {
-    const post = getPostBySlug("asking-price-trend");
-    expect(post).toBeDefined();
-    expect(post?.draft).toBeUndefined();
-    expect(post?.title).toContain("호가 변동");
-    expect(post?.description).toMatch(/가격 변동 이력|화살표|협상|매도자/);
-    expect(post?.category).toBe("시세 분석");
-  });
-
-  it("asking-vs-actual-price 메타 — 시세 분석 카테고리, 호가 vs 실거래가 키워드", () => {
+  it("asking-vs-actual-price 메타 — 시세 분석 카테고리, 호가·실거래가 키워드 (협상 약속 없음)", () => {
     const post = getPostBySlug("asking-vs-actual-price");
     expect(post).toBeDefined();
     expect(post?.draft).toBeUndefined();
     expect(post?.title).toContain("호가");
-    expect(post?.description).toMatch(/실거래가|격차|협상|공공데이터/);
+    expect(post?.description).toMatch(/실거래가/);
+    expect(`${post?.title} ${post?.description}`).not.toMatch(/협상|절약/);
     expect(post?.category).toBe("시세 분석");
   });
 
@@ -253,15 +275,6 @@ describe("blog/posts 메타데이터", () => {
     expect(post?.date).toBe("2026-05-17");
   });
 
-  it("agent-verification-guide 메타 — 도구 활용 카테고리, 인증 워크플로 키워드", () => {
-    const post = getPostBySlug("agent-verification-guide");
-    expect(post).toBeDefined();
-    expect(post?.draft).toBeUndefined();
-    expect(post?.title).toContain("공인중개사 인증");
-    expect(post?.description).toMatch(/사업자등록|자격증|JPG|결과 4가지|전문가/);
-    expect(post?.category).toBe("도구 활용");
-  });
-
   it("search-history-workflow 메타 — 도구 활용 카테고리, 검색 기록 키워드", () => {
     const post = getPostBySlug("search-history-workflow");
     expect(post).toBeDefined();
@@ -276,7 +289,9 @@ describe("blog/posts 메타데이터", () => {
     expect(post).toBeDefined();
     expect(post?.draft).toBeUndefined();
     expect(post?.title).toContain("인쇄·엑셀");
-    expect(post?.description).toMatch(/단지비교|미분양|인쇄|수식 인젝션/);
+    expect(post?.description).toMatch(/단지 비교/);
+    expect(post?.description).toMatch(/미분양/);
+    expect(post?.description).not.toMatch(/매물/);
     expect(post?.category).toBe("도구 활용");
   });
 

@@ -8,14 +8,12 @@ import logging
 
 from db.models import Complex as ComplexModel
 from db.models import ComplexPyeongDetail
+from formatters.price_core import HEAT_FUEL_MAP, HEAT_METHOD_MAP
 from services.naver_call_counter import record_call
 from shared.naver_api import NaverEstateAPI
 from utils import safe_float, safe_int, utcnow
 
 logger = logging.getLogger(__name__)
-
-HEAT_METHOD_MAP = {"HT001": "중앙난방", "HT002": "개별난방", "HT003": "지역난방"}
-HEAT_FUEL_MAP = {"HF001": "도시가스", "HF002": "LPG", "HF003": "석유", "HF004": "전기"}
 
 # shared/naver_api.py `_request_with_retry` 가 재시도를 다 쓸 때까지 429 를 받았을 때만
 # 돌려주는 문구(401/403·다른 상태·예외는 마지막 시도에서 다른 문구로 return 한다).

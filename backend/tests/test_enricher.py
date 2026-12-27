@@ -5,6 +5,8 @@ enrich_complex_detail 검증 — 단지 상세 정보 보강.
 
 from unittest.mock import patch
 
+import pytest
+
 from db.models import Complex as ComplexModel
 from db.models import ComplexPyeongDetail
 from services.upsert import upsert_complex_from_search
@@ -26,7 +28,7 @@ def _make_detail_response(**overrides):
     """네이버 단지 상세 API 응답 형식 데이터"""
     resp = {
         "complexDetail": {
-            "heatMethodTypeCode": "HT002",
+            "heatMethodTypeCode": "HT001",
             "heatMethodTypeName": "개별난방",
             "heatFuelTypeCode": "HF001",
             "parkingPossibleCount": "500",
@@ -99,6 +101,28 @@ class TestEnrichComplexDetail:
         assert pyeong.room_count == 3
         assert pyeong.bathroom_count == 2
         assert pyeong.floor_plan_url == "https://landthumb-phinf.pstatic.net/test/floorplan.jpg"
+
+    @pytest.mark.parametrize(("method", "fuel", "stored", "stored_fuel"), [
+        ("HT001", "HF001", "개별난방 (도시가스)", "도시가스"),
+        ("HT002", "HF001", "중앙난방 (도시가스)", "도시가스"),
+        ("HT003", None, "개별냉난방", None),
+        # HF002 = 지역난방 단지의 연료 — 이름을 확인 못 해 비운다. 옛 표처럼 LPG 로 적으면 거짓이다
+        (None, "HF002", None, None),
+        ("HT001", "HF002", "개별난방", None),
+    ])
+    @patch("services.enricher.NaverEstateAPI")
+    def test_heat_code_names(self, mock_api, db, method, fuel, stored, stored_fuel):
+        """난방 코드 이름 — 옛 표는 개별·중앙이 뒤바뀌고 지역난방 단지를 LPG 로 적었다(세션 583 실측)."""
+        upsert_complex_from_search(db, _make_complex_data())
+        detail = _make_detail_response()
+        detail["complexDetail"].pop("heatMethodTypeName")
+        detail["complexDetail"].update({"heatMethodTypeCode": method, "heatFuelTypeCode": fuel})
+        mock_api.get_complex_detail.return_value = detail
+
+        from services.enricher import enrich_complex_detail
+        assert enrich_complex_detail(db, "99999") is True
+        cpx = db.query(ComplexModel).filter(ComplexModel.complex_no == "99999").first()
+        assert (cpx.heat_method_type, cpx.heat_fuel_type) == (stored, stored_fuel)
 
     @patch("services.enricher.NaverEstateAPI")
     def test_api_failure_no_crash(self, mock_api, db):

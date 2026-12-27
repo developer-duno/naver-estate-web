@@ -55,11 +55,13 @@ from __future__ import annotations
 
 import argparse
 import ast
+import http.client
 import io
 import json
 import re
 import subprocess
 import sys
+import time
 import tokenize
 import urllib.request
 from dataclasses import asdict, dataclass
@@ -72,6 +74,7 @@ MODEL_FILES = ("backend/db/models.py", "backend/db/mb_models.py")
 SELF_FILE = "backend/scripts/audit_shared_db_ownership.py"
 MIGRATIONS_DIR = "backend/db/migrations/"
 FORMAT_CHANGED = "정본 형식이 바뀜 — 가드를 맞추기 전까지 backend/.ownership-guard-off 파일로 끔"
+FETCH_WAITS = (5, 20)  # 초 — 워크플로 제한 5분 안
 FETCH_FAILED = "정본을 받지 못함 — 잠시 뒤 재실행(GitHub/raw 장애). 계속 실패하면 backend/.ownership-guard-off 로 끔"
 ALLOW_HEAD_LINES = 30
 WATCHED_OWNERS = ("mibunyang", "shared")
@@ -121,15 +124,29 @@ class Finding:
 # ── 정본 ────────────────────────────────────────────────────────────
 
 
+def _download_registry() -> str:
+    """정본을 내려받는다. 5xx·429·연결 실패는 쉬었다 다시(하루에 503 두 번 — 세션 582), 404 같은 확정 답은 바로 올린다."""
+    for wait in (*FETCH_WAITS, None):
+        try:
+            with urllib.request.urlopen(REGISTRY_URL, timeout=10) as resp:
+                return resp.read().decode("utf-8")
+        except (OSError, http.client.HTTPException) as e:  # 뒤쪽 = 본문이 중간에 잘림
+            code = getattr(e, "code", None)
+            if wait is None or (code is not None and code != 429 and code < 500):
+                raise
+            print(f"정본 받기 실패({e}) — {wait}초 뒤 다시", file=sys.stderr)
+            time.sleep(wait)
+    raise AssertionError("여기는 오지 않는다")
+
+
 def load_registry(path: str | None) -> dict:
     """정본을 읽어 형식을 확인한다. 실패하면 RegistryError(조용히 통과 금지)."""
     try:
         if path:
             raw = Path(path).read_text(encoding="utf-8")
         else:
-            with urllib.request.urlopen(REGISTRY_URL, timeout=30) as resp:
-                raw = resp.read().decode("utf-8")
-    except (OSError, ValueError) as e:
+            raw = _download_registry()
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise RegistryFetchError(str(e)) from e
     try:
         reg = json.loads(raw)

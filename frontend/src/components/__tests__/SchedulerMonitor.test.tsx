@@ -118,6 +118,14 @@ describe("SchedulerMonitor 컴포넌트", () => {
     });
   });
 
+  it("다른 컴퓨터가 돌리는 일은 「꺼짐」이 아니라 「맥미니가 맡음」(B92)", async () => {
+    const jobs = MOCK_RESPONSE.jobs.map((j) => ({ ...j, enabled: false, elsewhere: j.scheduler_job_id !== "collect_childcare" }));
+    mockGetStatus.mockResolvedValue({ ...MOCK_RESPONSE, jobs });
+    renderWithProvider();
+    await waitFor(() => expect(screen.getAllByText("맥미니가 맡음")).toHaveLength(jobs.length - 1));
+    expect(screen.getAllByText("꺼짐")).toHaveLength(1);
+  });
+
   /** 상태 뱃지는 영문 원문(completed/failed)이 아니라 JOB_STATUS_STYLES 한글 라벨로 표시 */
   it("상태 뱃지가 한글 라벨(완료/실패)로 표시된다", async () => {
     mockGetStatus.mockResolvedValueOnce(MOCK_RESPONSE);

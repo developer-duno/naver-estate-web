@@ -108,6 +108,8 @@ export interface SchedulerJobStatus {
   name: string;
   schedule: string;
   enabled: boolean;
+  /** 이 서버는 예약을 껐고 다른 컴퓨터(맥미니)가 돌리는 일 — 옛 백엔드는 안 보낸다(그땐 「꺼짐」) */
+  elsewhere?: boolean;
   last_run: SchedulerLastRun | null;
   next_run_at?: string;
   stats_24h: { runs: number; failures: number };

@@ -268,7 +268,10 @@ def get_scheduler_status(
             enabled = enabled and os.getenv(extra_key, extra_default).lower() == "true"
         if meta.get("env_present"):
             enabled = enabled and bool(os.getenv(meta["env_present"], "").strip())
-        enabled = enabled and scheduler_on and (naver_on or job_id not in NAVER_JOB_IDS)
+        enabled = enabled and (naver_on or job_id not in NAVER_JOB_IDS)
+        # 이 컴퓨터는 예약을 껐지만(SCHEDULER_ENABLED=false) 다른 컴퓨터(맥미니)가 돌리는 일 — 스위치는 이 컴퓨터 설정으로 본다(B92 ②)
+        elsewhere = enabled and not scheduler_on
+        enabled = enabled and scheduler_on
 
         # 마지막 실행 정보
         last = latest_map.get(job_id)
@@ -315,6 +318,7 @@ def get_scheduler_status(
             "name": name_text,
             "schedule": schedule_text,
             "enabled": enabled,
+            "elsewhere": elsewhere,
             "last_run": last_run,
             "next_run_at": next_run_at,
             "stats_24h": stats_24h.get(job_id, {"runs": 0, "failures": 0}),

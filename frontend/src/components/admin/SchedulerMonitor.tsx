@@ -180,7 +180,9 @@ function JobRow({
           <div>
             <span className="text-gray-800">{job.name}</span>
             {!job.enabled && (
-              <span className="ml-1 text-[10px] text-gray-400 border border-gray-200 rounded px-1">꺼짐</span>
+              <span className="ml-1 text-[10px] text-gray-400 border border-gray-200 rounded px-1 whitespace-nowrap">
+                {job.elsewhere ? "맥미니가 맡음" : "꺼짐"}
+              </span>
             )}
           </div>
           {/* 폰(sm 미만)에서는 주기·다음 실행 칸이 숨으므로 이름 아래 한 줄로 보인다. sm 이상은 숨김 */}

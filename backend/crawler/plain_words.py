@@ -436,6 +436,11 @@ ACTION_WORDS: dict[str, str] = {
         "→ 작업이 멈춘 채로 있어요. 손님 화면은 그대로 보입니다.\n"
         "   서버를 다시 켜야 할 수 있으니 아침에 Claude 에게 알려주세요."
     ),
+    # 새 소식 받기는 이 서버가 아니라 다른 컴퓨터(맥미니)의 예약으로 돈다 — "서버를 다시 켜야" 는 거짓이다(세션 582).
+    "policy_news_stale": (
+        "→ 소식 받기가 멈춘 채로 있어요. 손님 화면은 그대로 보입니다.\n"
+        "   소식을 받는 컴퓨터(맥미니)를 봐야 할 수 있으니 아침에 Claude 에게 알려주세요."
+    ),
     "freshness": (
         "→ 손님 화면은 그대로 보이지만 자료가 오래됐어요.\n"
         "   하루가 지나도 그대로면 Claude 에게 알려주세요."
@@ -497,6 +502,8 @@ def action_words_for_job_type(kind: str, job_type=None) -> str:
     if job_type and str(job_type) in _BILLING_JOB_TYPES:
         if kind in ("crawl_failed", "crawl_failed_burst", "crawl_stale"):
             return ACTION_WORDS["billing_failed"]
+    if kind == "crawl_stale" and job_type == "policy_news":
+        return ACTION_WORDS["policy_news_stale"]
     return action_words(kind)
 
 

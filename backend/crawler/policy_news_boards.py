@@ -42,6 +42,7 @@ class Board:
     item: re.Pattern
     view_url: str
     max_pages: int = MAX_PAGES
+    pinned: re.Pattern | None = None    # 맨 위에 붙여 둔 글이 놓이는 구역 — 화면 코드로 알 수 있는 곳만 적는다
 
 
 BOARDS: tuple[Board, ...] = (
@@ -66,7 +67,9 @@ BOARDS: tuple[Board, ...] = (
           "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardList.do?bbsId=BBSMSTR_000000000008&pageIndex={p}",
           re.compile(r'<a href="/frt/bbs/type010/commonSelectBoardArticle[^"]*nttId=(\d+)"[^>]*>(.*?)</a>', re.S),
           "https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do"
-          "?bbsId=BBSMSTR_000000000008&nttId={i}"),
+          "?bbsId=BBSMSTR_000000000008&nttId={i}",
+          # 2026-12-27 실측 — 이 구역이 비어 있어도 표시는 늘 있다. 나머지 여섯 곳은 고정 글 표시를 못 찾았다
+          pinned=re.compile(r"<!-- Top공지게시물 -->.*?<!-- //Top공지게시물 -->", re.S)),
     Board("mofe", "재정경제부", "재정경제부 보도자료",
           "https://mofe.go.kr/nw/nes/nesdta.do?bbsId=MOSFBBS_000000000028&menuNo=4010100&pageIndex={p}",
           re.compile(r"<a[^>]*(MOSF_\d+)[^>]*>(.*?)</a>", re.S),
@@ -92,6 +95,7 @@ class Post:
     notice_no: str | None = None
     area: str | None = None
     period: str | None = None   # 「언제부터」 — 저장하지 않고 이번 회차 알림에만 쓴다
+    pinned: bool = False        # 고정 구역에만 있는 글 — 목록이 멈췄는지 볼 때 뺀다
 
 
 class BoardError(Exception):
@@ -116,11 +120,17 @@ class Fetcher:
         self.count += 1
         try:
             resp = self._get_within(url)
+        except BoardError:
+            raise
         except requests.Timeout:
             raise BoardError("답이 늦음") from None
         except requests.RequestException as e:
             logger.info("[policy_news] 연결 실패 %s — %s", urlsplit(url).netloc, type(e).__name__)
             raise BoardError("연결 안 됨") from None
+        except Exception as e:
+            # 깨진 넘김 주소는 requests 밖의 예외(ValueError 등)로 난다 — 한 곳의 이상한 답이 회차 전체를 멈추지 않게
+            logger.warning("[policy_news] 이상한 답 %s", urlsplit(url).netloc, exc_info=True)
+            raise BoardError("답의 모양이 이상함") from e
         if resp.status_code != 200:
             raise BoardError(f"응답 번호 {resp.status_code}")
         return resp.content.decode("utf-8", "replace"), resp.url
@@ -163,19 +173,24 @@ def parse_list(board: Board, body: str) -> list[Post]:
     """목록 한 쪽 → 글들. 게시일은 그 글의 링크 뒤, 다음 글의 링크 앞에서 찾는다."""
     out: dict[str, Post] = {}
     found = list(board.item.finditer(body))
+    top = board.pinned.search(body) if board.pinned else None
     for n, m in enumerate(found):
         number, title = m[1], _text(m[2])
         end = next((x.start() for x in found[n + 1:] if x[1] != number), m.end() + 6000)
         # 첨부 파일 이름(링크)에 적힌 날짜를 게시일로 읽지 않게 링크를 걷어 낸 뒤 찾는다
         day = _DAY.search(_text(_LINKS.sub(" ", body[m.end():min(end, m.end() + 6000)])))
         post_id = f"{board.key}-{number}"
+        pinned = top is not None and top.start() < m.start() < top.end()
+        if post_id in out and not pinned:
+            out[post_id].pinned = False         # 아래 보통 목록에도 있는 글이다
         if post_id in out or len(title) < 5 or not day:
             continue
         try:
             published = date(int(day[1]), int(day[2]), int(day[3]))
         except ValueError:
             continue
-        out[post_id] = Post(post_id, board.key, board.agency, title, published, board.view_url.format(i=number))
+        out[post_id] = Post(post_id, board.key, board.agency, title, published, board.view_url.format(i=number),
+                            pinned=pinned)
     return list(out.values())
 
 
@@ -187,6 +202,7 @@ def fetch_board(
     멈추는 곳 = 그 쪽의 가장 새 글이 cutoff 보다 오래됨 · max_pages. 「이미 아는 글만 나온 쪽」에서는 멈추지 않는다 —
     목록은 올라온 차례가 아니라 날짜순이라 같은 날 늦게 올라온 글이 뒤쪽에 끼어든다(세션 582 검사).
     첫 쪽의 가장 새 글이 STALE_DAYS 보다 묵었으면 멈춘 게시판이라 실패로 친다.
+    고정 글은 두 판정에서 뺀다(새 날짜의 고정 글 하나가 멈춘 목록을 가리지 않게).
     도중에 못 받으면 그때까지 받은 글과 사유를 함께 돌려준다.
     """
     posts: dict[str, Post] = {}
@@ -203,7 +219,7 @@ def fetch_board(
             return [p for p in posts.values() if p.published_on >= cutoff], str(e), False
         for p in found:
             posts.setdefault(p.id, p)
-        newest = max(p.published_on for p in found)
+        newest = max(p.published_on for p in [p for p in found if not p.pinned] or found)
         if page == 1 and (age := (today - newest).days) > STALE_DAYS:
             kept = [p for p in posts.values() if p.published_on >= cutoff]
             return kept, f"가장 새 글이 {age}일 전 것이라 목록이 멈춘 듯함", False
@@ -271,6 +287,11 @@ _DATE = r"(20\d\d)년\s*(\d{1,2})월\s*(\d{1,2})일"
 _PERIOD = re.compile(r"지정\s*기간[^:：]{0,10}[:：]\s*" + _DATE + r"\s*부터\s*" + _DATE + r"\s*까지")
 _AREA_MAX = 60
 _VIEWER_TRIES = 2
+
+
+def wants_area(title: str) -> bool:
+    """제목으로 보아 지역 표가 있을 공고인가."""
+    return bool(_AREA_TITLE.search(title))
 
 
 def parse_notice_no(body: str) -> str | None:
@@ -387,7 +408,7 @@ def _read_notice(fetcher: Fetcher, post: Post) -> None:
         logger.info("[policy_news] 공지 상세 못 받음 %s — %s", post.id, e)
         return
     post.notice_no = parse_notice_no(body)
-    if not _AREA_TITLE.search(post.title):
+    if not wants_area(post.title):
         return
     numbers = [n for n, title in _VIEWER.findall(body) if "공고" in title and "조서" not in title]
     for num in numbers[:_VIEWER_TRIES]:

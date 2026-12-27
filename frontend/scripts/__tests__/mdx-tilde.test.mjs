@@ -9,11 +9,13 @@ import { describe, expect, it } from "vitest";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const BLOG = path.join(ROOT, "src/content/blog");
 
-/** 설정 파일의 `["remark-gfm", { … }]` 에서 singleTilde 값을 읽는다(없으면 라이브러리 기본값 true). */
+/** 설정 파일에서 주석을 뺀 뒤 singleTilde 값을 읽는다(없으면 라이브러리 기본값 true). 플러그인은 한 번만 적혀 있어야 한다. */
 function gfmOptions() {
-  const found = readFileSync(path.join(ROOT, "next.config.ts"), "utf8").match(/\["remark-gfm",\s*(\{[^}]*\})\]/);
-  expect(found, "next.config.ts 에서 remark-gfm 설정을 못 찾음").not.toBeNull();
-  return { singleTilde: !/singleTilde:\s*false/.test(found[1]) };
+  const config = readFileSync(path.join(ROOT, "next.config.ts"), "utf8")
+    .replace(/^\s*\/\/.*$/gm, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "");
+  expect(config.match(/remark-gfm/g), "next.config.ts 의 remark-gfm 은 한 번만").toHaveLength(1);
+  return { singleTilde: !/\[\s*"remark-gfm",\s*\{\s*singleTilde:\s*false\s*,?\s*\}\s*,?\s*\]/.test(config) };
 }
 
 async function hasStrike(source, options) {

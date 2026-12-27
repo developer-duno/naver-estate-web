@@ -226,6 +226,26 @@ def test_못_받음은_우리말_사유로_던진다(result, words):
         Fetcher(_Session(result), pause=0).get("https://example.go.kr/")
 
 
+def test_깨진_넘김_주소도_그_게시판만_못_받은_것이다():
+    """진짜 requests 가 「http://[깨짐」 으로 넘기라는 답을 받으면 requests 밖의 예외(ValueError)를 낸다."""
+    class Broken(requests.adapters.BaseAdapter):
+        def send(self, request, **kw):
+            r = requests.Response()
+            r.status_code, r._content, r._content_consumed = 302, b"", True
+            r.headers["Location"], r.url, r.request = "http://[broken", request.url, request
+            return r
+
+        def close(self):
+            pass
+
+    session = requests.Session()
+    session.mount("https://", Broken())
+    with pytest.raises(ValueError):
+        session.get("https://example.go.kr/")
+    with pytest.raises(BoardError, match="답의 모양이 이상함"):
+        Fetcher(session, pause=0).get("https://example.go.kr/")
+
+
 def test_조금씩_흘려_보내는_답은_전체_시간에서_끊는다():
     release = threading.Event()
 
@@ -397,6 +417,33 @@ def test_첫_쪽의_가장_새_글이_14일_넘게_묵으면_실패다(days, ago
     got = collect_posts(Old(), TODAY, days)
     expected = [("국토교통부 보도자료", "가장 새 글이 15일 전 것이라 목록이 멈춘 듯함")] if stale else []
     assert got.failures == expected
+
+
+def mois_page(pinned: list[tuple[int, int]], rest: list[tuple[int, int]]) -> str:
+    """행정안전부 목록 — 고정 구역 표시는 2026-12-27 실제 화면 그대로. (번호, 며칠 전) 목록 둘."""
+    top, low = ("".join(_ROWS["mois"].format(i=i, t="지방세 안내 말씀", d=TODAY - timedelta(days=a)) for i, a in rows)
+                for rows in (pinned, rest))
+    return f"<!-- Top공지게시물 -->{top}<!-- //Top공지게시물 --><!-- 일반게시물 -->{low}"
+
+
+@pytest.mark.parametrize(("pinned", "rest", "stale"), [
+    ([(1, 0)], [(2, 15), (3, 16)], True),       # 새 고정 글이 멈춘 목록을 가리지 못한다
+    ([(1, 400)], [(2, 0), (3, 16)], False),     # 묵은 고정 글이 맨 위여도 정상
+    ([(1, 0)], [(1, 0), (3, 16)], False),       # 고정 글이 보통 목록에도 있으면 새 글로 센다
+    ([(1, 0)], [], False),                      # 고정 글뿐이면 그것으로라도 본다
+])
+def test_목록이_멈췄는지는_고정_글을_빼고_본다(pinned, rest, stale):
+    f = PagedFetcher({1: mois_page(pinned, rest), 2: mois_page([], [(9, 60)])})
+    posts, error, _ = fetch_board(f, _BY_KEY["mois"], TODAY, CUTOFF, 6)
+    assert error == ("가장 새 글이 15일 전 것이라 목록이 멈춘 듯함" if stale else None)
+    if pinned[0][1] == 0:
+        assert posts[0].id == "mois-1"          # 고정 글도 글로는 담는다
+
+
+def test_고정_표시를_모르는_게시판도_묵은_글이_맨_위라고_실패는_아니다():
+    f = PagedFetcher({1: day_page(10, 400, 0, 1), 2: day_page(20, 60)})
+    posts, error, _ = fetch_board(f, PRESS, TODAY, CUTOFF, 6)
+    assert ([p.id for p in posts], error) == (["molit-press-11", "molit-press-12"], None)
 
 
 def test_제목의_NUL_은_지운다():

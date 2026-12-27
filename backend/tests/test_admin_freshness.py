@@ -352,6 +352,19 @@ def test_policy_news_counts_only_its_own_completed_runs(client, db):
     assert (item["status"], item["count"]) == ("red", 7), item
 
 
+def test_policy_news_cancelled_or_running_is_not_a_good_run(client, db):
+    """취소된 회차·도는 중인 회차만 있으면 아직 한 번도 정상으로 안 끝난 것이다 — 알 수 없음, 처리 0건."""
+    _make_admin(db)
+    running = _policy_job("running", timedelta(minutes=1), processed=5)
+    running.completed_at = None
+    db.add_all([_policy_job("cancelled", timedelta(hours=1), processed=4), running])
+    db.commit()
+
+    res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
+    item = _get_item(res.json()["items"], "policy_news")
+    assert (item["status"], item["last_updated"], item["count"]) == ("unknown", None, 0), item
+
+
 def test_complex_metric_fresh_green(client, db):
     """단지 가치지표 최신 완료가 1시간 전이면 green(36시간 주기, 0.028×)."""
     _make_admin(db)

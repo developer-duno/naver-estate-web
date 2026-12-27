@@ -39,6 +39,7 @@ from crawler.env_common import _complete_job, _fail_job, _record_job
 from crawler.kapt_api import (
     INDIVIDUAL_COST_OPS,
     KaptApiError,
+    _is_blank_item,
     cost_calls_made,
     fetch_apt_basis_info,
     fetch_apt_list_page,
@@ -411,6 +412,42 @@ def household_from_basis(basis: dict) -> int | None:
         return None
     ho_count = _count_over_one(basis.get("hoCnt"))
     return household if ho_count is None else min(household, ho_count)
+
+
+# kapt_complex_map 칸 ← 기본정보(getAphusBassInfoV5) 글자 칸 (V079)
+_BASIS_TEXT_COLUMNS = {
+    "builder": "kaptBcompany",
+    "office_tel": "kaptTel",
+    "heat_type": "codeHeatNm",
+    "road_address": "doroJuso",
+}
+
+
+def _basis_text(raw) -> str | None:
+    """글자 칸 하나 — 앞뒤 공백을 뺀 원문. 빈 글자·"-"·"0"·글자가 아닌 값은 None."""
+    text = raw.strip() if isinstance(raw, str) else ""
+    return None if text in ("", "-", "0") else text
+
+
+def _basis_floor(raw) -> int | None:
+    """층수 칸 — 1~200 정수(글자 "27"·27.0 포함)만, 아니면 None(국내 가장 높은 건물이 123층)."""
+    try:
+        floor = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return int(floor) if 1 <= floor <= 200 and floor.is_integer() else None
+
+
+def basis_extra_columns(basis: dict | None) -> dict:
+    """기본정보 응답에서 시공사·관리사무소 전화·난방·도로명 주소·최고층을 뽑는다 (V079, 세션 583).
+
+    값이 없어도 다섯 칸을 **늘 전부** 돌려준다 — 저장(upsert)이 넘긴 칸만 덮으므로, 칸을 빼면
+    짝이 바뀐 단지에 옛 단지의 값이 남는다.
+    """
+    basis = basis or {}
+    columns = {col: _basis_text(basis.get(key)) for col, key in _BASIS_TEXT_COLUMNS.items()}
+    columns["top_floor"] = _basis_floor(basis.get("kaptTopFloor"))
+    return columns
 
 
 def household_within_tolerance(ours: int | None, theirs: int | None) -> bool | None:
@@ -857,6 +894,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
             KaptComplexMap.complex_no, KaptComplexMap.kapt_code, KaptComplexMap.kapt_name
         ).all()
         linked_before = len(links_before)
+        code_before = {link.complex_no: link.kapt_code for link in links_before}
         # 대상 조회의 트랜잭션을 여기서 닫는다 — 이 뒤로는 기본정보 호출 동안 트랜잭션을 쥐지 않고,
         # 단지 하나를 저장할 때마다 짧게 열고 닫는다(세션 456: 회차 내내 complexes 잠금이 이어졌다).
         db.commit()
@@ -906,7 +944,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
         # ── pass 2: 생존자만 basis 보강 → 세대수 재게이트 → 저장 ──
         matched = 0
         # 기본정보 받기가 실패한 단지 — 기존 행을 덮어쓰지도, 새로 저장하지도, 정리로
-        # 지우지도 않는다(세션 426). "응답은 왔는데 item 없음"(None)은 여기 들지 않는다.
+        # 지우지도 않는다(세션 426). "응답은 왔는데 빈 답"은 같은 짝일 때만 든다(세션 583).
         basis_failed: set[str] = set()
         # 실패한 시도의 K-apt 코드 — 역방향 경합에서 진 기존 짝(W→K)도 정리에서 지킨다.
         basis_failed_codes: set[str] = set()
@@ -915,7 +953,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
         save_failed: set[str] = set()
         save_failed_codes: set[str] = set()
         for index, (cpx, cand, ratio) in enumerate(survivors):
-            # 확정분만 기본정보 보강. 응답이 와서 item 이 없으면(None) 매칭 자체는 저장한다.
+            # 확정분만 기본정보 보강. 새 짝인데 응답이 비면(None) 매칭 자체는 저장한다.
             corridor, household = None, None
             try:
                 basis = fetch_apt_basis_info(cand["kaptCode"])
@@ -939,6 +977,13 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
                     "[kapt_match] 기본정보 받기 실패 — 단지 %s kaptCode=%s 기존 연결 유지 (%s)",
                     cpx.complex_no, cand["kaptCode"], exc,
                 )
+                continue
+            if (not basis or _is_blank_item(basis)) and code_before.get(cpx.complex_no) == cand["kaptCode"]:
+                # 같은 짝인데 답이 통째로 비었다 — 단지가 바뀐 게 아니라 정부 답이 빈 것이다.
+                # 받기 실패처럼 기존 행을 그대로 둔다(덮으면 멀쩡한 전화·시공사·복도유형이 지워진다 · 세션 583).
+                # 코드(basis_failed_codes)는 넣지 않는다 — 같은 코드를 쥔 옛 중복 행까지 지켜져 두 단지가 한 전화를 보인다.
+                basis_failed.add(cpx.complex_no)
+                logger.info("[kapt_match] 기본정보가 빈 답 — 단지 %s kaptCode=%s 기존 값 유지", cpx.complex_no, cand["kaptCode"])
                 continue
             if basis:
                 corridor = basis.get("codeHallNm")
@@ -1004,6 +1049,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
                         "match_score": round(ratio, 4),
                         "corridor_type": corridor,
                         "kapt_household_count": household,
+                        **basis_extra_columns(basis),
                         "matched_at": utcnow(),
                     },
                     "complex_no",

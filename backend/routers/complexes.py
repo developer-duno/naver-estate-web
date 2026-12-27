@@ -471,8 +471,9 @@ def get_complex_neighborhood(
     return result
 
 
-# K-apt 관리비 캐시 — 월 1회 갱신이라 오래 캐시 가능 (12시간, official-prices 답습)
-_kapt_cost_cache = TTLCache(ttl=43200, max_size=1000)
+# K-apt 관리비 캐시 — 1시간. 관리사무소 전화가 실리므로(세션 583) 짝이 바뀐 뒤 옛 단지 번호가 오래 나가지 않게
+# 옛 12시간에서 줄였다(회차가 서버 밖 프로세스에서 돌 수도 있어 "회차 끝에 비우기" 대신 시간으로 막는다).
+_kapt_cost_cache = TTLCache(ttl=3600, max_size=1000)
 
 
 @router.get("/{complex_no}/kapt")

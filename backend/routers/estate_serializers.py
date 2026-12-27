@@ -192,6 +192,12 @@ def kapt_cost_to_dict(cost, mapping) -> dict:
         "kapt_code": mapping.kapt_code,
         "kapt_name": mapping.kapt_name,
         "corridor_type": mapping.corridor_type,
+        # K-apt 기본정보 다섯 칸(V079) — 정부 자료라 비로그인에도 나간다
+        "builder": mapping.builder,
+        "office_tel": mapping.office_tel,
+        "heat_type": mapping.heat_type,
+        "road_address": mapping.road_address,
+        "top_floor": mapping.top_floor,
         "cost_month": cost.cost_month if cost else None,
         "common_cost": cost.common_cost if cost else None,
         "individual_cost": cost.individual_cost if cost else None,

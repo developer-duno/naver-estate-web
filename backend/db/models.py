@@ -542,6 +542,7 @@ class KaptComplexMap(Base):
     match_score 는 이름 유사도(difflib ratio 0~1)로, 매칭 근거를 남겨 사후
     감사·임계 조정에 쓴다. corridor_type·kapt_household_count 는 매칭 확정 후
     getAphusBassInfoV5 로 채운다(복도유형은 관리비 수준을 좌우하는 설명 변수).
+    builder~top_floor 다섯 칸(V079)도 같은 응답에서 온다 — 네이버 재료가 아니다.
     """
     __tablename__ = "kapt_complex_map"
     __table_args__ = (
@@ -556,6 +557,12 @@ class KaptComplexMap(Base):
     match_score: Mapped[float | None] = mapped_column(Float)
     corridor_type: Mapped[str | None] = mapped_column(Text)
     kapt_household_count: Mapped[int | None] = mapped_column(Integer)
+    # V079: K-apt 기본정보의 시공사·관리사무소 전화·난방 방식·도로명 주소·최고층(세션 583).
+    builder: Mapped[str | None] = mapped_column(Text)
+    office_tel: Mapped[str | None] = mapped_column(Text)
+    heat_type: Mapped[str | None] = mapped_column(Text)
+    road_address: Mapped[str | None] = mapped_column(Text)
+    top_floor: Mapped[int | None] = mapped_column(Integer)
     matched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # V068: 관리비 후보월이 전부 미공개로 확인된 마지막 시각(UTC). 수집 성공 시 NULL.
     # 7일 안·같은 달이면 관리비 수집이 그 단지를 건너뛴다(세션 426).

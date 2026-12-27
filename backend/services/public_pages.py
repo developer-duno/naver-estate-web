@@ -372,7 +372,8 @@ def _nearby(db: Session, cpx, region: bool) -> tuple[list[dict], str | None, int
 
 
 def _rep_area_key(db: Session, cpx) -> int | None:
-    """요약 기본 면적 — 화면 defaultArea(frontend/src/components/complex/consumer/ConsumerComplexView.tsx) 와 같은 규칙.
+    """요약 기본 면적 — 화면 defaultArea(frontend/src/components/complex/consumer/ConsumerComplexView.tsx) 와 같은 규칙
+    (6개월 범위가 하나도 없을 때는 화면만 요약의 2년 거래 면적을 먼저 고른다 — 세션 584).
 
     대표 면적(rep_area_m2)에 최근 6개월 범위가 있으면 그것 → 범위 있는 면적 중 면적 목록 순서(대표 먼저 → 6개월 거래 수
     많은 순 → 작은 면적, summarize_area_prices 와 같은 정렬) 첫 면적 → 대표 면적 → 평형표 첫 면적(작은 순) → None.

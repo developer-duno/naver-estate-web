@@ -21,6 +21,8 @@ interface Props {
   regionLabel: string | null | undefined;
   /** 선택 면적의 2년 범위(B1 two_year) — 6개월 범위가 없을 때 집값 칩(결정 12) */
   twoYear?: { min: number; max: number } | null;
+  /** 2년 기록 답을 받았나 — 받는 중이거나 못 받았으면 「거래가 없어」라고 하지 않는다 */
+  twoYearReady?: boolean;
   /** 공시가격(만원) — 직접 입력 단계의 참고 글자만(값으로 채우지 않는다) */
   officialManwon?: number | null;
   /** 집값 단계에 쓰는 자료를 불러오지 못했으면 다시 시도(보완 A-4) */
@@ -118,7 +120,7 @@ export function loanHeadline(r: SecondLienResult | null, own: boolean): { label:
  * (조건부 렌더가 아니라서 접어도 입력값이 남고 큰 줄은 지금 입력을 따라간다).
  */
 export default function LoanEstimateSection({
-  areaPrices, selected, onSelect, zone, sido, regionLabel, twoYear, officialManwon, onRetry,
+  areaPrices, selected, onSelect, zone, sido, regionLabel, twoYear, twoYearReady = true, officialManwon, onRetry,
 }: Props) {
   const uid = useId();
   const [mode, setMode] = useState<LoanMode>("own");
@@ -210,7 +212,7 @@ export default function LoanEstimateSection({
         <div data-testid="consumer-loan-manual">
           <Field
             id={`${uid}-price`}
-            label="집값 (최근 2년 거래 기록이 없어 직접 입력)"
+            label={twoYearReady ? "집값 (최근 2년 중개 거래가 없어 직접 입력)" : "집값 (직접 입력)"}
             value={manualPrice}
             onChange={setManualPrice}
             unit="만원"

@@ -81,7 +81,8 @@ def test_stale_message_body():
     assert "매물 상세 내용 채우기" in msg
     assert "article_detail" not in msg
     assert "멈춰 있어요" in msg
-    assert "서버를 다시 켜야" in msg
+    # 예약은 맥미니가 돌린다(세션 584) — 집 서버를 다시 켜라고 하지 않는다
+    assert "맥미니" in msg and "서버를 다시 켜" not in msg
 
 
 # ── 시각 표기 = KST 통일 가드 (세션 406) ──────────────────────────────────

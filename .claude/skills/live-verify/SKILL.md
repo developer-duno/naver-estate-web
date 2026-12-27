@@ -43,7 +43,7 @@ curl -s http://localhost:8002/api/admin/scheduler-status -H "Authorization: Bear
 
 ```bash
 cd backend && PYTHONPATH=. python <읽기전용 스크립트>
-# ⚠ 임시 uvicorn 금지 — lifespan 이 스케줄러를 무조건 start
+# ⚠ 임시 uvicorn 금지 — SCHEDULER_ENABLED=false 가 없으면(코드 기본 켜짐) 예약까지 켜져 맥미니와 겹쳐 돈다
 ```
 
 OLD/NEW 결과가 다르면 "디스크 코드는 새 버전 정상". 라이브 응답이 OLD 결과면 zombie 확정. 패턴 예시: 정렬 PR 이면 `OLD ORDER BY` 와 `NEW ORDER BY` 를 같은 PG 데이터에 던져 결과 배열을 비교 (예: 옛 정렬 `[0,0,0,0,0]` vs 새 정렬 `[1122,1277,...]`). 스크립트는 1회용이라 글로벌 메모리 `memory/scripts/` 에 보존(repo 비추적).
@@ -56,7 +56,9 @@ head -1 scripts/backend.log                      # 부팅 시각
 stat -c '%y' scripts/orchestrator.pid
 ```
 
-부팅 시각이 PR 머지 시각 이후면 새 코드, 이전이면 zombie.
+부팅 시각이 PR 머지 시각 이후면 새 코드, 이전이면 zombie. 이 셋은 **집 서버(화면·API)만** 본다 — 예약 일의 새 코드는 맥 `run.sh --check` 로(`.claude/rules/release.md` §0).
+
+실제 사이트를 브라우저로 볼 때 여러 화면을 한꺼번에 열면 휴대폰 엔진이 늦어 「빠짐」이 뜰 수 있다 → 그 화면만 따로 다시 연 뒤 판정한다(세션 583).
 
 ## 판정 요약
 

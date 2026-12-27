@@ -10,6 +10,7 @@ import "server-only";
  * 답: 404 → null(없는 단지 — 페이지가 notFound) · 그 밖 실패(429·5xx·네트워크) → throw(진짜 단지가 404 로 하루 굳지 않게).
  */
 import { notFound } from "next/navigation";
+import { repAreaRange } from "@/lib/seo/complex-page";
 import type { ClientSeed, PublicSummary } from "@/types/public-summary";
 
 /** 단지 번호 모양 — 숫자 1~8자리. 아니면 백엔드를 부르지 않고 notFound */
@@ -63,6 +64,7 @@ export function clientSeedOf(s: PublicSummary): ClientSeed {
     breadcrumb: s.breadcrumb,
     official_price: s.official_price,
     subway: s.subway,
+    trade_area: repAreaRange(s)?.area_key ?? null,
     // ⚠ 그린 시각(Date.now 등)을 넣지 말 것 — ISR 은 다시 그린 결과가 전과 같으면 쓰기 요금이 없는데,
     // 시각 하나로 매번 "바뀐 장"이 돼 단지 1.6만 장이 다시 그릴 때마다 쓰기가 붙었다(세션 503 · Vercel 문서 "Check that you're not using new Date()").
   };

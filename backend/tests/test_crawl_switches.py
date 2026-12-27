@@ -163,10 +163,14 @@ def test_naver_on_still_respects_individual_toggles(monkeypatch):
     assert not {i for i in _registered() if i.startswith("popular_")}
 
 
-def _enabled_ids(client, db) -> set[str]:
+def _status_jobs(client, db) -> list[dict]:
     resp = client.get("/api/admin/scheduler-status", headers=make_auth_headers(db, "sw-admin", role="admin"))
     assert resp.status_code == 200
-    return {j["scheduler_job_id"] for j in resp.json()["jobs"] if j["enabled"]}
+    return resp.json()["jobs"]
+
+
+def _enabled_ids(client, db) -> set[str]:
+    return {j["scheduler_job_id"] for j in _status_jobs(client, db) if j["enabled"]}
 
 
 @pytest.mark.parametrize("value", ["true", "false"])
@@ -183,6 +187,26 @@ def test_admin_enabled_all_false_when_scheduler_off(client, db, monkeypatch, all
     """이 컴퓨터에서 자동 일감을 안 켜면 전부 꺼짐으로 보인다."""
     monkeypatch.setenv("SCHEDULER_ENABLED", "false")
     assert _enabled_ids(client, db) == set()
+
+
+@pytest.mark.parametrize("scheduler,naver", [("false", "false"), ("false", "true"), ("true", "false")])
+def test_admin_elsewhere_is_what_other_computer_runs(client, db, monkeypatch, all_toggles, scheduler, naver):
+    """예약을 끈 컴퓨터: 다른 컴퓨터가 맡은 일만 elsewhere — 꺼 둔 네이버 일은 빠진다. 예약을 켠 컴퓨터: 하나도 없음."""
+    from routers.admin import scheduler as admin_sched
+
+    monkeypatch.setenv("SCHEDULER_ENABLED", scheduler)
+    monkeypatch.setenv("NAVER_CRAWL_ENABLED", naver)
+    jobs = _status_jobs(client, db)
+    got = {j["scheduler_job_id"] for j in jobs if j["elsewhere"]}
+    if scheduler == "true":
+        assert got == set()
+        return
+    everything = set(admin_sched.SCHEDULER_JOB_META)
+    assert got == (everything if naver == "true" else everything - NAVER_15)
+    assert not any(j["enabled"] for j in jobs)
+    # 따로 꺼 둔 일(결제)은 맥미니가 맡은 일이 아니다
+    monkeypatch.setenv("PAYMENT_ENABLED", "false")
+    assert "billing_charge" not in {j["scheduler_job_id"] for j in _status_jobs(client, db) if j["elsewhere"]}
 
 
 # ── lifespan ──

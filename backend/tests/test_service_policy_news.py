@@ -1,0 +1,374 @@
+"""새 소식 받기 한 회차 — 저장·알림·실패 판정 (세션 582). 게시판·텔레그램은 가짜, 표는 시험용 SQLite."""
+
+import re
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from crawler import policy_news_alert as alert
+from crawler import service_policy_news as svc
+from crawler.plain_words import JOB_WORDS, UNKNOWN_ERROR_WORDS, explain_error
+from db.models import CrawlJob, PolicyNews
+from tests.test_policy_news_boards import FakeBoards, LongNotice, fixture, viewer
+
+NOW = datetime(2026, 12, 27, 0, 30, tzinfo=timezone.utc)     # 한국 12월 27일 09:30
+DAY = date(2026, 12, 26)
+BIG = "토지거래허가구역 재지정 공고"
+SMALL = "2025년 부동산서비스산업 실태조사 결과"
+ALL_KEYS = ("molit-press", "molit-notice", "fsc", "nts", "mois", "mofe", "fss")
+
+
+@pytest.fixture
+def telegram(monkeypatch):
+    """보낸 글을 모으는 가짜 텔레그램. sent.ok = False 로 바꾸면 못 보낸 것으로 답한다."""
+    class Sent(list):
+        ok = True
+
+    sent = Sent()
+
+    def fake(text, **kw):
+        if sent.ok:
+            sent.append(text)
+        return sent.ok
+
+    monkeypatch.setattr(alert, "send_telegram", fake)
+    monkeypatch.setenv("POLICY_NEWS_SEND", "true")
+    return sent
+
+
+def seed(db, id_="fsc-1", **kw):
+    """표가 비어 있지 않게 — 이미 알린 옛 글."""
+    row = {"agency": "금융위원회", "title": "옛 주택 소식", "published_on": date(2026, 12, 1), "url": "https://x",
+           "kind": "거래", "alerted_at": NOW - timedelta(days=20), **kw}
+    db.add(PolicyNews(id=id_, **row))
+    db.commit()
+
+
+def run(rows=None, broken=None, docs=None, now=NOW, **kw):
+    return svc.run_policy_news(fetcher=FakeBoards(rows, broken, docs), now=now, **kw)
+
+
+def news(db, id_) -> PolicyNews:
+    db.expire_all()
+    db.commit()
+    return db.get(PolicyNews, id_)
+
+
+def last_job(db) -> CrawlJob:
+    db.commit()
+    return db.query(CrawlJob).filter_by(job_type="policy_news").order_by(CrawlJob.id.desc()).first()
+
+
+# ── 저장 ────────────────────────────────────────────────────────────────
+
+def test_담은_글과_잡_기록(db, telegram):
+    seed(db)
+    docs = {"idx=270858": fixture("detail-270858"), "id=270858&num=1": viewer("a"), "a.files/1.html": fixture("doc-270858")}
+    result = run({"molit-notice": [(270858, BIG, DAY), (5, "부동산투자회사 등록 공고", DAY)]}, docs=docs)
+    p = news(db, "molit-notice-270858")
+    assert (p.agency, p.title, p.published_on, p.kind, p.is_big) == ("국토교통부", BIG, DAY, "규제", True)
+    assert (p.notice_no, p.area) == ("국토교통부공고 제2026-1669호", "전남광주통합특별시 광산구·서구·남구")
+    assert p.url == "https://www.molit.go.kr/USR/BORD0201/m_69/DTL.jsp?id=N01_B&mode=view&idx=270858"
+    assert news(db, "molit-notice-5") is None
+    job = last_job(db)
+    assert (job.status, job.total_items, job.processed_items, job.error_message) == ("completed", 2, 1, None)
+    assert job.completed_at is not None
+    assert result["status"] == "completed"
+    # 본문에서 읽은 기간은 바로 알림의 「언제부터」에 실린다
+    assert "언제부터: 2026년 12월 29일 ~ 2028년 12월 28일" in telegram[0]
+
+
+def test_다시_받으면_제목_종류_번호만_고치고_나머지는_그대로(db, telegram):
+    alerted, found = NOW - timedelta(days=1), NOW - timedelta(days=2)
+    seed(db, "molit-notice-7", agency="국토교통부", title="옛 제목 주택", published_on=DAY, notice_no="국토교통부공고 제2026-1호",
+         area="서울특별시 용산구", hidden=True, alerted_at=alerted, found_at=found)
+    run({"molit-notice": [(7, BIG, DAY)]})
+    p = news(db, "molit-notice-7")
+    assert (p.title, p.kind, p.is_big) == (BIG, "규제", True)
+    assert (p.notice_no, p.area) == ("국토교통부공고 제2026-1호", "서울특별시 용산구")   # 이번에 안 읽었어도 안 지운다
+    assert p.hidden is True
+    assert p.alerted_at.replace(tzinfo=timezone.utc) == alerted
+    assert p.found_at.replace(tzinfo=timezone.utc) == found
+    assert telegram == []
+
+
+def test_번호를_이미_읽은_공지는_상세를_다시_부르지_않는다(db, telegram):
+    seed(db, "molit-notice-7", agency="국토교통부", title=BIG, published_on=DAY, notice_no="국토교통부공고 제2026-1호")
+    f = FakeBoards({"molit-notice": [(7, BIG, DAY)]})
+    svc.run_policy_news(fetcher=f, now=NOW)
+    assert not any("DTL.jsp" in u for u in f.asked)
+
+
+def test_같은_기관의_같은_제목_둘을_둘_다_저장한다(db, telegram):
+    seed(db)
+    assert run({"molit-notice": [(270963, BIG, DAY), (270859, BIG, DAY)]})["saved"] == 2
+
+
+# ── 알림 ────────────────────────────────────────────────────────────────
+
+def test_첫_회차는_보내지_않고_전부_알린_것으로_찍는다(db, telegram):
+    result = run({"molit-notice": [(1, BIG, DAY)], "molit-press": [(2, SMALL, DAY)]}, days=30, morning=True)
+    assert result["first_run"] is True
+    assert telegram == []
+    assert all(news(db, i).alerted_at for i in ("molit-notice-1", "molit-press-2"))
+
+
+def test_큰_규제는_바로_나머지는_아침에(db, telegram):
+    seed(db)
+    rows = {"molit-notice": [(1, BIG, DAY)], "molit-press": [(2, SMALL, DAY)]}
+    run(rows)
+    assert len(telegram) == 1
+    assert telegram[0].startswith("[그집얼마 새 소식] 큰 규제 · 바로 알림")
+    assert SMALL not in telegram[0]
+    assert news(db, "molit-notice-1").alerted_at and news(db, "molit-press-2").alerted_at is None
+
+    run(rows, morning=True)
+    assert len(telegram) == 2
+    assert telegram[1].startswith("[그집얼마 새 소식] 아침 모음 · 1건")
+    assert SMALL in telegram[1]
+
+    run(rows, morning=True)      # 보낼 것이 없으면 안 보낸다
+    assert len(telegram) == 2
+
+
+def test_사흘보다_오래된_큰_규제는_바로_보내지_않고_아침_묶음으로(db, telegram):
+    seed(db)
+    rows = {"molit-notice": [(1, BIG, date(2026, 12, 24)), (2, BIG, date(2026, 12, 23))]}
+    run(rows)
+    assert len(telegram) == 1
+    assert news(db, "molit-notice-1").alerted_at      # 사흘 전까지는 바로
+    assert news(db, "molit-notice-2").alerted_at is None
+    run(rows, morning=True)
+    assert telegram[1].startswith("[그집얼마 새 소식] 아침 모음 · 1건")
+
+
+def test_못_보내면_표시를_안_찍고_다음_회차가_다시_보낸다(db, telegram):
+    seed(db)
+    rows = {"molit-notice": [(1, BIG, DAY)]}
+    telegram.ok = False
+    result = run(rows)
+    assert news(db, "molit-notice-1").alerted_at is None
+    assert result["status"] == "completed"
+    assert "텔레그램을 못 보내 다음 회차에 다시 보내요" in last_job(db).error_message
+    telegram.ok = True
+    run(rows)
+    assert len(telegram) == 1
+    assert news(db, "molit-notice-1").alerted_at
+
+
+def test_보내는_순간에는_아직_표시가_없다(db, telegram, monkeypatch):
+    """표시를 먼저 찍으면 보내다 죽었을 때 그 글은 영영 안 간다."""
+    seed(db)
+    seen = []
+
+    def dies(text, **kw):
+        seen.append(news(db, "molit-notice-1").alerted_at)
+        raise RuntimeError("보내다 죽음")
+
+    monkeypatch.setattr(alert, "send_telegram", dies)
+    result = run({"molit-notice": [(1, BIG, DAY)]})
+    assert seen == [None]
+    assert news(db, "molit-notice-1").alerted_at is None
+    assert result["status"] == "completed"       # 받은 자료는 남는다
+    assert "알림을 보내다 문제가 생겨" in result["error"]
+
+
+def test_한_통에_못_실은_글은_표시를_안_찍는다(db, telegram):
+    seed(db)
+    rows = {"molit-press": [(n, f"{n}번째 주택 " + "가" * 200, DAY) for n in range(1, 31)]}
+    run(rows, morning=True)
+    db.commit()
+    waiting = db.query(PolicyNews).filter(PolicyNews.alerted_at.is_(None)).count()
+    assert 0 < waiting < 30
+    assert f"외 {waiting}건은" in telegram[0]
+    run(rows, morning=True)
+    db.commit()
+    assert db.query(PolicyNews).filter(PolicyNews.alerted_at.is_(None)).count() < waiting
+
+
+def test_숨긴_글은_알리지_않는다(db, telegram):
+    seed(db, "molit-notice-1", title=BIG, published_on=DAY, is_big=True, hidden=True, alerted_at=None)
+    run(morning=True)
+    assert telegram == []
+
+
+def test_스위치가_꺼져_있으면_로그에만_남기고_표시도_안_찍는다(db, telegram, monkeypatch, caplog):
+    monkeypatch.delenv("POLICY_NEWS_SEND")
+    seed(db)
+    with caplog.at_level("INFO"):
+        run({"molit-notice": [(1, BIG, DAY)]})
+    assert telegram == []
+    assert news(db, "molit-notice-1").alerted_at is None
+    assert "[그집얼마 새 소식] 큰 규제" in caplog.text
+
+
+def test_자물쇠를_못_잡으면_안_보낸다(db, telegram, monkeypatch):
+    monkeypatch.setattr(svc, "_take_lock", lambda _db: False)
+    seed(db)
+    result = run({"molit-notice": [(1, BIG, DAY)]})
+    assert telegram == []
+    assert "다른 회차가 알림을 보내는 중" in result["error"]
+
+
+def test_자물쇠는_PG_에서_기다리며_다시_잡는다(monkeypatch):
+    class Pg:
+        answers = [False, False, True]
+        asked = []
+
+        def get_bind(self):
+            return type("B", (), {"dialect": type("D", (), {"name": "postgresql"})})
+
+        def scalar(self, stmt):
+            self.asked.append(str(stmt))
+            return self.answers.pop(0)
+
+    monkeypatch.setattr(svc.time, "sleep", lambda s: None)
+    pg = Pg()
+    assert svc._take_lock(pg) is True
+    assert len(pg.asked) == 3 and "pg_try_advisory_xact_lock" in pg.asked[0]
+    pg.answers = [False] * 99
+    assert svc._take_lock(pg) is False
+
+
+# ── 못 받음 ─────────────────────────────────────────────────────────────
+
+def test_몇_곳만_못_받으면_completed_와_사유(db, telegram):
+    seed(db)
+    result = run({"molit-press": [(2, SMALL, DAY)]}, broken={"nts": "답이 늦음", "fsc": "응답 번호 503"})
+    job = last_job(db)
+    assert job.status == "completed"
+    assert job.error_message == "새 소식 게시판 2곳은 못 받음 — 금융위원회 보도자료(응답 번호 503), 국세청 보도자료(답이 늦음)"
+    assert result["saved"] == 1
+
+
+def test_쪽_상한에_걸리면_사유에_남고_다음_회차가_끝까지_다시_본다(db, telegram, monkeypatch):
+    seed(db)
+    seen = []
+    real = svc.collect_posts
+    monkeypatch.setattr(svc, "collect_posts", lambda f, t, d, s, recheck: seen.append(recheck) or real(f, t, d, s, recheck))
+    for ago in (3, 2, 1, 0):
+        svc.run_policy_news(fetcher=LongNotice(per_day=99), now=NOW - timedelta(days=ago))
+    job = last_job(db)
+    assert job.status == "completed"
+    assert job.error_message == ("새 소식 게시판 2곳은 글이 많아 7일 치를 다 못 봄 — "
+                                 "국토교통부 보도자료 6쪽까지만 봄, 국토교통부 공지사항 12쪽까지만 봄")
+    assert explain_error(job.error_message) == job.error_message
+    assert seen[1] == {"국토교통부 보도자료", "국토교통부 공지사항"}
+    assert not any("안 열려요" in t for t in telegram)      # 못 연 것이 아니므로 고장 알림은 없다
+
+
+def test_전부_못_받으면_failed(db, telegram):
+    seed(db)
+    run(broken=dict.fromkeys(ALL_KEYS, "연결 안 됨"))
+    job = last_job(db)
+    assert job.status == "failed"
+    assert job.error_message.startswith("새 소식 게시판을 한 곳도 못 받음 — ")
+    assert explain_error(job.error_message) == job.error_message      # 알림에 원문 그대로 실린다
+
+
+def test_사흘_내리_못_받으면_한_번만_알린다(db, telegram):
+    seed(db)
+    broken = {"nts": "답이 늦음"}
+    for ago, expected in ((3, 0), (2, 0), (2, 0), (1, 1), (0, 1)):     # 사흘째에 한 통, 그 뒤로는 조용
+        run(broken=broken, now=NOW - timedelta(days=ago))
+        assert len(telegram) == expected
+    assert telegram[0].startswith("[서버 알림] 새 소식 게시판 1곳이 3일 내리 안 열려요")
+    assert "국세청 보도자료: 답이 늦음" in telegram[0]
+
+
+def test_중간에_한_번_열리면_다시_센다(db, telegram):
+    seed(db)
+    broken = {"nts": "답이 늦음"}
+    for ago, b in ((3, broken), (2, broken), (1, None), (0, broken)):
+        run(broken=b, now=NOW - timedelta(days=ago))
+    assert telegram == []
+
+
+def test_못_보낸_게시판_알림은_다음_회차에_다시(db, telegram):
+    seed(db)
+    broken = {"nts": "답이 늦음"}
+    telegram.ok = False
+    for ago in (3, 2, 1):
+        run(broken=broken, now=NOW - timedelta(days=ago))
+    telegram.ok = True
+    run(broken=broken)
+    assert len(telegram) == 1
+
+
+def test_도중까지만_받은_게시판은_다음_회차에_아는_글에서_안_멈춘다(db, telegram, monkeypatch):
+    seed(db)
+    seen = []
+    real = svc.collect_posts
+    monkeypatch.setattr(svc, "collect_posts", lambda f, t, d, s, recheck: seen.append(recheck) or real(f, t, d, s, recheck))
+    run(broken={"nts": "답이 늦음"})
+    run()
+    run()
+    assert seen == [frozenset(), frozenset({"국세청 보도자료"}), frozenset()]
+
+
+def test_표가_없으면_게시판을_부르지_않고_failed(db, telegram):
+    PolicyNews.__table__.drop(db.get_bind())
+    f = FakeBoards()
+    result = svc.run_policy_news(fetcher=f, now=NOW)
+    assert (result["status"], f.count) == ("failed", 0)
+    assert explain_error(result["error"]) == svc._NO_TABLE_WORDS
+
+
+def test_도중에_죽으면_잡을_failed_로_닫고_예외를_올린다(db, telegram, monkeypatch):
+    seed(db)
+    monkeypatch.setattr(svc, "upsert_posts", lambda *a: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        run({"molit-press": [(2, SMALL, DAY)]})
+    job = last_job(db)
+    assert (job.status, job.error_message) == ("failed", svc._CRASH_WORDS)
+    assert explain_error(svc._CRASH_WORDS) != UNKNOWN_ERROR_WORDS
+
+
+def test_잡_이름은_우리말():
+    assert JOB_WORDS[svc._JOB_TYPE] == "정부 새 소식 받기"
+
+
+# ── 연습 실행·명령 ──────────────────────────────────────────────────────
+
+def test_연습_실행은_표를_건드리지_않는다(db, telegram, capsys):
+    from scripts.run_policy_news import dry_run
+
+    code = dry_run(7, True, FakeBoards({"molit-notice": [(1, BIG, DAY)], "molit-press": [(2, SMALL, DAY)]}), date(2026, 12, 27))
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "담긴 글 2" in out and "큰 규제 · 바로 알림" in out and "아침 모음 · 1건" in out
+    assert db.query(PolicyNews).count() == 0 and db.query(CrawlJob).count() == 0
+    assert telegram == []
+
+
+def test_며칠_범위():
+    with pytest.raises(ValueError):
+        svc.run_policy_news(days=31)
+
+
+# ── 표 V078 ─────────────────────────────────────────────────────────────
+
+_V078 = Path(__file__).resolve().parent.parent / "db" / "migrations" / "V078__policy_news.sql"
+
+
+def test_V078_권한과_자체점검():
+    sql = _V078.read_text(encoding="utf-8")
+    ex = "\n".join(ln for ln in sql.splitlines() if not ln.lstrip().startswith("--"))
+    assert "ENABLE ROW LEVEL SECURITY" in ex
+    assert "REVOKE ALL ON public.policy_news FROM PUBLIC, anon, authenticated, service_role;" in ex
+    assert "GRANT SELECT ON public.policy_news TO service_role;" in ex
+    assert "policy_news self-check" in ex and "complex_area_rent_stats" not in ex
+    assert "SET LOCAL lock_timeout = '5s';" in ex
+    assert "NOTIFY pgrst, 'reload schema';" in ex
+    assert "DROP " not in ex and "CREATE POLICY" not in ex
+
+
+def test_모델_칸이_마이그와_같다():
+    sql = _V078.read_text(encoding="utf-8")
+    table = sql[sql.index("CREATE TABLE IF NOT EXISTS"):sql.index("\n);")]
+    in_sql = re.findall(r"^  (\w+)\s+(?:text|date|boolean|timestamptz)(.*)$", table, re.M)
+    cols = PolicyNews.__table__.c
+    assert [name for name, _ in in_sql] == [c.name for c in cols]
+    assert [("NOT NULL" in rest) for _, rest in in_sql] == [not c.nullable for c in cols]
+    assert [c.name for c in PolicyNews.__table__.primary_key] == ["id"]

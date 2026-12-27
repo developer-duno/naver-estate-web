@@ -106,7 +106,7 @@ def test_extract_phone_keeps_original_text(raw):
     (200, 200), (201, None), (3_000_000_000, None),  # 정수 칸을 넘는 값이 그 단지 저장 전체를 깨지 않게
 ])
 def test_extract_top_floor_rules(raw, expected):
-    """층은 1 이상 정수만 — 1층은 살리고 0·음수·소수·글자는 None."""
+    """층은 1~200 정수만 — 1층은 살리고 0·음수·소수·글자는 None."""
     floor = basis_extra_columns({"kaptTopFloor": raw})["top_floor"]
     assert floor == expected
     assert floor is None or type(floor) is int
@@ -128,7 +128,7 @@ def test_match_run_saves_five_columns(db, monkeypatch):
 
 @pytest.mark.parametrize("old_code", ["A_OLD", "A_NEW"])
 def test_match_run_overwrites_old_values_with_none(db, monkeypatch, old_code):
-    """짝이 바뀌거나(A_OLD) 같은 짝의 새 응답이 비면(A_NEW) 옛 값이 남지 않는다."""
+    """짝이 바뀌거나(A_OLD) 같은 짝의 새 응답에서 그 칸만 비면(A_NEW) 옛 값이 남지 않는다."""
     _add_complex(db)
     db.add(KaptComplexMap(complex_no="1001", kapt_code=old_code, kapt_name="옛이름", **_SAVED))
     db.commit()
@@ -137,6 +137,24 @@ def test_match_run_overwrites_old_values_with_none(db, monkeypatch, old_code):
 
     assert db.query(KaptComplexMap).one().kapt_code == "A_NEW"
     assert _saved(db) == {**_SAVED, "builder": None, "office_tel": None, "top_floor": None}
+
+
+@pytest.mark.parametrize("blank", [None, {}, {"kaptCode": None, "kaptTel": " ", "kaptdaCnt": None}])
+def test_same_pair_with_blank_answer_keeps_old_values(db, monkeypatch, blank):
+    """같은 짝인데 답이 통째로 비면 정부 답이 빈 것 — 연결·복도유형·다섯 칸을 그대로 두고 못 받은 수에 센다."""
+    _add_complex(db)
+    db.add(KaptComplexMap(complex_no="1001", kapt_code="A_NEW", corridor_type="복도식", **_SAVED))
+    db.commit()
+
+    assert _run_match(monkeypatch, blank)["basis_failed"] == 1
+
+    assert _saved(db) == _SAVED
+    assert db.query(KaptComplexMap).one().corridor_type == "복도식"
+
+
+def test_kapt_cache_is_one_hour():
+    """짝이 바뀐 뒤 옛 단지 전화가 나가는 시간의 상한."""
+    assert _kapt_cost_cache._ttl == 3600
 
 
 def test_match_run_without_basis_item_clears_all_five(db, monkeypatch):
@@ -198,6 +216,7 @@ def test_v079_sql_matches_orm_columns():
         column = KaptComplexMap.__table__.c[name]
         assert column.nullable is True
         assert isinstance(column.type, Integer if sql_type == "INTEGER" else Text)
+    assert "SET LOCAL lock_timeout = '5s';" in executable
     assert "NOT NULL" not in executable
     assert "DROP" not in executable
     assert "NOTIFY pgrst, 'reload schema';" in executable

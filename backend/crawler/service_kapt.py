@@ -39,6 +39,7 @@ from crawler.env_common import _complete_job, _fail_job, _record_job
 from crawler.kapt_api import (
     INDIVIDUAL_COST_OPS,
     KaptApiError,
+    _is_blank_item,
     cost_calls_made,
     fetch_apt_basis_info,
     fetch_apt_list_page,
@@ -893,6 +894,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
             KaptComplexMap.complex_no, KaptComplexMap.kapt_code, KaptComplexMap.kapt_name
         ).all()
         linked_before = len(links_before)
+        code_before = {link.complex_no: link.kapt_code for link in links_before}
         # 대상 조회의 트랜잭션을 여기서 닫는다 — 이 뒤로는 기본정보 호출 동안 트랜잭션을 쥐지 않고,
         # 단지 하나를 저장할 때마다 짧게 열고 닫는다(세션 456: 회차 내내 complexes 잠금이 이어졌다).
         db.commit()
@@ -975,6 +977,13 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
                     "[kapt_match] 기본정보 받기 실패 — 단지 %s kaptCode=%s 기존 연결 유지 (%s)",
                     cpx.complex_no, cand["kaptCode"], exc,
                 )
+                continue
+            if (not basis or _is_blank_item(basis)) and code_before.get(cpx.complex_no) == cand["kaptCode"]:
+                # 같은 짝인데 답이 통째로 비었다 — 단지가 바뀐 게 아니라 정부 답이 빈 것이다.
+                # 받기 실패처럼 기존 행을 그대로 둔다(덮으면 멀쩡한 전화·시공사·복도유형이 지워진다 · 세션 583).
+                basis_failed.add(cpx.complex_no)
+                basis_failed_codes.add(cand["kaptCode"])
+                logger.info("[kapt_match] 기본정보가 빈 답 — 단지 %s kaptCode=%s 기존 값 유지", cpx.complex_no, cand["kaptCode"])
                 continue
             if basis:
                 corridor = basis.get("codeHallNm")

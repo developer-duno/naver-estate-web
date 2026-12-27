@@ -108,6 +108,15 @@ def test_한_통에_안_들어가면_외_N건():
     assert 0 < count < 30
     assert text.endswith(f"외 {30 - count}건은 다음 알림에 이어서 보내요.")
     assert f"아침 모음 · {count}건" in text
+    # 결론은 이 통에 실린 글만 센다
+    assert f"제목만으로는 고칠 화면을 못 찾은 소식 {count}건\n" in text
+
+
+def test_섞인_통은_못_찾은_글만_센다():
+    posts = [post("토지거래허가구역 재지정 공고", id_="x-1"), post("주택 통계", id_="x-2"), post("둘째 통계", id_="x-3")]
+    text, _, _ = alert.build_message(posts, False)
+    assert "결론: 확인할 화면 1곳 · 제목만으로는 고칠 화면을 못 찾은 소식 2건\n" in text
+    assert text.count("· 우리 화면:") == 1
 
 
 def test_너무_긴_제목은_줄여_뒤_글이_안_막힌다():

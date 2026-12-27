@@ -73,7 +73,7 @@ python -m pytest --tb=short -q
 ## 🗄️ DB 마이그레이션 현황
 
 - **방식**: Flyway 스타일 SQL 파일 (`db/migrations/V000__` ~ `V078__`, 총 79 버전)
-- **최신 버전**: **V078** (`policy_news` 정부 새 소식, 세션 582 — 파일만 있고 **운영 적용 전**) — V077 (`complex_area_rent_stats` 면적별 정부 전세 신고, 2026-12-26 적용 완료) — V076 (`articles` 난방 값 부분 색인 `ix_articles_heating_article_no` — 미분양 동기화 난방 조회 시간 초과 해소, 2026-12-10 적용 완료) · V075 활성 매물 부분 색인(12-03) · V074 `complex_area_trade_stats.trades`(10-25) · V072 `region_stats`(10-18) · V073 `complex_area_trade_stats`+`complexes.rep_area_m2`(10-19)
+- **최신 버전**: **V078** (`policy_news` 정부 새 소식, 세션 582, 2026-12-27 적용 완료) — V077 (`complex_area_rent_stats` 면적별 정부 전세 신고, 2026-12-26 적용 완료) — V076 (`articles` 난방 값 부분 색인 `ix_articles_heating_article_no` — 미분양 동기화 난방 조회 시간 초과 해소, 2026-12-10 적용 완료) · V075 활성 매물 부분 색인(12-03) · V074 `complex_area_trade_stats.trades`(10-25) · V072 `region_stats`(10-18) · V073 `complex_area_trade_stats`+`complexes.rep_area_m2`(10-19)
 - **적용 규칙**: 자동 러너 없음 (Supabase SQL Editor 수동 적용 원칙, 백업 후 선행 적용 필수)
 - 📖 **V014~V078 전 버전 상세 적용 역사 & 사후 검증 기록**: [`.claude/rules-detail/backend-details.md`](../.claude/rules-detail/backend-details.md#db-마이그레이션-실행-완료) 참조
 

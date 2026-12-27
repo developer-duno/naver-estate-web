@@ -1,0 +1,17 @@
+-- V080: storage.objects 정책 "Users can upload own license docs" 삭제 (세션 583, 2026-12-27)
+--
+-- 배경: 사장님 결정(2026-12-27)으로 공인중개사 인증을 새로 받지 않는다(config/agent_verify_flags.py).
+--   서버의 신청·올리기 길은 403 으로 닫지만, 이 정책이 남아 있으면 로그인한 회원 누구나 서버를 거치지 않고
+--   license-docs 버킷의 자기 폴더에 파일을 올릴 수 있다(운영 pg_policies 확인 2026-12-27 — INSERT TO authenticated,
+--   버킷에 크기·형식 제한 없음).
+--   이 문을 쓰는 코드는 없다 — 프론트에 storage 직접 호출 0건(2026-12-27 grep), 서버 올리기는 service key 라
+--   정책과 무관(services/storage.py). 인증을 다시 켜도(AGENT_VERIFY_ENABLED=true) 이 정책은 필요 없다.
+--   받아 둔 파일은 건드리지 않는다.
+-- 적용: 운영 DB 에 직접 실행(BEGIN → DROP → pg_policies 전/후 목록에서 이 1건만 사라진 것 확인 → COMMIT). 사장님 허락 뒤.
+-- 적용 뒤 의무: mibunyang 권한 지문 기준선 재승인 요청(.claude/rules/infra.md
+--   §권한·정책·뷰·함수를 바꾸는 마이그) — 기대 차이 = 이 정책 1건 삭제뿐.
+-- 되돌리기:
+--   CREATE POLICY "Users can upload own license docs" ON storage.objects
+--     FOR INSERT TO authenticated
+--     WITH CHECK (bucket_id = 'license-docs' AND (storage.foldername(name))[1] = (auth.uid())::text);
+DROP POLICY IF EXISTS "Users can upload own license docs" ON storage.objects;

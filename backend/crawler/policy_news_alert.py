@@ -54,7 +54,7 @@ def send_enabled() -> bool:
 
 
 def screens_for(title: str) -> list[str]:
-    """제목 → 확인할 우리 화면 이름들(겹침 없이). 짝이 없으면 빈 목록 = 「확인 필요」."""
+    """제목 → 확인할 우리 화면 이름들(겹침 없이). 짝이 없으면 빈 목록 = 그 줄을 안 적고 결론에서 건수로 말한다."""
     paths: list[str] = []
     for pattern, targets in _WORD_TO_SCREENS:
         if pattern.search(title):
@@ -105,7 +105,9 @@ def _write_post(letter: _Letter, number: int, post, period: str | None) -> None:
         letter.add(f"\n· 언제부터: {begin}")
     if post.area:
         letter.add(f"\n· 지역: {post.area}")
-    letter.add(f"\n· 우리 화면: {', '.join(screens_for(post.title)) or '확인 필요'}")
+    screens = screens_for(post.title)
+    if screens:
+        letter.add(f"\n· 우리 화면: {', '.join(screens)}")
     day = post.published_on
     letter.add("\n· 원문: ").add(
         post.notice_no or f"{post.agency} {day.month}월 {day.day}일 발표", type="text_link", url=post.url)
@@ -118,7 +120,7 @@ def _conclusion(posts: Sequence) -> str:
     if names:
         parts.append(f"확인할 화면 {len(names)}곳")
     if unknown:
-        parts.append(f"어느 화면인지 확인이 필요한 소식 {unknown}건")
+        parts.append(f"제목만으로는 고칠 화면을 못 찾은 소식 {unknown}건")
     return f"결론: {' · '.join(parts)}"
 
 

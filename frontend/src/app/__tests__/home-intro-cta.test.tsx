@@ -39,7 +39,7 @@ vi.mock("@/hooks/useSessionToken", () => ({
   useSessionToken: () => ({ sessionToken: undefined, tokenReady: true, tokenError: false, dismissTokenError: vi.fn() }),
 }));
 
-import HomePage from "../page";
+import HomePage from "@/components/home/HomeView";
 
 function renderHome() {
   return render(<HomePage />, { wrapper: TestQueryProvider });

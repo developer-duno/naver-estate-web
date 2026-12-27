@@ -137,6 +137,42 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
   });
 });
 
+describe("sitemap — 새 소식 (세션 582)", () => {
+  const news = async () =>
+    (await sitemap())
+      .map((e) => [new URL(e.url).pathname, (e.lastModified as Date).toISOString().slice(0, 10)] as const)
+      .filter(([p]) => p === "/news" || p.startsWith("/news/"));
+  const NEWS_IDS = [
+    "molit-notice-270963",
+    "molit-notice-270859",
+    "molit-notice-270858",
+    "molit-press-95092786",
+    "molit-press-95092772",
+    "molit-press-95092753",
+    "molit-press-95092739",
+    "molit-notice-270717",
+    "molit-notice-270718",
+    "mois-131825",
+  ];
+  const DETAILS = NEWS_IDS.map((id) => [`/news/${id}`, "2026-12-27"]);
+
+  it("목록 = 가장 최근 게시일 · 정리한 소식만 장으로(종류 주소는 없음)", async () => {
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ items: [{ id: "fsc-1", published_on: "2026-12-30" }], total: 1 }), { status: 200 }),
+    );
+    expect(await news()).toEqual([["/news", "2026-12-30"], ...DETAILS]);
+  });
+
+  it("못 받거나 소식이 더 오래됐으면 정리한 날", async () => {
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 404 }));
+    expect(await news()).toEqual([["/news", "2026-12-27"], ...DETAILS]);
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ items: [{ id: "fsc-1", published_on: "2026-12-01" }], total: 1 }), { status: 200 }),
+    );
+    expect(await news()).toEqual([["/news", "2026-12-27"], ...DETAILS]);
+  });
+});
+
 describe("sitemap — 공개 대표 URL 만 (세션 458 SEO)", () => {
   // 단지·지역 주소는 이 파일이 아니라 /sitemaps/complexes.xml·/sitemaps/regions.xml 에 있다(세션 485 PR 3c-2)
   it("계산기 허브 /tools 가 들어 있고, 잠긴·비공개 경로(/pricing·/search·/complex·/mibunyang·/admin)는 없다", async () => {

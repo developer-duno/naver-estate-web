@@ -3,6 +3,8 @@ import { POSTS } from "./blog/posts";
 import { SITE_URL } from "@/lib/constants";
 import { getPublicUpdates } from "@/lib/api/opinions";
 import { CHECKLISTS, BROKER_TYPES, PARTY_TYPES } from "@/lib/broker/checklists";
+import { NEWS_DETAILS } from "@/lib/news/details";
+import { fetchNews } from "@/lib/server/news";
 
 /**
  * 정적 페이지의 lastModified — 장마다 "화면 글자나 title·description 이 마지막으로 바뀐 날"(세션 507).
@@ -27,10 +29,11 @@ import { CHECKLISTS, BROKER_TYPES, PARTY_TYPES } from "@/lib/broker/checklists";
  * 세션 570: 계산기 6장(/tools/<장>) 아래 「이렇게 계산해요」 글 = 2026-12-22(/tools 모음 장은 그대로).
  * 세션 582: /privacy(시행일이 되어 개정 예고 문단 삭제) = 2026-12-27.
  *   /broker(토지거래허가구역 6개월 연장 날짜) = 2026-12-27.
- * /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
+ *   /(「부동산 새 소식」 칸) = 2026-12-27 · /news/<id> = details.ts checkedAt(이 표에 두지 않는다).
+ * /news 는 newsLastModified(), /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
-  "/": "2026-11-16",
+  "/": "2026-12-27",
   "/broker": "2026-12-27",
   "/broker/jeonse-guarantee": "2026-11-17",
   "/checklist": "2026-11-17",
@@ -64,9 +67,23 @@ async function updatesLastModified(): Promise<Date> {
   }
 }
 
+/**
+ * /news 의 lastModified = 가장 최근 소식의 게시일과 우리가 정리한 날 중 늦은 쪽. 못 받으면 정리한 날만 쓴다(빌드 시각을 쓰지 않는다).
+ */
+async function newsLastModified(): Promise<Date> {
+  const checked = NEWS_DETAILS.map((d) => d.checkedAt);
+  try {
+    const { items } = await fetchNews({ limit: 1 });
+    return new Date([...checked, ...items.map((n) => n.published_on)].sort().at(-1)!);
+  } catch {
+    return new Date([...checked].sort().at(-1)!);
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastmod = (path: keyof typeof STATIC_PAGE_LASTMOD) => new Date(STATIC_PAGE_LASTMOD[path]);
   const updatesLastmod = await updatesLastModified();
+  const newsLastmod = await newsLastModified();
 
   // 정적·공개 페이지만 여기. 단지(/complex)·지역(/region)은 /sitemaps/complexes.xml·regions.xml 에 따로(세션 485 PR 3c-2).
   // /search·/mibunyang 은 noindex(각 layout)·robots 차단 장이라 넣지 않는다.
@@ -117,6 +134,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/tools/transfer-tax`, lastModified: lastmod("/tools/transfer-tax"), changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/tools/property-tax`, lastModified: lastmod("/tools/property-tax"), changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/tools/area-converter`, lastModified: lastmod("/tools/area-converter"), changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/news`, lastModified: newsLastmod, changeFrequency: "daily", priority: 0.8 },
+    // 원문을 읽고 정리한 소식만 장이 있다(lib/news/details.ts)
+    ...NEWS_DETAILS.map((d) => ({
+      url: `${SITE_URL}/news/${d.id}`,
+      lastModified: new Date(d.checkedAt),
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
+    })),
     { url: `${SITE_URL}/blog`, lastModified: blogLastmod, changeFrequency: "weekly", priority: 0.8 },
     ...publishedPosts,
     { url: `${SITE_URL}/updates`, lastModified: updatesLastmod, changeFrequency: "weekly", priority: 0.5 },

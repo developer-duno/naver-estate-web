@@ -12,7 +12,7 @@ import { REGION_PAGES_ENABLED, regionHubPath } from "@/lib/seo/complex-page";
 import { REGION_CODES } from "@/lib/seo/region-codes";
 import { REGION_CODE_REDIRECTS, dongAnchor, regionIndexGroups, type RegionIndexGroup } from "@/lib/seo/region-page";
 import type { DongPage, RegionHub, RegionSitemapCodes } from "@/types/region-pages";
-import { ssrKeyHeaders } from "./public-summary";
+import { DATA_EDITION, ssrKeyHeaders } from "./public-summary";
 
 export const SIGUNGU5_RE = /^\d{5}$/;
 export const DONG10_RE = /^\d{10}$/;
@@ -27,7 +27,7 @@ function apiBase(): string {
 }
 
 async function getJson<T>(path: string, what: string): Promise<T | null> {
-  const res = await fetch(`${apiBase()}${path}`, {
+  const res = await fetch(`${apiBase()}${path}?edition=${DATA_EDITION}`, {
     headers: ssrKeyHeaders(),
     next: { revalidate: REGION_REVALIDATE_SEC },
   });

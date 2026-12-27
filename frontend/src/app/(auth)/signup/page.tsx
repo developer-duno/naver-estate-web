@@ -68,11 +68,11 @@ export default function SignupPage() {
 
   if (success) {
     return (
-      <AuthLayout title="가입 신청 접수" hideBadges>
+      <AuthLayout title="가입 신청 접수">
         <EmptyState
           icon={UserPlus}
           title="가입 신청이 접수되었습니다"
-          description="이메일 인증 후 로그인하면 중개사 인증을 진행할 수 있습니다."
+          description="이메일로 온 인증 링크를 누르면 로그인할 수 있습니다. 로그인한 채로 의견을 보내면 답장을 가입한 이메일로 받습니다."
           action={
             <Button asChild className="bg-accent-blue hover:bg-accent-blue/90 text-white">
               <Link href="/login">로그인 페이지로 이동</Link>
@@ -86,7 +86,7 @@ export default function SignupPage() {
   return (
     <AuthLayout
       title="가입 신청"
-      description="가입 후 바로 시작할 수 있습니다"
+      description="단지 정보와 계산기는 가입하지 않아도 볼 수 있습니다. 가입하면 의견에 대한 답장을 이메일로 받습니다."
     >
       <form onSubmit={handleSignup} className="space-y-4">
         {error && (

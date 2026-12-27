@@ -20,6 +20,12 @@ describe("LOCKED_PATHS", () => {
   it("/pricing 을 잠긴 경로로 포함한다", () => {
     expect(LOCKED_PATHS).toContain("/pricing");
   });
+
+  it("인증 신청·매물 즐겨찾기 화면이 잠겨 있고, 검색 화면은 열려 있다 (세션 583)", () => {
+    expect(isLockedPath("/verify")).toBe(true);
+    expect(isLockedPath("/search/favorites")).toBe(true);
+    expect(isLockedPath("/search")).toBe(false);
+  });
 });
 
 /**

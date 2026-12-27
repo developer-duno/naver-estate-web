@@ -1,8 +1,8 @@
 /**
  * 공개 엔드포인트 래퍼의 로그인 토큰 실어 보내기 (세션 481 공개 전환).
  *
- * BE 는 단지 상세·검색의 비로그인 응답에서 네이버 재료 칸(매물 수·전세가율·크롤 시각 등)을 걷어낸다.
- * 래퍼가 토큰을 안 실으면 로그인 회원도 걷어낸 응답을 받으므로, 래퍼 레벨에서 헤더를 단언한다.
+ * BE 는 비로그인 응답에서 네이버 재료 칸(매물 수·크롤 시각 등)을 걷어낸다. 그 칸까지 받는 래퍼는 토큰을 싣고,
+ * 누구에게나 같은 화면(단지·비교·검색, 세션 583)이 쓰는 래퍼는 싣지 않는다 — 래퍼 레벨에서 헤더를 단언한다.
  * 실행: npx vitest run src/lib/__tests__/optional-auth-headers.test.ts
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
@@ -90,29 +90,40 @@ afterAll(() => {
   vi.unstubAllEnvs();
 });
 
-async function callAll() {
-  await api.getComplex("6139");
-  await api.searchComplexesDb("테스트");
-  await api.searchComplexes("테스트");
-  await api.getComplexesByRegion("서울", "강남구");
-}
-
 describe("공개 래퍼 — 로그인 토큰 실어 보내기", () => {
-  it("로그인이면 래퍼 4개 모두 Authorization 을 싣는다", async () => {
+  it("로그인이면 getComplex 가 Authorization 을 싣는다", async () => {
     supa.token = "tok-481";
-    await callAll();
-    expect(seen).toEqual({
-      detail: "Bearer tok-481",
-      dbSearch: "Bearer tok-481",
-      liveSearch: "Bearer tok-481",
-      liveRegion: "Bearer tok-481",
-    });
+    await api.getComplex("6139");
+    expect(seen).toEqual({ detail: "Bearer tok-481" });
   });
 
   it("비로그인이면 Authorization 을 싣지 않는다", async () => {
     supa.token = null;
-    await callAll();
-    expect(seen).toEqual({ detail: null, dbSearch: null, liveSearch: null, liveRegion: null });
+    await api.getComplex("6139");
+    expect(seen).toEqual({ detail: null });
+  });
+});
+
+describe("검색·지역으로 찾기·계산기 단지 찾기 — 누구나 같은 답(세션 583)", () => {
+  it.each([["로그인", "tok-481"], ["비로그인", null]])("%s 이어도 토큰을 싣지 않는다", async (_who, token) => {
+    supa.token = token;
+    await api.searchComplexes("테스트", undefined, "APT");
+    await api.getComplexesByRegion("서울", "강남구", "역삼동");
+    await api.searchComplexesDb("테스트");
+    expect(seen).toEqual({ liveSearch: null, liveRegion: null, dbSearch: null });
+  });
+});
+
+describe("getPublicComplex — 단지 화면·비교용(세션 583)", () => {
+  it.each([["로그인", "tok-481"], ["비로그인", null]])("%s 이어도 토큰을 싣지 않는다", async (_who, token) => {
+    supa.token = token;
+    expect(await api.getPublicComplex("6139")).toMatchObject({ complex_no: "6139" });
+    expect(seen).toEqual({ detail: null });
+  });
+
+  it("서버 오류 + 직접 조회도 실패하면 삼키지 않고 던진다", async () => {
+    server.use(http.get(`${API}/api/complexes/6139`, () => HttpResponse.json({ detail: "장애" }, { status: 500 })));
+    await expect(api.getPublicComplex("6139")).rejects.toThrow("direct fallback");
   });
 });
 

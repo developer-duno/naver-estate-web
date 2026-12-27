@@ -153,9 +153,8 @@ export function fetchApi<T>(path: string, options?: RequestInit & { timeoutMs?: 
 /**
  * 로그인했으면 Authorization 헤더, 아니면 빈 헤더 — 공개 엔드포인트용 (세션 481 공개 전환).
  *
- * 단지 상세·검색은 비로그인에게도 열려 있고, BE 가 비로그인 응답에서만 네이버 재료 칸
- * (매물 수·크롤 시각 등)을 걷어낸다. 그래서 로그인 회원 요청에는 토큰을 실어야
- * 전체 응답을 받는다. 세션을 못 읽으면(서버 렌더·Supabase 미설정·getSession 실패) 빈 헤더로만
+ * BE 는 비로그인 응답에서만 네이버 재료 칸(매물 수·크롤 시각 등)을 걷어낸다. 그 칸까지 필요한
+ * 주소만 이 머리를 쓴다 — 단지 화면·비교·검색은 누구나 같은 답을 받게 싣지 않는다(세션 583). 세션을 못 읽으면(서버 렌더·Supabase 미설정·getSession 실패) 빈 헤더로만
  * 폴백한다 — API 호출 자체의 에러는 이 함수와 무관하게 그대로 전파된다.
  */
 export async function optionalAuthHeaders(): Promise<Record<string, string>> {

@@ -17,7 +17,7 @@
 
 - **새 틀 진행(B40 PR 3 · 세션 530~)**: 3a = 계산기 모음 `/tools`(띠 eyebrow 「로그인 없이 · 무료」 + 흰 카드 한 장 안에 6줄 · `<a>` 정확히 6개 — `tools/__tests__/page.test.tsx` 가 수를 고정) · 후순위 장(`ToolPage` + `BrandCard` · 계산기 안쪽 모양·글 그대로) · 머리 메뉴 「계산기 ▾」 6줄(맨 위 「후순위 대출 한도」). 세금·수수료·평㎡ 5장은 아직 옛 틀(3b~3d). 뼈대·부품 = `ui-patterns.md` §계산기 새 틀
 
-## 매물 상세 모달
+## 매물 상세 모달 (관심 매물 `/search/favorites` 에서만 — 단지 화면에는 매물이 없다, 세션 583)
 
 - 1열 스택 레이아웃 (max-w-4xl), 7개 하위 컴포넌트 (`components/article/`)
 - 아코디언: 시세/경쟁매물/관리비 카드 3종 (접기 기본)
@@ -27,7 +27,7 @@
 ## 모바일 반응형
 
 - 검색 결과: ComplexCardMobile (md:hidden 카드뷰)
-- 단지 상세: ArticleCardMobile + 헤더/액션바 text-xs md:text-sm
+- 단지 상세: 카드 한 줄 쌓기(lg 부터 2열) — `ui-patterns.md` §단지 화면 새 틀
 - 필터: FilterBar flex flex-wrap items-center gap-1.5
 - 페이지네이션: px-2 py-1 md:px-3 md:py-1.5
 

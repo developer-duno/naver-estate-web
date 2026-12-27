@@ -220,8 +220,12 @@ describe("Header — 구독 D-day 뱃지 (B19)", () => {
     mockProfile(new Date(Date.now() - DAY).toISOString());
     render(<Header />);
     await waitFor(() => {
-      expect(screen.getAllByText("전문가").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("내 계정 ▾").length).toBeGreaterThan(0);
+      expect(global.fetch).toHaveBeenCalled();
     });
+    await new Promise((r) => setTimeout(r, 30)); // 받은 신분이 화면에 반영될 틈
+    // 승인 중개사(role=expert)에게도 「전문가」 뱃지를 붙이지 않는다(세션 583)
+    expect(screen.queryByText("전문가")).not.toBeInTheDocument();
     expect(screen.queryByText(/구독 D-/)).not.toBeInTheDocument();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ArticleFilters, Complex } from "@/types";
+import type { Complex } from "@/types";
 import type { CompareItem } from "@/hooks/useCompare";
 import { ComplexRow } from "@/components/search/ComplexRow";
 import { ComplexCardMobile } from "@/components/search/ComplexCardMobile";
@@ -43,7 +43,6 @@ interface Props {
   listKey: string;
   /** 지도 보기 중 — 목록은 붙여 둔 채 숨긴다(세션 351: 큰 목록 해체가 지도 전환 INP 의 진범) */
   hidden: boolean;
-  urlFilters?: ArticleFilters;
   isInCompare: (no: string) => boolean;
   compareFull: boolean;
   onToggleCompare: (item: CompareItem) => void;
@@ -53,9 +52,8 @@ const thCls = "px-3 py-2.5 text-xs font-bold text-brand-muted whitespace-nowrap 
 
 /**
  * 검색 결과 목록(세션 525 · B40 PR 2a) — 데스크톱 표 + 휴대폰 카드 + 「더 보기 · n / N」.
- * 매물수 칸은 자료에 매물 수가 하나라도 있을 때만(비로그인은 BE 가 걷어내 칸째 없다 — 빈 「-」 칸을 그리지 않는다).
  */
-export default function SearchResults({ complexes, listKey, hidden, urlFilters, isInCompare, compareFull, onToggleCompare }: Props) {
+export default function SearchResults({ complexes, listKey, hidden, isInCompare, compareFull, onToggleCompare }: Props) {
   const [shown, setShown] = useState(() => ({ key: listKey, n: readShown(listKey) ?? SEARCH_PAGE_SIZE }));
   // 검색어·지역·유형·정렬이 바뀌면 그 목록의 펼친 수(없으면 20)로 — 렌더 중 이전 값 비교
   if (shown.key !== listKey) setShown({ key: listKey, n: readShown(listKey) ?? SEARCH_PAGE_SIZE });
@@ -63,7 +61,6 @@ export default function SearchResults({ complexes, listKey, hidden, urlFilters, 
   const total = complexes.length;
   const count = Math.min(shown.n, total);
   const visible = complexes.slice(0, count);
-  const showArticles = complexes.some((c) => c.article_count !== undefined);
 
   const more = () => {
     const n = Math.min(count + SEARCH_PAGE_SIZE, total);
@@ -86,7 +83,6 @@ export default function SearchResults({ complexes, listKey, hidden, urlFilters, 
               <th className={`${thCls} w-15 text-right`}>최고층</th>
               <th className={`${thCls} w-15 text-center`}>준공</th>
               <th className={`${thCls} w-[65px] text-center`}>유형</th>
-              {showArticles && <th className={`${thCls} w-[65px] text-right`}>매물수</th>}
               <th className="px-2 py-2.5 text-xs font-bold text-brand-muted whitespace-nowrap w-10 text-center" title="최대 4개 단지를 비교할 수 있습니다">비교</th>
             </tr>
           </thead>
@@ -96,8 +92,6 @@ export default function SearchResults({ complexes, listKey, hidden, urlFilters, 
                 key={cpx.complex_no}
                 complex={cpx}
                 index={idx + 1}
-                urlFilters={urlFilters}
-                showArticleCount={showArticles}
                 isCompared={isInCompare(cpx.complex_no)}
                 compareFull={compareFull}
                 onToggleCompare={onToggleCompare}
@@ -113,7 +107,6 @@ export default function SearchResults({ complexes, listKey, hidden, urlFilters, 
           <ComplexCardMobile
             key={cpx.complex_no}
             complex={cpx}
-            urlFilters={urlFilters}
             isCompared={isInCompare(cpx.complex_no)}
             compareFull={compareFull}
             onToggleCompare={onToggleCompare}

@@ -17,7 +17,8 @@ export default function Footer() {
           <p className="text-xs">
             자료 출처: 국토교통부(실거래가·공시가격) · 한국부동산원(관리비·지역
             통계) · 국가데이터처(동네 통계) · 국립중앙의료원(응급의료) ·
-            보육통합정보(어린이집) · 네이버 부동산(회원 매물 · 2026.12.23까지)
+            보육통합정보(어린이집) · 네이버 부동산(단지 이름·세대수 같은 기본
+            정보 · 2026.12.23까지)
           </p>
         </div>
 
@@ -139,9 +140,10 @@ export default function Footer() {
               도움말
             </Link>
           </nav>
-          <p className="text-xs">
-            © {year} 그집얼마 — 아파트 실거래가·공시가격 조회
-          </p>
+          <div className="space-y-1 text-xs">
+            <p>운영: 이로움기획 · 이 홈페이지는 집을 중개하지 않습니다</p>
+            <p>© {year} 그집얼마 — 아파트 실거래가·공시가격 조회</p>
+          </div>
         </div>
       </div>
     </footer>

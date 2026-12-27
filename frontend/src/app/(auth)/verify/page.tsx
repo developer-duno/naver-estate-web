@@ -151,7 +151,7 @@ export default function VerifyPage() {
   // ── 1 분기: loading ──
   if (isLoading) {
     return (
-      <AuthLayout title="중개사 인증" description="인증 상태를 확인하고 있어요" hideBadges>
+      <AuthLayout title="중개사 인증" description="인증 상태를 확인하고 있어요">
         <div className="h-8 bg-gray-100 rounded animate-pulse" aria-label="로딩 중" />
       </AuthLayout>
     );
@@ -240,7 +240,7 @@ export default function VerifyPage() {
     // 휴·폐업 사업자 = rejected (진위는 맞지만 영업 안 함) → 거부 사유 + 재신청 동선
     if (result.status === "rejected") {
       return (
-        <AuthLayout title="인증 거부됨" hideBadges>
+        <AuthLayout title="인증 거부됨">
           <VerifyProgress currentStep="admin_approve" />
           <Alert variant="destructive" className="mb-4">
             <AlertDescription>
@@ -261,7 +261,7 @@ export default function VerifyPage() {
     }
     const desc = result.business_message + (uploadStatus === "error" ? ` 자격증 업로드 실패: ${uploadError}` : "");
     return (
-      <AuthLayout title={result.auto_approved ? "인증 완료" : "신청 접수됨"} hideBadges>
+      <AuthLayout title={result.auto_approved ? "인증 완료" : "신청 접수됨"}>
         <VerifyProgress currentStep="admin_approve" />
         <EmptyState
           icon={CircleCheckBig}

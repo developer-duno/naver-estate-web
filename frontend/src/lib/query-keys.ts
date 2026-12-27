@@ -18,6 +18,8 @@ export const queryKeys = {
 
   // Complex
   complex: (no: string) => ["complex", no] as const,
+  /** 단지 화면·비교용 — 토큰 없이 받은 답(getPublicComplex). 네이버 칸이 없어 complex 칸(토큰을 실은 답)과 섞지 않는다 */
+  publicComplex: (no: string) => ["publicComplex", no] as const,
   articles: (no: string, filters?: ArticleFilters) =>
     ["articles", no, filters] as const,
   /** invalidation prefix — 해당 단지의 모든 articles 쿼리 무효화용 */

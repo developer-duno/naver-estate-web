@@ -150,3 +150,43 @@ export function dateDot(d: string | null | undefined): string | null {
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
   return d.replace(/-/g, ".");
 }
+
+/**
+ * 관리사무소 전화를 02-1234-5678 꼴로. 번호로 안 읽히는 글(「055......」)·국번 뒤가 모두 0 인 것(0310000000)·
+ * 개인 것일 수 있는 휴대전화(01x)는 null — 실제 값 5,426건으로 확인(세션 583)
+ */
+export function telText(raw: string): string | null {
+  // 「041-531-4033~4」·「… (내선 1)」에서 숫자만 이으면 없는 번호가 된다 → 번호 하나만 적힌 글만 읽는다
+  if (!/^[\d\s().-]*\d{4}$/.test(raw.trim())) return null;
+  const digits = raw.replace(/\D/g, "");
+  const m = /^(02|0[3-6][1-5]|0[78]0|050\d)(\d{3,4})(\d{4})$/.exec(digits) ?? /^(1[5-8]\d{2})(\d{4})$/.exec(digits);
+  if (!m || /^0+$/.test(m.slice(2).join(""))) return null;
+  return m.slice(1).join("-");
+}
+
+/**
+ * 회사 이름 앞이나 뒤에 따로 적힌 세 글자 사람 이름 — 「○○○ 주식회사 …」·「…주택 ○○○」. 손님 화면에 개인 이름을 내지 않으려고 칸을 통째로 비운다.
+ * 「(주)○○○」는 회사 이름이라 남긴다. 성씨로 시작하는 회사 낱말은 뺀다 — 드물게 진짜 회사가 비는 쪽은 받아들인다
+ */
+const PERSON = "(?!이[앤엔]씨|신동아|신세계)[김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민나진엄채천방공현함변염여추도소석선설마길연위표명기반][가-힣]{2}";
+const PERSON_NEXT_TO_COMPANY = new RegExp(`^${PERSON}(?:\\s+\\S|\\s*(?:\\(주\\)|㈜|\\(유\\)))|(?:\\s|[가-힣]\\([주유]\\))${PERSON}$`);
+/** 두 글자 낱말이 다 갖춘 회사 이름 앞에 따로 붙은 꼴도 사람 이름으로 본다(전국 1곳). 「우미 건설」·「현진 종합건설(주)」은 회사다 */
+const SHORT_NAME_BEFORE_COMPANY = /^[가-힣]{2}\s+(?!종합|주택)[가-힣]{2,}건설\s*(?:주식회사|\(주\)|㈜)$/;
+
+/**
+ * 관리사무소가 칸을 채우려고 적은 글은 정보가 아니라 null — 「모름」·「만 45년 되어 알수 없음」·「1212121212」·「(주)」·
+ * 「○○입주자대표회의」·「○○재건축조합」(시공사가 아니다). 회사 이름 뒤 법인번호도 뗀다. 낱말은 실제로 들어온 꼴만(세션 583, 전국 17,335건) — 「대책위원회장 ○○○(부도때문)」처럼 사람 이름이 든 글도 있어 통째로 비운다
+ */
+export function kaptFact(raw: string | null | undefined): string | null {
+  const text = (raw ?? "").replace(/\s*\d{6}-\d{7}$/, "").trim();
+  const letters = text.replace(/\(주\)|㈜|주식회사/g, "").replace(/[^가-힣A-Za-z]/g, "");
+  return letters.length < 2 || /모름|모르|미상|불명|없음|미정|미표기|미기재|미확인|불가|확인\s?(?:안|후|불)|개인\s?사업자|관리사무소|한옥|https?:|\d{3,4}-\d{4}|부도|대책위|대리인|소장$|(?:주택|종합)관리|^(?:기타|자체|전체|폐업|SKT|LG U\+|알뜰폰)$|입주자대표회의|(?:조합|조함|재건축|아파트|맨션\))$|^\d+개 시공사$/.test(text) || PERSON_NEXT_TO_COMPANY.test(text) || SHORT_NAME_BEFORE_COMPANY.test(text) ? null : text;
+}
+
+const SIDO_WORD = /^(?:.+(?:특별시|광역시|자치시|도)|(?:서울|부산|대구|인천|광주|대전|울산|세종)시?|경기|강원|[충전경][남북]|제주)$/;
+
+/** 맨 앞 시·도를 뺀 도로명 주소 — "충청남도 아산시 …" → "아산시 …". 둘째 낱말이 시·군·구가 아니면(세종) 그대로 */
+export function cityRoadAddress(raw: string): string {
+  const words = raw.trim().split(/\s+/);
+  return SIDO_WORD.test(words[0]) && /[시군구]$/.test(words[1] ?? "") ? words.slice(1).join(" ") : words.join(" ");
+}

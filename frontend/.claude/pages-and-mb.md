@@ -9,9 +9,9 @@
 |--------|---------|-------------|
 | `/` (홈=검색 통합, 세션 314 · 세션 508 개편 · 세션 525 결과 새 틀) | **SearchExperience**(빈 화면은 `renderEmpty` → `components/home/HomeSections`: 큰 띠 `HomeHero`(h1)·머리 검색창·「지역으로 찾기」 → 결과 = 얇은 띠 `SearchBand` + h1 「…」 단지 N곳 + `SearchResults` 20곳씩 「더 보기」) + `getRegionHubTrend()`(지역 시세 흐름) + localStorage(히스토리/즐겨찾기) | `/api/live/search`, `/api/live/region`, `/api/regions/{시군구}/hub` |
 | `/search` → `/` 리다이렉트 | SearchExperience 공용 — 옛 `/search` 는 쿼리 보존하며 홈으로 redirect (직접 링크 6곳 잔존) | (동일) |
-| `/complex/[no]` | 서버 = `loadSummary()`(공개 요약 → 남색 띠·'한눈에 보기'·가까운 단지 · ISR) / 클라이언트 비로그인·일반 회원 = 공개 자료(공시가격·지하철·동네·공개 가격 기록·지역 흐름)로 「최근 거래 → 2년 → 대출 판 → 주변」(세션 524 B40 PR 1 — 구조 = `ui-patterns.md` §단지 화면 새 틀) / 승인 중개사 = `startLiveCrawl()`, `getCrawlStatus()`, `getArticles()`, `getPyeongDetails()`, `getPriceHistory()`, `startPriceCollect()` + useFavoriteStatus + ComplexNoteButton | `/api/complexes/{no}/public-summary`, `/api/live/{no}/articles/*`, `/api/complexes/{no}/*`, `/api/live/{no}/price-history/*` |
+| `/complex/[no]` | 서버 = `loadSummary()`(공개 요약 → 남색 띠·'한눈에 보기'·가까운 단지 · ISR) / 클라이언트(누구에게나 같은 화면 · 세션 583) = `getPublicComplex()`(로그인해도 토큰을 안 실음 — 정지·만료 손님도 같은 화면 · 저장 칸 `publicComplex` 는 비교·관심의 `complex` 와 따로) + 공개 자료(공시가격·K-apt·지하철·동네·공개 가격 기록·지역 흐름)로 「최근 거래 → 전세 → 2년 → 대출 판 → 이 단지는 → 주변」(구조 = `ui-patterns.md` §단지 화면 새 틀) + useFavoriteStatus·useCompare·인쇄. 매물(`/articles`)·실시간(`/api/live/*`)은 부르지 않는다 | `/api/complexes/{no}/public-summary`, `/api/complexes/{no}`, `/api/complexes/{no}/{official-prices,kapt,subway,neighborhood,public-price-history,region-trend}` |
 | `/region` · `/region/[sigungu5]` · `/region/[sigungu5]/[dong10]` | 서버 = `loadRegionIndex()`(정적 이름표 · BE 0) · `loadHub()` · `loadDong()`(ISR 하루 · 쿠키 안 읽음) · 클라이언트 = 허브 `DongTabs` 만(그 동만 보기 · 자료 요청 0) · 세션 526 B40 PR 2b 새 틀 — 구조 = `ui-patterns.md` §지역 3장 새 틀 · 없어진 동 장 = 허브 `#동코드` 307 | `/api/regions/{시군구}/hub`, `/api/regions/{시군구}/dongs/{동}` |
-| `/compare` | `getComplex()` x N + `getPriceStats()` x N (useQueries 병렬) + 인쇄/엑셀 | `/api/complexes/{no}`, `/api/complexes/{no}/price-stats` |
+| `/compare` | 누구에게나 같은 표(세션 583) = `getPublicComplex()` x N(토큰 없음 · 단지 화면과 같은 `publicComplex` 칸) (useQueries 병렬) + `usePublicTrend()`(정부 실거래가 추이) + 인쇄/엑셀 — 가격 통계·매물·평형 주소는 부르지 않는다 | `/api/complexes/{no}`, `/api/complexes/{no}/public-price-history` |
 
 ### 미분양 영역 (mibunyang)
 | 페이지 | API 호출 | 백엔드 라우터 |
@@ -28,7 +28,7 @@
 ### 중개 실무 (/broker) — 세션 511 PR 1, 서버 렌더 정적 장(로그인 없이 · BE 호출 없음)
 | 페이지 | 자료 | 비고 |
 |--------|------|------|
-| `/broker` | `lib/broker/upcoming-dates.ts`(손으로 관리 · 원문 확인 뒤에만 추가 · 지난 항목 삭제) + 서식 원문 링크(법제처·법무부, 사본 없음) + 계산기 4장·`/verify` 링크 | 사이트맵·`public/llms.txt` 등록 · 광고법 게이트 TARGETS 에 `src/lib/broker` · 「중개사 인증하면 되는 것」 문구는 비인증 화면과 대조한 뒤에만 쓴다(인증 전용 = 엑셀·데이터 갱신·인쇄 — 실거래·면적별 시세·매물표는 인증 없이도 보인다, 세션 511 검사 🟠) · 자료 파일에 적는 출처 주소는 열어서 그 공고가 맞는지 본 뒤에만(세션 511: 다른 공고 주소였다) |
+| `/broker` | `lib/broker/upcoming-dates.ts`(손으로 관리 · 원문 확인 뒤에만 추가 · 지난 항목 삭제) + 서식 원문 링크(법제처·법무부, 사본 없음) + 계산기 링크(「중개사 인증」 카드는 세션 583 에 뺌) | 사이트맵·`public/llms.txt` 등록 · 광고법 게이트 TARGETS 에 `src/lib/broker` · 「중개사 인증하면 되는 것」 문구는 비인증 화면과 대조한 뒤에만 쓴다(세션 583 부터 단지 화면은 인증과 상관없이 모두 같다 — 인증 전용이던 엑셀·데이터 갱신은 없어지고 인쇄는 누구나) · 자료 파일에 적는 출처 주소는 열어서 그 공고가 맞는지 본 뒤에만(세션 511: 다른 공고 주소였다) |
 | `/broker/[type]` | `lib/broker/checklists.ts`(손으로 관리 · 조문 주소는 열어 본 뒤에만 · 항목 id 는 체크 저장 키라 바꾸지 않는다) | 서버 정적 장(`generateStaticParams` = `BROKER_TYPES`(audience broker) · `dynamicParams = false` → 없는 유형·당사자용 유형 404) · 허브 버튼·사이트맵 행도 같은 목록에서 생성(lastmod = `checkedAt`) · 세션 513 PR 2a = `jeonse` 17항목 · 세션 513 PR 2b = 18항목(`jeonse.refused-docs`) · 체크 = 내 기기 저장(`broker_deals_v1` · `lib/broker/deals-storage.ts` · 부품 `components/broker/DealChecklist.tsx` · 이 판이 모르는 유형·항목 체크는 읽을 때 숨기고 쓸 때 보존 — 세션 515) · 세션 514: 머리에 「손님에게 보낼 목록: 세입자용 · 집주인용」(자료 `partyTypes`) · 세션 516: `sale` 15항목(자료 `lib/broker/sale-checklists.ts` · 손님 목록 = 매수인용·매도인용) · 세션 517: `wolse` 20항목(자료 `lib/broker/wolse-checklists.ts` · 18항목은 전세 글자 그대로 + 밀린 월세·인상/전환 상한 안내 2 · 손님 목록 = 세입자용·집주인용 · 버튼 순서 전세·월세·매매) · h1 꼴 「○○ 중개 체크 목록 — 공인중개사용」 |
 | `/broker/jeonse-guarantee` | `lib/broker/hug-guarantee.ts`(손으로 관리 · HUG 누리집 상품 안내 + 공지 37801 · 원문 확인일 `HUG_CHECKED_AT` · HUG 가 비율·전월세전환율을 바꾸면 상수와 확인일 함께) + 부품 `components/broker/HugLimitCalculator.tsx` | 세션 520 PR 5 · 전세보증 한도 계산(서버 정적 장 + 클라이언트 계산기 · 저장 0 · BE 호출 0) · 정적 폴더라 `/broker/[type]` 보다 먼저 잡힌다 · 결과는 원문의 숫자 조건 세 가지에 「들어감/넘음」만(「가입 가능/불가」 단정 0) · 적용 기준 줄은 상수에서 생성 · 허브 「자주 쓰는 계산」 맨 위 넓은 단추 · 「넣지 않은 것」에 HUG 항목이 있는 체크 목록 장(전세·월세 6장)에 「한도 계산 →」 |
 | `/checklist` | `PARTY_TYPES`(audience party) 로 카드 생성 | 계약 체크 목록 모음 장(세션 514) · 서버 정적 · 카드 4장(세션 516: 세입자·집주인·매수인·매도인) · 맨 아래 중개사용 `/broker` 줄(세션 516 — 매매가 생겨 허브로) · 들어오는 문 = 홈 「계산기 모음」 카드(`HomeToolCards`) · `/broker/jeonse` 머리 링크 · 사이트맵·llms.txt (헤더 메뉴 없음) |
@@ -44,7 +44,7 @@
 ### 인증·관리·마케팅·블로그
 | 페이지 | API 호출 | 백엔드 라우터 |
 |--------|---------|-------------|
-| `/login`, `/signup`, `/verify` | Supabase Auth + `/api/users/login-record` | `/api/users/*` |
+| `/login`, `/signup`, `/verify`(잠긴 길 — 홈으로, 세션 583) | Supabase Auth + `/api/users/login-record` | `/api/users/*` |
 | `/admin` (+ /admin/users/scheduler/etc) | `getAdminDetailedStats()`, `getAdminUsers()`, FreshnessCard 등 | `/api/admin/*` |
 
 > **관리자 화면 구조(세션 419, PR #584 — 리뉴얼 A2·A3·A4)**: `/admin` 대시보드는 세로 한 열 **4층**이다 —

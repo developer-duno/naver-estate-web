@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <AuthLayout title="재설정 링크 발송 요청 완료" hideBadges>
+      <AuthLayout title="재설정 링크 발송 요청 완료">
         <EmptyState
           icon={MailCheck}
           title="재설정 링크를 보냈어요"

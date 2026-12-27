@@ -1,9 +1,9 @@
 /**
- * SearchResults — 검색 결과 20곳씩 + 「더 보기 · n / N」 + 펼친 수 되살리기 + 매물수 칸 판정(세션 525 · B40 PR 2a)
+ * SearchResults — 검색 결과 20곳씩 + 「더 보기 · n / N」 + 펼친 수 되살리기 + 매물수 칸 없음(세션 525 · B40 PR 2a)
  * (가) 처음 20 · 누르면 40 · 끝에서 단추 없음 · N ≤ 20 이면 단추 없음 · 표와 카드가 같은 수
  * (나) 같은 목록 이름으로 다시 그리면 세션 저장소의 펼친 수를 되살린다
  * (다) 목록 이름(검색어·지역·유형·정렬)이 바뀌면 20 으로
- * (라) 매물수 칸은 자료에 매물 수가 있을 때만 — 비로그인 자료(칸 없음)엔 머리칸 9 · 로그인 자료 10 · 빈 「-」 없음
+ * (라) 자료에 매물 수가 와도(로그인 응답) 매물수 칸·줄을 그리지 않는다 — 누구나 머리칸 9 · 빈 「-」 없음(세션 583)
  * 실행: npx vitest run src/components/search/__tests__/SearchResults.test.tsx
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -116,9 +116,12 @@ describe("SearchResults — 20곳씩 더 보기", () => {
   });
 });
 
-describe("SearchResults — 매물수 칸", () => {
-  it("(라) 비로그인 자료(매물 수 없음): 머리칸 9 · 매물수 칸 없음 · 목록에 「-」 단독 글자 없음", () => {
-    const { container } = renderList(makeComplexes(5));
+describe("SearchResults — 매물수 칸 없음", () => {
+  it.each([
+    ["비로그인 응답(매물 수 없음)", false],
+    ["로그인 응답(매물 수 있음)", true],
+  ])("(라) %s: 머리칸 9 · 매물수 칸 없음 · 목록에 「-」 단독 글자 없음", (_n, withArticles) => {
+    const { container } = renderList(makeComplexes(5, withArticles));
     const ths = Array.from(container.querySelectorAll("thead th")).map((t) => t.textContent);
     expect(ths).toHaveLength(9);
     expect(ths).not.toContain("매물수");
@@ -126,14 +129,6 @@ describe("SearchResults — 매물수 칸", () => {
       (el) => el.children.length === 0 && el.textContent?.trim() === "-",
     );
     expect(dashes).toHaveLength(0);
-    expect(screen.queryByText(/^매물 \d+건/)).not.toBeInTheDocument();
-  });
-
-  it("로그인 자료(매물 수 있음): 머리칸 10 · 매물수 칸 · 카드 셋째 줄 「매물 N건」", () => {
-    const { container } = renderList(makeComplexes(5, true));
-    const ths = Array.from(container.querySelectorAll("thead th")).map((t) => t.textContent);
-    expect(ths).toHaveLength(10);
-    expect(ths).toContain("매물수");
-    expect(screen.getAllByText("매물 1건").length).toBeGreaterThan(0);
+    expect(container.textContent).not.toMatch(/매물|\d건/);
   });
 });

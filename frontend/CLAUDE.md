@@ -16,7 +16,7 @@
 
 ```
 frontend/src/
-├── app/           # Next.js App Router (31 페이지 = page.tsx 실측, mibunyang/* + tools/* 6종(세션 508 후순위 대출 한도 추가) + admin/* + blog/* + search/favorites 매물 즐겨찾기 포함)
+├── app/           # Next.js App Router (31 페이지 = page.tsx 실측, mibunyang/* + tools/* 6종(세션 508 후순위 대출 한도 추가) + admin/* + blog/* + search/favorites 매물 즐겨찾기 포함 — 잠긴 길 3개(/pricing·/verify·/search/favorites)는 `lib/locked-paths.ts` 가 홈으로 보낸다)
 ├── components/    # 재사용 컴포넌트 (mb/47 — 세션 314~319 분양탭·지도뷰·인프라 누적 / admin/21 + ui/13 + complex/7 + article/7 + filter/4 + search/2 + blog/2 + 루트 45, `__tests__/` 제외 — 루트에 ArticleFavoritesTab 등 누적)
 ├── hooks/         # 커스텀 훅 (21개, useLocalStorageList + useLocalStorageFavorites 제네릭 훅 포함)
 ├── lib/           # 47개 (최상위 37 + api/ 9 모듈 + admin/ 1, `__tests__/` 제외 — storage/format/query-keys 별도 폴더 아니라 최상위 .ts 통합)
@@ -58,7 +58,6 @@ frontend/src/
 ### 4. 컴포넌트 메모이제이션
 - `ArticleTable`, `ComplexRow`: `memo()` 적용
 - `FilterBar`: `memo()` + useReducer, debounce 500ms (입력), immediate (셀렉트/체크박스)
-- `PriceHistoryChart`: `dynamic(() => import(...), { ssr: false })` 동적 임포트
 
 ### 5. 관리자 화면 공통 래퍼
 - `/admin` 영역에 새 카드형 UI (헤더 + 본문 구조) 추가 시 **반드시 `AdminCard` 컴포넌트 사용**

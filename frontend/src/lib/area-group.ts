@@ -2,10 +2,9 @@
  * 전용면적 묶음 — 정수 ㎡ 로 내림 (세션 474 B27, 사장님 결정 D2 「ㄱ. 정수 ㎡로 내림」).
  *
  * BE 정본 = backend/crawler/area_group.py `area_group_of` (84.94 → 84 · 59.98 → 59 · 0 이하·못 읽음 → null).
- * 화면은 평형표(PyeongDetail.exclusive_area 문자열)와 공시가격(prvuse_ar 숫자)을 같은 규칙으로 묶을 때만 쓴다.
+ * 화면은 매물 목록을 같은 면적끼리 거를 때 쓴다.
  */
-import { areaRangeSummary, countSuffix } from "@/lib/range-price";
-import type { AreaPrice, ArticleFilters } from "@/types";
+import type { ArticleFilters } from "@/types";
 
 export function areaGroupOf(value: string | number | null | undefined): number | null {
   if (value == null || value === "") return null;
@@ -13,45 +12,6 @@ export function areaGroupOf(value: string | number | null | undefined): number |
   if (!Number.isFinite(num) || num <= 0) return null;
   const group = Math.floor(num);
   return group > 0 ? group : null;
-}
-
-/**
- * 대표 면적을 뺀 다른 면적 줄 — "84㎡ 2억 2,000만~2억 4,900만 (3건) · 42㎡ —" (최대 3개, 세션 479 B29 범위화).
- * area_prices 는 BE 가 평형표의 모든 묶음을 대표 먼저·거래 수 순으로 준다 — 그 순서 그대로 쓴다(묶음 규칙·세대수의 정본은 BE).
- * 건수 = 그 묶음 거래 목록 길이(목록이 비면 건수 생략) · price_median 은 읽지 않는다.
- */
-export function otherAreaText(rep: number, areaPrices: AreaPrice[], max = 3): string {
-  return areaPrices
-    .filter((ap) => ap.area_m2 !== rep)
-    .slice(0, max)
-    .map((ap) => {
-      const s = areaRangeSummary(ap, false);
-      return `${ap.area_m2}㎡ ${s.value}${countSuffix(s)}`;
-    })
-    .join(" · ");
-}
-
-/**
- * 평형표로 고른 대표 면적 묶음(세션 475 PR 6) — BE crawler/area_group.py `pick_representative` 와 같은 규칙:
- * 묶음별 세대수 합 최다 → 동률이면 작은 면적. 화면엔 최근 거래 수가 없어 BE 의 "동률이면 거래 수" 단계는 빠진다.
- * 면적을 하나도 못 읽으면 null.
- */
-export function pickRepresentativeArea(
-  table: { exclusive_area?: string; household_count_by_pyeong?: string }[],
-): number | null {
-  const households = new Map<number, number>();
-  for (const p of table) {
-    const area = areaGroupOf(p.exclusive_area);
-    if (area == null) continue;
-    // BE parse_households 와 같게 — 쉼표를 지우고 첫 숫자 덩어리, 못 읽으면 0
-    const hh = Number((p.household_count_by_pyeong ?? "").replace(/,/g, "").match(/\d+/)?.[0] ?? 0);
-    households.set(area, (households.get(area) ?? 0) + hh);
-  }
-  let best: number | null = null;
-  for (const [area, hh] of households) {
-    if (best == null || hh > households.get(best)! || (hh === households.get(best)! && area < best)) best = area;
-  }
-  return best;
 }
 
 /**
@@ -78,10 +38,4 @@ export function sameAreaFilters(
 /** 층별 시세 기준 줄 — "전용 59㎡ 대 매물 기준"(세션 475 PR 6). 묶음을 모르면 null(줄 없음) */
 export function floorAreaNote(area: number | null | undefined): string | null {
   return area ? `전용 ${area}㎡ 대 매물 기준` : null;
-}
-
-/** 그 면적 묶음의 6개월 정부 실거래(없으면 null) — 공시가율 분모(범위) */
-export function areaPriceOf(areaPrices: AreaPrice[] | undefined, group: number | null): AreaPrice | null {
-  if (group == null || !areaPrices) return null;
-  return areaPrices.find((ap) => ap.area_m2 === group) ?? null;
 }

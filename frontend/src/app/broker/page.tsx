@@ -3,7 +3,6 @@ import Link from "next/link";
 import { datesFrom, formatDateDot } from "@/lib/broker/upcoming-dates";
 import { todayKST } from "@/lib/broker/deadlines";
 import { CHECKLISTS, BROKER_TYPES } from "@/lib/broker/checklists";
-import { LISTING_HIDE_AFTER_DAYS, NAVER_LISTING_LAST_DATE } from "@/lib/constants";
 import DealDeadlines from "@/components/broker/DealDeadlines";
 
 // 「다가오는 날짜」에서 지난 항목이 빠지게 한 시간마다 새로 그린다(계산기 장과 같은 값)
@@ -167,29 +166,6 @@ export default function BrokerHubPage() {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section aria-labelledby="broker-verify" className={cardClass}>
-            <h2 id="broker-verify" className={cardTitleClass}>중개사 인증</h2>
-            <p className="mt-3 text-sm text-brand-muted leading-relaxed">
-              공인중개사 인증을 받으면 단지 화면에서 매물 엑셀 내보내기와 화면 인쇄를 쓸 수 있습니다. 매물은{" "}
-              {NAVER_LISTING_LAST_DATE}까지 받은 자료이고, 지금은 새 매물을 받지 못합니다.{" "}
-              마지막으로 확인한 지 {LISTING_HIDE_AFTER_DAYS}일이 넘은 매물은 목록에서 뺍니다.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link
-                href="/verify"
-                className="inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-4 text-sm font-bold text-white hover:bg-brand-navy/90"
-              >
-                공인중개사 인증하기
-              </Link>
-              <Link
-                href="/"
-                className="inline-flex min-h-11 items-center rounded-lg border border-brand-line px-4 text-sm font-bold text-brand-navy hover:bg-brand-bg"
-              >
-                단지 찾기
-              </Link>
-            </div>
           </section>
         </div>
       </div>

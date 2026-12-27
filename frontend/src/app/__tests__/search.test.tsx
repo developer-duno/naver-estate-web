@@ -158,7 +158,7 @@ describe("SearchPage", () => {
     });
   });
 
-  it("거래유형별 매물 수 → 0보다 큰 유형만 보조 텍스트로 표시", async () => {
+  it("거래유형별 매물 수가 응답에 있어도 화면에 그리지 않는다 (세션 583)", async () => {
     mockSearchParams.mockReturnValue(new URLSearchParams("q=래미안"));
     mockSearchComplexes.mockResolvedValue({
       complexes: [
@@ -169,25 +169,9 @@ describe("SearchPage", () => {
 
     renderSearch();
     await waitFor(() => {
-      // 데스크톱 행 + 모바일 카드 양쪽에 렌더 — 0인 월세/단기임대는 생략
-      expect(screen.getAllByText("매매 12·전세 5").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("래미안퍼스티지").length).toBeGreaterThan(0);
     });
-  });
-
-  it("거래유형별 매물 수 전부 0 → 보조 텍스트 미표시", async () => {
-    mockSearchParams.mockReturnValue(new URLSearchParams("q=래미안"));
-    mockSearchComplexes.mockResolvedValue({
-      complexes: [
-        makeComplex("C001", "래미안블레스티지", "APT", { 매매: 0, 전세: 0, 월세: 0, 단기임대: 0 }),
-      ],
-      total: 1,
-    });
-
-    renderSearch();
-    await waitFor(() => {
-      expect(screen.getAllByText("래미안블레스티지").length).toBeGreaterThan(0);
-    });
-    // 거래유형 보조 텍스트는 렌더되지 않음
-    expect(screen.queryByText(/매매 \d/)).not.toBeInTheDocument();
+    // 데스크톱 행·모바일 카드 어디에도 매물 수·거래유형별 수가 없다
+    expect(document.body.textContent).not.toMatch(/매매 \d|전세 \d|\d건|매물수/);
   });
 });

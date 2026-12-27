@@ -75,7 +75,7 @@ describe("Footer — 광고법 면책 조항", () => {
     render(<Footer />);
     expect(
       screen.getByText(
-        "자료 출처: 국토교통부(실거래가·공시가격) · 한국부동산원(관리비·지역 통계) · 국가데이터처(동네 통계) · 국립중앙의료원(응급의료) · 보육통합정보(어린이집) · 네이버 부동산(회원 매물 · 2026.12.23까지)",
+        "자료 출처: 국토교통부(실거래가·공시가격) · 한국부동산원(관리비·지역 통계) · 국가데이터처(동네 통계) · 국립중앙의료원(응급의료) · 보육통합정보(어린이집) · 네이버 부동산(단지 이름·세대수 같은 기본 정보 · 2026.12.23까지)",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/에어코리아/)).not.toBeInTheDocument();
@@ -84,6 +84,15 @@ describe("Footer — 광고법 면책 조항", () => {
       screen.getByText(`© ${year} 그집얼마 — 아파트 실거래가·공시가격 조회`),
     ).toBeInTheDocument();
     expect(screen.queryByText(/공인중개사 업무 도구/)).not.toBeInTheDocument();
+  });
+
+  // 세션 583 — 사장님이 정하신 글자 그대로, 저작권 줄 바로 위
+  it("운영자 한 줄이 글자 그대로 저작권 줄 바로 위에 있다", () => {
+    render(<Footer />);
+    const owner = screen.getByText("운영: 이로움기획 · 이 홈페이지는 집을 중개하지 않습니다");
+    expect(owner.nextElementSibling?.textContent).toBe(
+      `© ${new Date().getFullYear()} 그집얼마 — 아파트 실거래가·공시가격 조회`,
+    );
   });
 
   /**

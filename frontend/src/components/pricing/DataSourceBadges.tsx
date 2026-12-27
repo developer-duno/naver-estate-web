@@ -6,7 +6,7 @@ interface Source {
 }
 
 const SOURCES: Source[] = [
-  { name: "네이버 부동산", desc: "실시간 매물·시세" },
+  { name: "네이버 부동산", desc: "단지 기본 정보(2026.12.23까지)" },
   { name: "국토교통부", desc: "공공 실거래가" },
   { name: "에어코리아", desc: "단지 대기질" },
   { name: "NEMC", desc: "응급의료기관" },

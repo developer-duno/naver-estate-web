@@ -4,10 +4,10 @@
  * 실행: npx vitest run src/components/complex/consumer/__tests__/ConsumerComplexView.test.tsx
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import ConsumerComplexView, { CONSUMER_SOURCE_LINE, defaultArea } from "../ConsumerComplexView";
-import { END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
+import { ABOUT, END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/complex/6139" }));
 
@@ -50,8 +50,6 @@ function renderView(complex = makeComplex()) {
       <ConsumerComplexView
         complex={complex}
         endYm={END_YM}
-        aside={<div data-testid="aside-slot">잠금 카드 자리</div>}
-        footer={<div data-testid="footer-slot">맨 아래</div>}
         {...header}
       />
     </TestQueryProvider>,
@@ -59,38 +57,36 @@ function renderView(complex = makeComplex()) {
 }
 
 describe("ConsumerComplexView", () => {
-  it("카드 순서(휴대폰 한 열 = DOM) 최근 거래 → 2년 → 대출 판 → 주변 · 대출 판 큰 줄 · 맨 아래 칸 · 출처 줄", async () => {
+  it("카드 순서(휴대폰 한 열 = DOM) 최근 거래 → 2년 → 대출 판 → 주변 · 대출 판 큰 줄 · 출처 줄", async () => {
     renderView();
     await screen.findByTestId("consumer-region-sentence");
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["최근 거래", "2년 동안 어떻게 변했나", "이 집을 담보로", "주변은 어떤가"]);
     expect(screen.queryByTestId("consumer-summary")).toBeNull();
     expect(screen.getByTestId("consumer-loan-headline").textContent).toBe("추가로 가능한 담보대출 약 1억 990만");
-    expect(screen.getByTestId("footer-slot")).toBeInTheDocument();
     expect(screen.getByText(CONSUMER_SOURCE_LINE)).toBeInTheDocument();
     expect(api.getPublicPriceHistory).toHaveBeenCalledWith("6139", 59);
   });
 
-  it("넓은 화면 2열(3:2) — 대출 판만 오른쪽 열 1행부터 · 나머지(머리·최근 거래·2년·주변·잠금 카드)는 왼쪽 · 매물 자리는 격자 밖 전체 폭", async () => {
+  it("넓은 화면 2열(3:2) — 대출 판만 오른쪽 열 1행부터 · 나머지(머리·최근 거래·2년·주변)는 왼쪽 · 인쇄하면 카드가 쪽 사이에서 안 잘린다", async () => {
     renderView();
     await screen.findByTestId("consumer-region-sentence");
     const grid = screen.getByTestId("consumer-grid");
     expect(grid.className).toContain("grid-cols-1");
     expect(grid.className).toContain("lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]");
     // 왼쪽 카드 행은 auto · 마지막 1fr 행이 대출 판 남는 높이를 받는다(계산기를 펼쳐도 왼쪽 간격 그대로)
-    expect(grid.className).toContain("lg:grid-rows-[repeat(5,auto)_1fr]");
+    expect(grid.className).toContain("lg:grid-rows-[repeat(4,auto)_1fr]");
+    expect(grid.className).toContain("*:print:break-inside-avoid");
     const kids = Array.from(grid.children) as HTMLElement[];
     const loanCol = screen.getByTestId("consumer-loan-col");
-    expect(loanCol.className).toContain("lg:col-start-2 lg:row-start-1 lg:row-span-6");
+    expect(loanCol.className).toContain("lg:col-start-2 lg:row-start-1 lg:row-span-5");
     expect(loanCol).toContainElement(screen.getByTestId("consumer-loan"));
     // DOM 순서 = 휴대폰 순서 — 대출 판은 2년 카드 뒤, 주변 카드 앞(order 로 뒤집지 않는다)
     const idx = (el: Element) => kids.findIndex((k) => k === el || k.contains(el));
     expect(idx(screen.getByText("2년 동안 어떻게 변했나"))).toBe(idx(loanCol) - 1);
     expect(idx(screen.getByText("주변은 어떤가"))).toBe(idx(loanCol) + 1);
-    expect(idx(screen.getByTestId("aside-slot"))).toBe(kids.length - 1);
+    expect(idx(screen.getByText("주변은 어떤가"))).toBe(kids.length - 1);
     for (const k of kids) if (k !== loanCol) expect(k.className).not.toContain("col-start-2");
-    expect(loanCol).not.toContainElement(screen.getByTestId("aside-slot"));
-    expect(grid.contains(screen.getByTestId("footer-slot"))).toBe(false);
   });
 
   it("전세 카드가 있으면 최근 거래 바로 아래 · 왼쪽 행과 대출 판 걸침이 하나씩 늘어난다(세션 581)", async () => {
@@ -98,8 +94,57 @@ describe("ConsumerComplexView", () => {
     await screen.findByTestId("consumer-region-sentence");
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["최근 거래", "전세는 얼마인가", "2년 동안 어떻게 변했나", "이 집을 담보로", "주변은 어떤가"]);
-    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(6,auto)_1fr]");
-    expect(screen.getByTestId("consumer-loan-col").className).toContain("lg:row-start-1 lg:row-span-7");
+    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(5,auto)_1fr]");
+    expect(screen.getByTestId("consumer-loan-col").className).toContain("lg:row-start-1 lg:row-span-6");
+  });
+
+  it.each([
+    { jeonse: false, about: false, rows: 4, span: 5 },
+    { jeonse: true, about: false, rows: 5, span: 6 },
+    { jeonse: false, about: true, rows: 5, span: 6 },
+    { jeonse: true, about: true, rows: 6, span: 7 },
+  ])("왼쪽 행·대출 판 걸침 — 전세 $jeonse · 이 단지는 $about → $rows·$span(세션 583)", async ({ jeonse, about, rows, span }) => {
+    api.getComplexKapt.mockResolvedValue(about ? { ...KAPT, ...ABOUT } : KAPT);
+    renderView(makeComplex(jeonse ? { ...REGION, area_rents: [makeRent()] } : {}));
+    await screen.findByTestId("consumer-region-sentence");
+    if (about) await screen.findByText("이 단지는");
+    const titles = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(titles).toEqual([
+      "최근 거래", ...(jeonse ? ["전세는 얼마인가"] : []), "2년 동안 어떻게 변했나", "이 집을 담보로", ...(about ? ["이 단지는"] : []), "주변은 어떤가",
+    ]);
+    const grid = screen.getByTestId("consumer-grid");
+    expect(grid.children).toHaveLength(rows + 1); // 왼쪽 카드 수 + 대출 판
+    expect(grid.className).toContain(`lg:grid-rows-[repeat(${rows},auto)_1fr]`);
+    expect(screen.getByTestId("consumer-loan-col").className).toMatch(new RegExp(`lg:row-span-${span}$`));
+  });
+
+  it.each([{ high: 5, about: false, rows: 4 }, { high: 50, about: true, rows: 5 }])(
+    "K-apt 는 50층뿐, 우리 기록은 $high층 → 이 단지는 $about · 왼쪽 행 $rows(세션 583)",
+    async ({ high, about, rows }) => {
+      api.getComplexKapt.mockResolvedValue({ ...KAPT, top_floor: 50 });
+      renderView(makeComplex({ high_floor: high }));
+      await screen.findByTestId("consumer-region-sentence");
+      await waitFor(() => expect(api.getComplexKapt).toHaveBeenCalledWith("6139"));
+      await act(async () => { await new Promise((done) => setTimeout(done, 50)); }); // 답이 화면에 닿은 뒤 본다 — 받는 중에도 4행이다
+      expect(screen.getByTestId("consumer-grid").className).toContain(`lg:grid-rows-[repeat(${rows},auto)_1fr]`);
+      expect(screen.queryByText("50층") !== null).toBe(about);
+      expect(screen.getByTestId("consumer-grid").children).toHaveLength(rows + 1);
+    },
+  );
+
+  it("K-apt 자료가 없거나(404 → null) 못 받거나 받는 중이면 「이 단지는」 없이 나머지는 그대로 · 다시 시도 단추도 없다(세션 583)", async () => {
+    const never = new Promise<never>(() => {});
+    for (const answer of [() => Promise.resolve(null), () => Promise.reject(new Error("서버 오류")), () => never]) {
+      api.getComplexKapt.mockReset().mockImplementation(answer);
+      const { unmount } = renderView();
+      await screen.findByTestId("consumer-region-sentence");
+      await waitFor(() => expect(api.getComplexKapt).toHaveBeenCalledWith("6139"));
+      expect(screen.queryByText("이 단지는")).toBeNull();
+      expect(screen.getByText("주변은 어떤가")).toBeInTheDocument();
+      expect(screen.queryByTestId("consumer-load-retry")).toBeNull();
+      expect(screen.getByTestId("consumer-loan-col").className).toContain("lg:row-span-5");
+      unmount();
+    }
   });
 
   it("전세 카드는 최근 거래 카드에서 고른 면적을 따라 바뀐다(세션 581)", async () => {
@@ -121,7 +166,7 @@ describe("ConsumerComplexView", () => {
     expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 72㎡");
     expect(screen.getByText("노란 띠 = 59㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
     expect(screen.getByTestId("consumer-loan-target").textContent).toBe(loan);
-    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(6,auto)_1fr]");
+    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(5,auto)_1fr]");
     expect(api.getPublicPriceHistory).not.toHaveBeenCalledWith("6139", 72);
   });
 
@@ -129,7 +174,7 @@ describe("ConsumerComplexView", () => {
     renderView(makeComplex({ ...REGION, area_prices: [], rep_area_m2: null }));
     await screen.findByTestId("consumer-no-range");
     expect(screen.queryByText("전세는 얼마인가")).toBeNull();
-    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(5,auto)_1fr]");
+    expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(4,auto)_1fr]");
   });
 
   it("면적을 바꾸면 S1·요약·B1 이 같이 바뀐다", async () => {
@@ -201,7 +246,7 @@ describe("ConsumerComplexView", () => {
     await waitFor(() => expect(api.getRegionTrend.mock.calls.length).toBe(before + 1));
   });
 
-  it("서버 요약(seed)이 있으면 공시가격·지하철은 initialData — 브라우저가 다시 부르지 않는다 · 관리비는 부르지 않는다(세션 483 PR 3b)", async () => {
+  it("서버 요약(seed)이 있으면 공시가격·지하철은 initialData — 브라우저가 다시 부르지 않는다(세션 483 PR 3b) · K-apt 는 「이 단지는」 상자 몫으로 한 번만(세션 583)", async () => {
     render(
       <TestQueryProvider>
         <ConsumerComplexView complex={makeComplex()} seed={SEED} {...header} />
@@ -211,7 +256,7 @@ describe("ConsumerComplexView", () => {
     expect(screen.getByText("갑천역")).toBeInTheDocument(); // 지하철 = seed 값
     expect(api.getOfficialPrices).not.toHaveBeenCalled();
     expect(api.getComplexSubway).not.toHaveBeenCalled();
-    expect(api.getComplexKapt).not.toHaveBeenCalled();
+    expect(api.getComplexKapt.mock.calls).toEqual([["6139"]]);
     // 띠 그래프 마지막 달 = 서버 기준월(basis_ym "2026-08" → 26.08) — currentYm() 이 아니다
     expect(screen.getByTestId("consumer-bands").textContent).toContain("26.08");
     expect(screen.getByTestId("consumer-bands").textContent).not.toContain("26.10");

@@ -30,6 +30,7 @@ describe("SignupPage", () => {
     expect(screen.getByLabelText("비밀번호")).toBeInTheDocument();
     expect(screen.getByLabelText("비밀번호 확인")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "가입 신청" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/중개사 인증|매물|엑셀/);
   });
 
   it("약관 미동의 시 가입 버튼 disabled (data validation)", () => {
@@ -53,6 +54,9 @@ describe("SignupPage", () => {
     await waitFor(() => {
       expect(screen.getByText("가입 신청이 접수되었습니다")).toBeInTheDocument();
     });
+    // 가입하면 실제로 되는 것만 — 없어진 중개사 인증·매물·엑셀을 약속하지 않는다(세션 583)
+    expect(screen.getByText(/로그인한 채로 의견을 보내면 답장을 가입한 이메일로 받습니다/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/중개사 인증|매물|엑셀/);
   });
 
   it("마케팅 동의 체크 시 signUp options.data.agree_marketing=true 전달", async () => {

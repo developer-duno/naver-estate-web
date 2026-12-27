@@ -69,7 +69,6 @@ export function ResetPasswordClient({ hasCode }: { hasCode: boolean }) {
       <AuthLayout
         title={PAGE_TITLE}
         description={<span className="break-keep wrap-anywhere">{link.email} 계정의 새 비밀번호를 정해 주세요</span>}
-        hideBadges
       >
         <NewPasswordForm
           userId={link.userId}
@@ -84,7 +83,7 @@ export function ResetPasswordClient({ hasCode }: { hasCode: boolean }) {
 
   if (link.state === "checking") {
     return (
-      <AuthLayout title={PAGE_TITLE} hideBadges>
+      <AuthLayout title={PAGE_TITLE}>
         <div role="status" className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
           링크를 확인하고 있습니다...
@@ -95,7 +94,7 @@ export function ResetPasswordClient({ hasCode }: { hasCode: boolean }) {
 
   const notice = NOTICES[link.state];
   return (
-    <AuthLayout title={PAGE_TITLE} hideBadges>
+    <AuthLayout title={PAGE_TITLE}>
       <div className="break-keep">
         <EmptyState
           icon={notice.icon}

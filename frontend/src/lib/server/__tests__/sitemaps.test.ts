@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as complexesRoute from "@/app/sitemaps/complexes.xml/route";
 import * as regionsRoute from "@/app/sitemaps/regions.xml/route";
+import { DATA_EDITION } from "../public-summary";
 import { SITEMAP_URL_LIMIT, escapeXml, regionsSitemapResponse, urlsetXml } from "../sitemaps";
 
 const FAKE_KEY = "test-ssr-key-not-real";
@@ -133,7 +134,7 @@ describe("지역 사이트맵 /sitemaps/regions.xml", () => {
       "https://xn--2i0b17tjtjo6d.com/region/30200/3020011800",
     ]);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("http://api.test/api/regions/sitemap-codes");
+    expect(url).toBe(`http://api.test/api/regions/sitemap-codes?edition=${DATA_EDITION}`);
     expect((init as RequestInit).headers).toEqual({ "X-SSR-Key": FAKE_KEY });
   });
 

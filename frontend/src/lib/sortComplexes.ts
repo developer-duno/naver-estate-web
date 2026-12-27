@@ -15,8 +15,6 @@ export function sortComplexes(complexes: Complex[], sortBy: string): Complex[] {
       return sorted.sort((a, b) => (b.use_approve_ymd ?? "").localeCompare(a.use_approve_ymd ?? ""));
     case "year_asc":
       return sorted.sort((a, b) => (a.use_approve_ymd ?? "").localeCompare(b.use_approve_ymd ?? ""));
-    case "article_desc":
-      return sorted.sort((a, b) => (b.article_count ?? 0) - (a.article_count ?? 0));
     default:
       return complexes;
   }

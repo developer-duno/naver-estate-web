@@ -124,7 +124,6 @@ export const COMPLEX_SORT_OPTIONS = [
   { v: "household_asc", l: "세대수↑" },
   { v: "year_desc", l: "신축순" },
   { v: "year_asc", l: "오래된순" },
-  { v: "article_desc", l: "매물 많은순" },
 ] as const;
 
 /** 준공년도 필터 옵션 */

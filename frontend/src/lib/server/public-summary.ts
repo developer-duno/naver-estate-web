@@ -18,6 +18,13 @@ export const COMPLEX_NO_RE = /^\d{1,8}$/;
 /** ISR·데이터 캐시 수명(초) — 페이지 revalidate 와 같은 값 */
 export const SUMMARY_REVALIDATE_SEC = 86400;
 
+/**
+ * 자료 판 — 받는 주소에 붙여 저장본을 가른다(백엔드는 이 값을 읽지 않는다). 하루짜리 저장본은 새로 배포해도 남고,
+ * 하루가 지난 뒤 첫 손님도 옛 답을 본다. 전국 자료를 크게 새로 받은 뒤에는 이 날짜를 올려 배포한다 — 2026-12-27 매매를
+ * 전국 다시 받은 날, 거래가 있는 단지가 하루 넘게 「최근 2년 정부 실거래 기록 없음」이라 적혔다(세션 583).
+ */
+export const DATA_EDITION = "20261228";
+
 function apiBase(): string {
   return process.env.NEXT_PUBLIC_API_URL || "";
 }
@@ -31,7 +38,7 @@ export function ssrKeyHeaders(): Record<string, string> {
 export async function fetchPublicSummary(complexNo: string): Promise<PublicSummary | null> {
   const base = apiBase();
   if (!base) throw new Error("백엔드 주소가 없어 단지 요약을 받지 못했어요");
-  const res = await fetch(`${base}/api/complexes/${encodeURIComponent(complexNo)}/public-summary`, {
+  const res = await fetch(`${base}/api/complexes/${encodeURIComponent(complexNo)}/public-summary?edition=${DATA_EDITION}`, {
     headers: ssrKeyHeaders(),
     next: { revalidate: SUMMARY_REVALIDATE_SEC },
   });

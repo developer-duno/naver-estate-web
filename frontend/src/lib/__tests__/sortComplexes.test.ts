@@ -75,15 +75,15 @@ describe("sortComplexes", () => {
     expect(sorted.map((c) => c.complex_no)).toEqual(["2", "3", "1"]);
   });
 
-  // 매물 많은 순
-  it("article_desc — 매물수 큰 단지 먼저, 0건 단지 마지막", () => {
+  // 옛 주소에 남은 「매물 많은순」 값 — 받은 순서 그대로(세션 583)
+  it("article_desc — 없어진 정렬이라 받은 순서를 바꾸지 않는다", () => {
     const list = [
       makeComplex({ complex_no: "1", article_count: 5 }),
       makeComplex({ complex_no: "2", article_count: 0 }),
       makeComplex({ complex_no: "3", article_count: 30 }),
     ];
     const sorted = sortComplexes(list, "article_desc");
-    expect(sorted.map((c) => c.complex_no)).toEqual(["3", "1", "2"]);
+    expect(sorted.map((c) => c.complex_no)).toEqual(["1", "2", "3"]);
   });
 
   // null/undefined 안전성: 누락 필드를 0/빈문자열로 취급

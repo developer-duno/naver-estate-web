@@ -22,7 +22,7 @@ function shownDates(): (string | null)[] | null {
 }
 
 describe("/broker 페이지", () => {
-  it("h1 「중개 실무」 1개와 카드 제목 6개(「내 거래 신고 기한」은 「다가오는 날짜」 바로 아래 · 세션 519)", () => {
+  it("h1 「중개 실무」 1개와 카드 제목 5개(「내 거래 신고 기한」은 「다가오는 날짜」 바로 아래 · 세션 519)", () => {
     render(<BrokerHubPage />);
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
@@ -34,7 +34,6 @@ describe("/broker 페이지", () => {
       "거래 유형별 체크 목록",
       "자주 쓰는 계산",
       "서식 원문",
-      "중개사 인증",
     ]);
   });
 
@@ -72,7 +71,7 @@ describe("/broker 페이지", () => {
     render(<BrokerHubPage />);
     expect(shownDates()).toBeNull();
     expect(screen.queryByText("다가오는 날짜")).toBeNull();
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(5);
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(4);
   });
 
   it("지난 날짜가 빠지게 한 시간마다 새로 그린다", () => {
@@ -128,20 +127,11 @@ describe("/broker 페이지", () => {
     }
   });
 
-  it("중개사 인증 — /verify 「공인중개사 인증하기」 + 단지 찾기 /", () => {
-    render(<BrokerHubPage />);
-    const card = screen.getByRole("region", { name: "중개사 인증" });
-    expect(within(card).getByRole("link", { name: "공인중개사 인증하기" })).toHaveAttribute("href", "/verify");
-    expect(within(card).getByRole("link", { name: "단지 찾기" })).toHaveAttribute("href", "/");
-  });
-
-  it("중개사 인증 — 인증 전용 기능만 안내(엑셀·인쇄 · 새 매물은 못 받는다고 적음 · 비로그인에도 있는 실거래가는 적지 않음)", () => {
-    render(<BrokerHubPage />);
-    const card = screen.getByRole("region", { name: "중개사 인증" });
-    expect(card).toHaveTextContent("매물 엑셀 내보내기");
-    expect(card).toHaveTextContent("2026년 12월 23일까지 받은 자료이고, 지금은 새 매물을 받지 못합니다. 마지막으로 확인한 지 30일이 넘은 매물은 목록에서 뺍니다.");
-    expect(card).not.toHaveTextContent("데이터 갱신");
-    expect(card.textContent).not.toContain("실거래가");
+  it("중개사 인증 카드·매물 안내가 없다 — 인증으로 가는 길 0 (세션 583)", () => {
+    const { container } = render(<BrokerHubPage />);
+    expect(screen.queryByRole("region", { name: "중개사 인증" })).toBeNull();
+    expect(container.querySelectorAll('a[href^="/verify"]')).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/매물|인증하기|엑셀/);
   });
 
   it("메타 — canonical /broker · og url·images 명시(seo-metadata 룰 2·6)", () => {

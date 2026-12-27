@@ -109,6 +109,16 @@ export interface KaptInfo {
   kapt_name: string;
   /** 복도유형 (계단식·복도식·혼합식 등). 미상이면 null */
   corridor_type: string | null;
+  /** 시공사 — 아래 다섯 칸은 K-apt 기본정보. 옛 서버 응답에는 칸 자체가 없다 */
+  builder?: string | null;
+  /** 관리사무소 전화 (K-apt 원문 그대로, 예 "0415314033") */
+  office_tel?: string | null;
+  /** 난방 방식 (개별난방·지역난방 등) */
+  heat_type?: string | null;
+  /** 도로명 주소 */
+  road_address?: string | null;
+  /** 최고층 */
+  top_floor?: number | null;
   /** 관리비 기준월 YYYYMM */
   cost_month: string;
   /** 공용관리비 총액 (원) */

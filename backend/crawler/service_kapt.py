@@ -413,6 +413,42 @@ def household_from_basis(basis: dict) -> int | None:
     return household if ho_count is None else min(household, ho_count)
 
 
+# kapt_complex_map 칸 ← 기본정보(getAphusBassInfoV5) 글자 칸 (V079)
+_BASIS_TEXT_COLUMNS = {
+    "builder": "kaptBcompany",
+    "office_tel": "kaptTel",
+    "heat_type": "codeHeatNm",
+    "road_address": "doroJuso",
+}
+
+
+def _basis_text(raw) -> str | None:
+    """글자 칸 하나 — 앞뒤 공백을 뺀 원문. 빈 글자·"-"·"0"·글자가 아닌 값은 None."""
+    text = raw.strip() if isinstance(raw, str) else ""
+    return None if text in ("", "-", "0") else text
+
+
+def _basis_floor(raw) -> int | None:
+    """층수 칸 — 1 이상 정수(글자 "27"·27.0 포함)만, 아니면 None."""
+    try:
+        floor = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return int(floor) if floor >= 1 and floor.is_integer() else None
+
+
+def basis_extra_columns(basis: dict | None) -> dict:
+    """기본정보 응답에서 시공사·관리사무소 전화·난방·도로명 주소·최고층을 뽑는다 (V079, 세션 583).
+
+    값이 없어도 다섯 칸을 **늘 전부** 돌려준다 — 저장(upsert)이 넘긴 칸만 덮으므로, 칸을 빼면
+    짝이 바뀐 단지에 옛 단지의 값이 남는다.
+    """
+    basis = basis or {}
+    columns = {col: _basis_text(basis.get(key)) for col, key in _BASIS_TEXT_COLUMNS.items()}
+    columns["top_floor"] = _basis_floor(basis.get("kaptTopFloor"))
+    return columns
+
+
 def household_within_tolerance(ours: int | None, theirs: int | None) -> bool | None:
     """세대수 게이트. 통과 True / 탈락 False / 대조 불가(한쪽 없음) None.
 
@@ -1004,6 +1040,7 @@ def match_kapt_complexes(scheduler_job_id: str = "kapt_match") -> dict:
                         "match_score": round(ratio, 4),
                         "corridor_type": corridor,
                         "kapt_household_count": household,
+                        **basis_extra_columns(basis),
                         "matched_at": utcnow(),
                     },
                     "complex_no",

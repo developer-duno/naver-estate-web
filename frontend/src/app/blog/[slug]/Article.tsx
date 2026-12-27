@@ -60,21 +60,21 @@ export default function Article({
 
       <div className="mdx-content">{children}</div>
 
-      {/* '대출' 글(불법 대출 거르기 등)에는 가입 단추를 붙이지 않는다 — 다룬 도구가 없고, 대출 신청 단추처럼 읽힐 수 있다(세션 502) */}
+      {/* '대출' 글(불법 대출 거르기 등)에는 「단지 찾아보기」 상자를 붙이지 않는다 — 다룬 도구가 없고, 대출 신청 단추처럼 읽힐 수 있다(세션 502) */}
       {post.category !== "대출" && (
       <footer className="mt-12 pt-8 border-t border-gray-200">
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-6 sm:p-8 text-center">
           <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
-            지금 바로 시작해 보세요
+            궁금한 단지를 찾아보세요
           </h2>
           <p className="text-sm text-gray-600 mb-4">
-            글에서 다룬 분석 도구를 직접 써볼 수 있어요. 가입은 무료입니다.
+            실거래가 범위와 전세, 관리비를 로그인 없이 볼 수 있어요.
           </p>
           <Link
-            href="/signup"
+            href="/"
             className="inline-block bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm sm:text-base px-6 py-3 rounded-lg shadow-sm transition"
           >
-            무료로 시작하기 →
+            단지 찾아보기 →
           </Link>
         </div>
       </footer>

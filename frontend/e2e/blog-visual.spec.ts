@@ -31,7 +31,7 @@ test.describe("blog visual regression (iPhone + Desktop)", () => {
   test("/blog/[slug] hero + BlogFigure — iPhone (compare-workflow)", async ({ page }) => {
     await page.setViewportSize(VIEWPORTS.iphone);
     await page.goto("/blog/compare-workflow");
-    await expect(page.getByRole("heading", { name: /24행 비교/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /아파트 단지 비교하는 법/ })).toBeVisible();
     await expect(page).toHaveScreenshot("blog-slug-iphone.png", {
       fullPage: false,
       maxDiffPixelRatio: 0.02,
@@ -41,32 +41,10 @@ test.describe("blog visual regression (iPhone + Desktop)", () => {
   test("/blog/[slug] hero + BlogFigure — Desktop (compare-workflow)", async ({ page }) => {
     await page.setViewportSize(VIEWPORTS.desktop);
     await page.goto("/blog/compare-workflow");
-    await expect(page.getByRole("heading", { name: /24행 비교/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /아파트 단지 비교하는 법/ })).toBeVisible();
     // 로그인 확인이 끝나기 전 머리줄(로그인 버튼 없음)이 찍히지 않게 — 머리줄 전용 시험과 같은 기다림(세션 498)
     await expect(page.locator("header").first().getByRole("link", { name: "로그인" })).toBeVisible();
     await expect(page).toHaveScreenshot("blog-slug-desktop.png", {
-      fullPage: false,
-      maxDiffPixelRatio: 0.02,
-    });
-  });
-
-  test("/blog/[slug] hero + BlogFigure — iPhone (realtime-listing)", async ({ page }) => {
-    await page.setViewportSize(VIEWPORTS.iphone);
-    await page.goto("/blog/realtime-listing");
-    await expect(page.getByRole("heading", { name: /네이버 매물 조회 노하우/ })).toBeVisible();
-    await expect(page).toHaveScreenshot("blog-slug-realtime-iphone.png", {
-      fullPage: false,
-      maxDiffPixelRatio: 0.02,
-    });
-  });
-
-  test("/blog/[slug] hero + BlogFigure — Desktop (realtime-listing)", async ({ page }) => {
-    await page.setViewportSize(VIEWPORTS.desktop);
-    await page.goto("/blog/realtime-listing");
-    await expect(page.getByRole("heading", { name: /네이버 매물 조회 노하우/ })).toBeVisible();
-    // 로그인 확인이 끝나기 전 머리줄(로그인 버튼 없음)이 찍히지 않게 — 머리줄 전용 시험과 같은 기다림(세션 498)
-    await expect(page.locator("header").first().getByRole("link", { name: "로그인" })).toBeVisible();
-    await expect(page).toHaveScreenshot("blog-slug-realtime-desktop.png", {
       fullPage: false,
       maxDiffPixelRatio: 0.02,
     });

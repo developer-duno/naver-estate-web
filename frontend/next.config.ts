@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
     return [
       // 메모 기능 폐기 (세션 132) — 외부 색인 영구 리다이렉트
       { source: "/blog/article-notes-workflow", destination: "/blog", permanent: true },
+      // 네이버 매물·매물 상세·중개사 인증 화면이 없어져 내린 글 3편 (세션 584)
+      { source: "/blog/realtime-listing", destination: "/blog", permanent: true },
+      { source: "/blog/agent-verification-guide", destination: "/blog", permanent: true },
+      { source: "/blog/asking-price-trend", destination: "/blog", permanent: true },
     ];
   },
   async headers() {

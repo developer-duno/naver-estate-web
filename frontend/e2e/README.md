@@ -75,9 +75,9 @@ baseline 은 spec 파일별 `*-snapshots/` 디렉토리에 `<이름>-<project>-l
 (파일명에 project 가 들어가므로 같은 spec 을 두 project 에서 돌리면 장이 이중 생성된다 —
 `public` 의 testIgnore 가 `public-flow` 를 제외하는 이유).
 
-| project | PNG (현재 **22장** — 2026-09-26 실측: 2026-09-17 실측 20장 + 세션 417 `public-visual-mobile` 1장 − 세션 419 `admin-settings` 1장(설정 화면 삭제) + #589 `admin-dashboard-sections` 1장 + #590 `admin-mobile` 1장. `header-public-desktop` baseline 은 PR #501 에서 생성·커밋됨) |
+| project | PNG (현재 **20장** — 세션 584 에 내린 글 `blog-slug-realtime` 2장 삭제. 그 전 22장 = 2026-09-26 실측: 2026-09-17 실측 20장 + 세션 417 `public-visual-mobile` 1장 − 세션 419 `admin-settings` 1장(설정 화면 삭제) + #589 `admin-dashboard-sections` 1장 + #590 `admin-mobile` 1장. `header-public-desktop` baseline 은 PR #501 에서 생성·커밋됨) |
 |---|---|
-| `public` (10) | `blog-index-{desktop,iphone}` · `blog-slug-{desktop,iphone}` · `blog-slug-realtime-{desktop,iphone}` · `blog-slug-radar-weights-{desktop,iphone}` · `blog-slug-for-agents-{desktop,iphone}` |
+| `public` (8) | `blog-index-{desktop,iphone}` · `blog-slug-{desktop,iphone}` · `blog-slug-radar-weights-{desktop,iphone}` · `blog-slug-for-agents-{desktop,iphone}` |
 | `public-visual` (5) | `home` · `login` · `compare` · `mibunyang` · **`header-public-desktop`**(세션 400 신설) |
 | `admin` (5) | `admin-dashboard` · `admin-dashboard-sections` · `admin-data` · `admin-users` · `complex` (옛 `admin-settings` 는 세션 419 에 설정 화면과 함께 삭제) |
 | `admin-mobile` (1) | `admin-dashboard`(파일명 `admin-dashboard-admin-mobile-linux.png` — 데스크톱 장 `admin-dashboard-admin-linux.png` 와 접미사로 갈린다. ⚠ 접미사 필터 `*-admin-linux.png` 에는 안 걸리므로 두 꾸러미가 섞이지 않는다) |

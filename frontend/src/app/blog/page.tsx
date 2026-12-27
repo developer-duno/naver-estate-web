@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     url: "/blog",
     title: "블로그 — 공인중개사를 위한 인사이트 | 그집얼마",
     description:
-      "전세가율·시세 분석·미분양·매물 조회 노하우. 공인중개사 실무에 바로 쓰는 글 모음.",
+      "전세가율·시세 분석·미분양·세금 계산. 공인중개사 실무에 바로 쓰는 글 모음.",
     type: "website",
     // 기존 og-blog.svg 는 카톡·페북이 썸네일을 못 띄워 root 의 브랜드 PNG og 로 교체.
     // (openGraph 객체를 직접 지정하면 root opengraph-image 자동 상속이 끊겨 명시 필요 — 빌드 실측 확인)
@@ -61,14 +61,16 @@ export default function BlogIndexPage() {
 
       <section className="bg-blue-50 border border-blue-200 rounded-xl p-6 sm:p-8 text-center">
         <h2 className="text-lg sm:text-xl font-bold text-gray-900 mb-2">
-          글에서 다룬 도구를 직접 써보세요
+          궁금한 단지를 찾아보세요
         </h2>
-        <p className="text-sm text-gray-600 mb-4">가입하면 바로 분석 기능을 써볼 수 있어요.</p>
+        <p className="text-sm text-gray-600 mb-4">
+          실거래가 범위와 전세, 관리비를 로그인 없이 볼 수 있어요.
+        </p>
         <Link
-          href="/signup"
+          href="/"
           className="inline-block bg-blue-600 hover:bg-blue-700 text-white font-medium text-sm sm:text-base px-6 py-3 rounded-lg shadow-sm transition"
         >
-          무료로 시작하기 →
+          단지 찾아보기 →
         </Link>
       </section>
     </div>

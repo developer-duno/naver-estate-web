@@ -15,7 +15,7 @@ function gfmOptions() {
     .replace(/^\s*\/\/.*$/gm, "")
     .replace(/\/\*[\s\S]*?\*\//g, "");
   expect(config.match(/remark-gfm/g), "next.config.ts 의 remark-gfm 은 한 번만").toHaveLength(1);
-  return { singleTilde: !/\["remark-gfm",\s*\{\s*singleTilde:\s*false\s*,?\s*\}\s*,?\s*\]/.test(config) };
+  return { singleTilde: !/\[\s*"remark-gfm",\s*\{\s*singleTilde:\s*false\s*,?\s*\}\s*,?\s*\]/.test(config) };
 }
 
 async function hasStrike(source, options) {

@@ -1,6 +1,6 @@
 """데이터 신선도 카드 — 종목별 메타·임계치
 
-표시 종목 13개의 라벨, 작업 주기(초), 기준 scheduler_job_id, 헛바퀴 감지 룰.
+표시 종목마다의 라벨, 작업 주기(초), 기준 scheduler_job_id, 헛바퀴 감지 룰.
 신호등 임계치는 주기의 1.5배(노랑) / 3배(빨강).
 
 - scheduler_job_id: crawler/scheduler.py SCHEDULER_JOB_META 와 일치 유지
@@ -217,6 +217,17 @@ FRESHNESS_ITEMS: list[dict] = [
         # service_kapt._ALL_EMPTY_MIN_TARGETS 와 같은 값 — 시험이 묶는다
         # (tests/test_kapt_blank_recheck.py test_spinning_threshold_matches_canary_threshold).
         "spinning_min_total": 10,
+    },
+    {
+        # 세션 582: 정부 새 소식 받기(scripts/run_policy_news.py). 집 서버 스케줄러 밖 — 다른 컴퓨터의 예약이 부르므로
+        # 회차가 아예 안 돌면 실패 기록조차 안 남는다. 그 빈틈을 이 카드가 메운다(예약표에 없는 일이라 scheduler_job_id 는 없음).
+        # 새 글이 0건인 날도 정상이라 정부 전세 신고와 달리 처리 0건 회차도 센다. 첫 정상 회차 전에는 "알 수 없음".
+        "key": "policy_news",
+        "label": "정부 새 소식 받기",
+        "expected_interval_seconds": 86400,  # 매일 — 노랑 1.5일 · 빨강 3일
+        "scheduler_job_id": None,
+        "new_rows_kind": None,
+        "new_rows_expected": False,
     },
 ]
 

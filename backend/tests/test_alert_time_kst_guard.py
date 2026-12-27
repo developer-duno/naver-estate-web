@@ -79,6 +79,8 @@ _NO_TIME_MODULES: dict[str, str] = {
         "결제 실패/중단 알림은 건수·사유만 — 시각 표기 0건",
     "crawler/field_drift_monitor.py":
         "채움률 드리프트 알림은 필드명·비율만 — 시각 표기 0건",
+    "crawler/policy_news_alert.py":
+        "새 소식 알림은 제목에서 읽은 시행 날짜(년·월·일)만 — 시각 표기 0건(세션 582 직독)",
     "crawler/scheduler_lock.py":
         "락 에러 알림은 상태 문구만 — 시각 표기 0건",
     "crawler/service_official_price.py":

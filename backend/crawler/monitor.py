@@ -366,7 +366,7 @@ def detect_issues_ex(db) -> tuple[list[dict], bool, dict[str, dict]]:
         })
 
     # 3. 데이터 미축적 — 신선도 red 종목
-    # ⚠ compute_freshness 는 8종목 풀 테이블 집계라 부하 시 8초 statement_timeout 을
+    # ⚠ compute_freshness 는 종목마다 표를 훑는 집계라 부하 시 8초 statement_timeout 을
     # 넘길 수 있다(세션 342 실측: articles slow query 9.6초). timeout 이 나면 트랜잭션이
     # aborted 되는데, 메인 db 를 공유하면 그 뒤 monitor_alerts SELECT/UPDATE 가 전부
     # InFailedSqlTransaction 으로 연쇄 실패한다. 그래서 freshness 는 **별도 세션**으로

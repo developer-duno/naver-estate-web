@@ -64,6 +64,20 @@ def test_send_telegram_disable_link_preview_in_payload(mock_post):
     "TELEGRAM_ENABLED": "true", "TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "123",
 }, clear=False)
 @patch("services.telegram.requests.post")
+def test_send_telegram_entities_in_payload(mock_post):
+    """entities 는 그대로 본문에 실리고, 안 주면 키 자체가 없다(다른 알림 창구는 그대로)."""
+    mock_post.return_value = MagicMock(status_code=200)
+    marks = [{"type": "bold", "offset": 0, "length": 2}]
+    assert send_telegram("제목", entities=marks) is True
+    assert mock_post.call_args[1]["json"]["entities"] == marks
+    assert send_telegram("제목") is True
+    assert "entities" not in mock_post.call_args[1]["json"]
+
+
+@patch.dict("os.environ", {
+    "TELEGRAM_ENABLED": "true", "TELEGRAM_BOT_TOKEN": "tok", "TELEGRAM_CHAT_ID": "123",
+}, clear=False)
+@patch("services.telegram.requests.post")
 def test_send_telegram_html_parse_mode_in_payload(mock_post):
     """정상: parse_mode="HTML" 주면 payload 에 parse_mode 키 포함"""
     mock_post.return_value = MagicMock(status_code=200)

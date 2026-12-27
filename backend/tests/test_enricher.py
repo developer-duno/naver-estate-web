@@ -109,6 +109,9 @@ class TestEnrichComplexDetail:
         # HF002 = 지역난방 단지의 연료 — 이름을 확인 못 해 비운다. 옛 표처럼 LPG 로 적으면 거짓이다
         (None, "HF002", None, None),
         ("HT001", "HF002", "개별난방", None),
+        ("HT005", "HF002", None, None),   # 표에 없는 방식 번호 — 짐작하지 않는다
+        ("HT002", "HF003", "중앙난방 (석유)", "석유"),
+        ("HT001", "HF004", "개별난방 (전기)", "전기"),
     ])
     @patch("services.enricher.NaverEstateAPI")
     def test_heat_code_names(self, mock_api, db, method, fuel, stored, stored_fuel):
@@ -123,6 +126,21 @@ class TestEnrichComplexDetail:
         assert enrich_complex_detail(db, "99999") is True
         cpx = db.query(ComplexModel).filter(ComplexModel.complex_no == "99999").first()
         assert (cpx.heat_method_type, cpx.heat_fuel_type) == (stored, stored_fuel)
+
+    @patch("services.enricher.NaverEstateAPI")
+    def test_unknown_heat_code_keeps_stored_name(self, mock_api, db):
+        """방식 이름을 모르는 응답이 이미 있는 난방 이름을 지우지 않는다. 글자 이름이 null 이어도 멈추지 않는다."""
+        upsert_complex_from_search(db, _make_complex_data())
+        q = db.query(ComplexModel).filter(ComplexModel.complex_no == "99999")
+        q.update({"heat_method_type": "지역난방"})
+        db.commit()
+        detail = _make_detail_response()
+        detail["complexDetail"].update({"heatMethodTypeCode": "HT005", "heatMethodTypeName": None, "heatFuelTypeCode": "HF002"})
+        mock_api.get_complex_detail.return_value = detail
+
+        from services.enricher import enrich_complex_detail
+        assert enrich_complex_detail(db, "99999") is True
+        assert (q.one().heat_method_type, q.one().construction_company) == ("지역난방", "삼성물산")
 
     @patch("services.enricher.NaverEstateAPI")
     def test_api_failure_no_crash(self, mock_api, db):

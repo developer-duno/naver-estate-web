@@ -55,7 +55,7 @@ def enrich_complex_detail(db, complex_no, throttle=None, *, failed_responses: li
     cd = detail.get("complexDetail") or {}
 
     # 난방 정보: 코드 -> 이름 매핑
-    heat_method = HEAT_METHOD_MAP.get(cd.get("heatMethodTypeCode"), cd.get("heatMethodTypeName", ""))
+    heat_method = HEAT_METHOD_MAP.get(cd.get("heatMethodTypeCode"), cd.get("heatMethodTypeName") or "")
     heat_fuel = HEAT_FUEL_MAP.get(cd.get("heatFuelTypeCode"), "")
     heat_str = heat_method + (f" ({heat_fuel})" if heat_fuel else "")
 
@@ -68,9 +68,11 @@ def enrich_complex_detail(db, complex_no, throttle=None, *, failed_responses: li
     floor_area_ratio = cd.get("floorAreaRatio") or cd.get("batlRatio")
     building_coverage_ratio = cd.get("buildingCoverageRatio") or cd.get("btlRatio")
 
+    # 방식 이름을 모르는 번호(지역난방 단지 등)면 난방 두 칸은 건드리지 않는다 — 이미 바로잡은 값을 지우지 않게.
+    heat_values = {"heat_method_type": heat_str, "heat_fuel_type": heat_fuel or None} if heat_method else {}
+
     db.query(ComplexModel).filter(ComplexModel.complex_no == complex_no).update({
-        "heat_method_type": heat_str.strip() or None,
-        "heat_fuel_type": heat_fuel or None,
+        **heat_values,
         "total_parking_count": safe_int(cd.get("parkingPossibleCount")) or safe_int(cd.get("totalParkingCount")),
         "construction_company": cd.get("constructionCompanyName"),
         "floor_area_ratio": floor_area_ratio,

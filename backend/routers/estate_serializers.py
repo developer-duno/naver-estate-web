@@ -177,9 +177,13 @@ def _calc_jeonse_ratio_range(a, area_ranges: dict[int, tuple[int, int] | None] |
     return jeonse_range(a.numeric_price, area_ranges.get(group)) if group is not None else None
 
 
+# 글 어디에 있든 휴대전화 꼴(01x · 국가번호 82 포함 · 맨 앞 0 이 빠진 것까지) — 앞뒤에 숫자가 더 붙은 것은 다른 번호로 본다
+_MOBILE = re.compile(r"(?<!\d)(?:(?:\+|00)?82[\s().-]*)?(?:\(0\)|0)?1[016-9][\s().-]*\d{3,4}[\s.-]*\d{4}(?!\d)")
+
+
 def public_office_tel(raw: str | None) -> str | None:
-    """관리사무소 전화 — 개인 것일 수 있는 휴대전화(01x)는 응답에 싣지 않는다(전국 11곳 · 세션 584). 나머지는 원문 그대로."""
-    return None if raw and re.match(r"(?:82)?0?1[016-9]\d{7,8}", re.sub(r"\D", "", raw)) else raw
+    """관리사무소 전화 — 개인 것일 수 있는 휴대전화가 섞이면 통째로 응답에 싣지 않는다(전국 11곳 · 세션 584). 나머지는 원문 그대로."""
+    return None if raw and _MOBILE.search(raw) else raw
 
 
 def kapt_cost_to_dict(cost, mapping) -> dict:

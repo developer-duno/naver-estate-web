@@ -848,9 +848,9 @@ def test_action_words_tell_owner_what_they_can_do():
 
 
 def test_stale_words_point_to_mac_and_news_has_own_words():
-    """멈춘 일은 모두 맥미니를 보라고 한다(세션 584) — 새 소식만 소식이라는 말을 넣은 글."""
+    """멈춘 일은 예약이면 맥미니, 관리자 단추로 시작했으면 집 서버를 보라고 한다(세션 584) — 새 소식만 소식이라는 말을 넣은 글."""
     common = ("→ 작업이 멈춘 채로 있어요. 손님 화면은 그대로 보입니다.\n"
-           "   예약 일을 하는 컴퓨터(맥미니)를 봐야 할 수 있으니 아침에 Claude 에게 알려주세요.")
+           "   컴퓨터(예약 일은 맥미니, 관리자 단추로 시작한 일은 집 서버)를 봐야 할 수 있으니 아침에 Claude 에게 알려주세요.")
     others = set(JOB_WORDS) - {"policy_news", "billing_charge"}
     assert len(others) > 20
     assert {action_words_for_job_type("crawl_stale", j) for j in others | {None}} == {common}

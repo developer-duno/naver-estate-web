@@ -128,3 +128,14 @@ def test_timeout_contention_does_not_alert(monkeypatch, lock_path):
 def test_lock_path_defaults_to_scripts_dir():
     """기본 락 경로 = scripts/scheduler.lock (orchestrator.pid 와 같은 디렉토리)."""
     assert sl.LOCK_PATH.replace("\\", "/").endswith("scripts/scheduler.lock")
+
+
+def test_lock_error_alert_points_to_mac(monkeypatch):
+    """예약이 하나도 시작되지 못했다는 알림은 예약을 도는 컴퓨터(맥미니)를 보라고 한다(세션 584)."""
+    import services.telegram as telegram
+
+    sent = []
+    monkeypatch.setattr(telegram, "send_telegram", lambda msg, *a, **k: sent.append(msg))
+    sl._alert_scheduler_lock_error("x.lock", OSError("시험"))
+    assert len(sent) == 1
+    assert "맥미니" in sent[0] and "서버를 다시 켜" not in sent[0]

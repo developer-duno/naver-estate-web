@@ -24,7 +24,7 @@ interface Props {
 export default function CopyButton({ text, label = "결과 복사", className }: Props) {
   const [copied, setCopied] = useState(false);
   // "복사됨" 표시 자동 해제 타이머 — 연속 클릭 시 이전 타이머 정리 + 언마운트 cleanup
-  // (선례: useCrawlAction.ts timersRef / VersionWatcher.tsx). web-rules.md 타이머 cleanup 룰.
+  // (선례: VersionWatcher.tsx). web-rules.md 타이머 cleanup 룰.
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleCopy = useCallback(async () => {

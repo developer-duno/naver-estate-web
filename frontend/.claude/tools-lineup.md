@@ -28,7 +28,6 @@
 
 - 검색 결과: ComplexCardMobile (md:hidden 카드뷰)
 - 단지 상세: 카드 한 줄 쌓기(lg 부터 2열) — `ui-patterns.md` §단지 화면 새 틀
-- 필터: FilterBar flex flex-wrap items-center gap-1.5
 - 페이지네이션: px-2 py-1 md:px-3 md:py-1.5
 
 ## 코드 구조 (분리 완료, FE 부분)

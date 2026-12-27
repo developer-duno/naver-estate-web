@@ -34,10 +34,6 @@ vi.mock("@/hooks/useSessionToken", () => ({
   }),
 }));
 
-vi.mock("@/components/CompareCharts", () => ({
-  default: () => <div data-testid="compare-charts" />,
-}));
-
 // 신분(role)까지 화면이 읽는 길 — 세션 + GET /api/users/me
 vi.mock("@/lib/supabase", () => ({
   createClient: () => ({

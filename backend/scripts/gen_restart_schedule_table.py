@@ -175,7 +175,7 @@ def generate_block() -> str:
         "|---|---|---|---|",
         *rows,
         "",
-        f"⏰ = 재시작 절대 금지 구간(스윕 임계 {_STALE_HOURS}h 초과 = 오래 도는 잡): "
+        f"⏰ = 맥 예약 서버 재시작 절대 금지 구간(본체 재시작에는 해당 없음 · 스윕 임계 {_STALE_HOURS}h 초과 = 오래 도는 잡): "
         + " · ".join(long_jobs),
         BLOCK_END,
     ]

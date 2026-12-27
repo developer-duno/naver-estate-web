@@ -109,13 +109,18 @@ def test_connect_event_sets_timeout_outside_transaction():
 
 
 _SESSION_SET_RE = re.compile(r"SET\s+(SESSION\s+)?statement_timeout", re.IGNORECASE)
+# 단 하나의 예외(세션 584): VACUUM 은 트랜잭션 밖이라 SET LOCAL 을 못 쓴다. 그 파일의 한 줄만 허용하고,
+# 되돌림은 test_vacuum_timeout.py 의 test_restores_even_when_interrupted 가, 되돌리기 실패 때 연결 버림은
+# test_restore_failure_discards_connection 이 지킨다. 여기에 파일을 더하지 말고 SET LOCAL 을 쓴다.
+_SESSION_SET_ALLOWED = ["crawler/vacuum_maintenance.py"]
 _SKIP_DIRS = {"tests", "__pycache__", ".pytest_cache", ".claude", "node_modules", "venv", ".venv"}
 
 
 def test_no_session_level_statement_timeout_set_outside_connect_event():
     """② 세션 단위 SET statement_timeout 금지 — 창고로 반납된 연결이 다음 요청에 그 값을 들고 간다.
 
-    늘릴 땐 SET LOCAL(그 트랜잭션만). db/database.py 의 connect 이벤트(8초 안전망 원본)만 예외.
+    늘릴 땐 SET LOCAL(그 트랜잭션만). 예외 = db/database.py 의 connect 이벤트(8초 안전망 원본)와
+    표 정리 한 줄(_SESSION_SET_ALLOWED — 줄이 하나 더 생겨도 빨강).
     """
     hits = []
     for root, dirs, files in os.walk(_BACKEND):
@@ -130,7 +135,8 @@ def test_no_session_level_statement_timeout_set_outside_connect_event():
                 for lineno, line in enumerate(f, 1):
                     if _SESSION_SET_RE.search(line):
                         hits.append(f"{os.path.relpath(path, _BACKEND)}:{lineno}")
-    assert hits == [], f"세션 단위 SET statement_timeout 발견(SET LOCAL 로 바꿀 것): {hits}"
+    files = [h.rsplit(":", 1)[0].replace(os.sep, "/") for h in hits]
+    assert files == _SESSION_SET_ALLOWED, f"세션 단위 SET statement_timeout 발견(SET LOCAL 로 바꿀 것): {hits}"
 
 
 def test_pool_timeout_becomes_503_with_retry_after():

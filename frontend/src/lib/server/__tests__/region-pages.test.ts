@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DATA_EDITION } from "../public-summary";
 import { fetchDongPage, fetchRegionHub, fetchSitemapCodes, loadDong, loadHub, loadRegionIndex } from "../region-pages";
 import { makeDong, makeHub } from "@/lib/seo/__tests__/region-fixture";
 
@@ -55,9 +56,9 @@ describe("받기 — 주소·열쇠·revalidate", () => {
     fetchMock.mockImplementation(async () => json(200, { hubs: ["30200"], dongs: [] }));
     await fetchSitemapCodes();
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
-      "http://api.test/api/regions/30200/hub",
-      "http://api.test/api/regions/30200/dongs/3020011800",
-      "http://api.test/api/regions/sitemap-codes",
+      `http://api.test/api/regions/30200/hub?edition=${DATA_EDITION}`,
+      `http://api.test/api/regions/30200/dongs/3020011800?edition=${DATA_EDITION}`,
+      `http://api.test/api/regions/sitemap-codes?edition=${DATA_EDITION}`,
     ]);
     for (const [, init] of fetchMock.mock.calls) {
       expect(init.headers).toEqual({ "X-SSR-Key": FAKE_KEY });

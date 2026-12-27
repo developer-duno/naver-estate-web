@@ -7,7 +7,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clientSeedOf, fetchPublicSummary, loadSummary, ssrKeyHeaders } from "../public-summary";
+import { DATA_EDITION, clientSeedOf, fetchPublicSummary, loadSummary, ssrKeyHeaders } from "../public-summary";
 import { makeSummary } from "@/lib/seo/__tests__/summary-fixture";
 
 // 전역 test-setup 의 next/navigation 가짜에는 notFound 가 없다 — 진짜 notFound(digest "…;404" 를 던짐)를 쓴다
@@ -70,7 +70,8 @@ describe("loadSummary — 404 와 throw 가르기", () => {
     const s = await loadSummary("6139");
     expect(s.name).toBe("햇살마을");
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("http://api.test/api/complexes/6139/public-summary");
+    expect(DATA_EDITION).toMatch(/^\d{8}$/);
+    expect(url).toBe(`http://api.test/api/complexes/6139/public-summary?edition=${DATA_EDITION}`); // 판이 바뀌면 하루짜리 저장본도 새로 뜬다
     expect(init.next).toEqual({ revalidate: 86400 });
     expect(init.headers).toEqual({ "X-SSR-Key": FAKE_KEY });
   });

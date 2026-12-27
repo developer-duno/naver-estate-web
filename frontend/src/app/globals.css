@@ -73,6 +73,13 @@
 
 /* 다크 모드 비활성화 — 라이트 모드 고정 */
 
+/* 방문 통계 동의 띠(components/visit-stats/VisitStatsStrip.tsx)가 떠 있는 동안, 화면 아래에 붙는 것들을 띠 높이만큼 올린다.
+   새로 화면 아래에 붙는 것을 만들면 여기에 더한다 */
+body:has([data-visit-strip]) { padding-bottom: var(--visit-strip-h, 0px); }
+body:has([data-visit-strip]) :is([data-testid="opinion-button"], [data-floating-bar], [data-version-notice], [data-sonner-toaster]) {
+  translate: 0 calc(-1 * var(--visit-strip-h, 0px));
+}
+
 /* 종이에만 보이는 단지 이름 — 화면과, 띠의 h1 이 같이 찍히는 브라우저 인쇄(Ctrl+P)에서는 숨는다 */
 .print-title { display: none; }
 

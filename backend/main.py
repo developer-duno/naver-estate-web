@@ -41,6 +41,7 @@ from routers import (
     stats,
     users,
     verify,
+    visit_stats,
 )
 from services.cache import get_dynamic_ttl
 
@@ -362,6 +363,7 @@ app.include_router(mb.router, prefix="/api/mb", tags=["미분양"])
 app.include_router(verify.router, prefix="/api/verify", tags=["중개사 검증"])
 app.include_router(opinions.router, prefix="/api/opinions", tags=["의견 보내기"])
 app.include_router(news.router, prefix="/api", tags=["새 소식"])
+app.include_router(visit_stats.router, prefix="/api/visit-stats", tags=["방문 통계"])
 # 결제·정기결제 라우터 — PAYMENT_ENABLED 게이트 (세션 400 무료 전환).
 #   꺼져 있으면(기본) 아래 7 엔드포인트 전부 403. 라우터 레벨 dependencies 는 엔드포인트
 #   인증 의존성보다 먼저 평가되므로 비로그인도 401 이 아니라 403 을 받는다.

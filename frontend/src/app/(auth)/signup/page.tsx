@@ -5,6 +5,7 @@ import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase";
 import { findPasswordProblem } from "@/lib/password-rules";
+import { markSignup } from "@/lib/visit-stats/goals";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { PasswordStrengthMeter } from "@/components/auth/PasswordStrengthMeter";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -57,6 +58,7 @@ export default function SignupPage() {
           msg;
         setError(translated);
       } else {
+        markSignup();
         setSuccess(true);
       }
     } catch {

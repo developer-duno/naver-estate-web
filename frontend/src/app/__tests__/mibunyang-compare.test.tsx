@@ -19,6 +19,9 @@ vi.mock("next/navigation", () => ({
 
 // next/dynamic 은 전역 test-setup 이 null 렌더로 바꿔 둔다 — datasets 를 받는 비교 추이 그래프만
 // 받은 값을 글자로 드러내는 가짜로 바꾼다(가격 그래프는 apartments 를 받으므로 계속 null)
+const { trackGoal } = vi.hoisted(() => ({ trackGoal: vi.fn() }));
+vi.mock("@/lib/visit-stats/track", () => ({ trackGoal }));
+
 vi.mock("next/dynamic", () => ({
   default: () => function DynamicStub({ datasets }: { datasets?: unknown[] }) {
     return datasets !== undefined
@@ -128,6 +131,8 @@ describe("미분양 비교 — 인쇄/복사/링크", () => {
     await waitFor(() => {
       expect(writeMock).toHaveBeenCalled();
     });
+    // 방문 통계의 「공유」 — 주소나 단지는 넘기지 않는다
+    expect(trackGoal.mock.calls).toEqual([["share"]]);
   });
 
   it("단지명 클릭 시 상세 페이지로 이동한다", async () => {

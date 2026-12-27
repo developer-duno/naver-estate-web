@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import http.client
 import io
 import json
 import re
@@ -127,13 +128,13 @@ def _download_registry() -> str:
     """정본을 내려받는다. 5xx·429·연결 실패는 쉬었다 다시(하루에 503 두 번 — 세션 582), 404 같은 확정 답은 바로 올린다."""
     for wait in (*FETCH_WAITS, None):
         try:
-            with urllib.request.urlopen(REGISTRY_URL, timeout=30) as resp:
+            with urllib.request.urlopen(REGISTRY_URL, timeout=10) as resp:
                 return resp.read().decode("utf-8")
-        except OSError as e:
+        except (OSError, http.client.HTTPException) as e:  # 뒤쪽 = 본문이 중간에 잘림
             code = getattr(e, "code", None)
             if wait is None or (code is not None and code != 429 and code < 500):
                 raise
-            print(f"정본 받기 실패({e}) — {wait}초 뒤 다시")
+            print(f"정본 받기 실패({e}) — {wait}초 뒤 다시", file=sys.stderr)
             time.sleep(wait)
     raise AssertionError("여기는 오지 않는다")
 
@@ -145,7 +146,7 @@ def load_registry(path: str | None) -> dict:
             raw = Path(path).read_text(encoding="utf-8")
         else:
             raw = _download_registry()
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise RegistryFetchError(str(e)) from e
     try:
         reg = json.loads(raw)

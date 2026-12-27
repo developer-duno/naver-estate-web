@@ -4,6 +4,7 @@
 양성 대조군(upsert.py·enricher.py·env_infra_fill.py(세션 473 에 지운 옛 범죄 통계 수집기) 의 실제 꼴)은 등록돼 있으면 통과해야 한다.
 """
 
+import http.client
 import io
 import json
 import os
@@ -680,13 +681,13 @@ def test_g4_registry_fetch_failure_says_rerun(tmp_path, capsys):
 
 
 def _fake_download(monkeypatch, answers):
-    """창구 답을 차례로 준다(숫자 = HTTP 오류 코드, None = 연결 실패, 글 = 정상). 쉰 초를 돌려준다."""
+    """창구 답을 차례로 준다(숫자 = HTTP 오류 코드, 예외 = 그대로 던짐, 글 = 정상). 쉰 초를 돌려준다."""
     waits, left = [], list(answers)
 
     def fake_urlopen(url, timeout):
         got = left.pop(0)
-        if got is None:
-            raise urllib.error.URLError("끊김")
+        if isinstance(got, Exception):
+            raise got
         if isinstance(got, int):
             raise urllib.error.HTTPError(url, got, "오류", None, None)
         return io.BytesIO(got.encode("utf-8"))
@@ -696,16 +697,21 @@ def _fake_download(monkeypatch, answers):
     return waits, left
 
 
-def test_registry_download_retries_temporary_failures(monkeypatch):
-    """503·연결 실패는 쉬었다 다시 받는다(세션 582 — 하루 두 번 503 으로 필수 검사가 빨강)."""
-    waits, left = _fake_download(monkeypatch, [503, None, json.dumps(_registry())])
+@pytest.mark.parametrize(
+    "first", [429, 500, 502, 503, TimeoutError("시간 초과"), urllib.error.URLError("끊김"), http.client.IncompleteRead(b"{")]
+)
+def test_registry_download_retries_temporary_failures(monkeypatch, first):
+    """5xx·429·연결 실패·읽다가 끊김은 쉬었다 다시 받는다(세션 582 — 하루 두 번 503 으로 필수 검사가 빨강)."""
+    waits, left = _fake_download(monkeypatch, [first, first, json.dumps(_registry())])
     assert audit_mod.load_registry(None)["version"] == 1
     assert waits == list(audit_mod.FETCH_WAITS) and left == []
 
 
-def test_registry_download_gives_up_after_last_try(monkeypatch):
-    """계속 실패하면 조용히 통과하지 않고 받기 실패로 끝난다."""
-    waits, left = _fake_download(monkeypatch, [503, 503, 503, json.dumps(_registry())])
+@pytest.mark.parametrize("fail", [503, http.client.IncompleteRead(b"{")])
+def test_registry_download_gives_up_after_last_try(monkeypatch, fail):
+    """계속 실패하면 조용히 통과하지 않고 받기 실패로 끝난다 · 쉬는 시간은 워크플로 제한(5분)보다 훨씬 짧다."""
+    assert sum(audit_mod.FETCH_WAITS) <= 30
+    waits, left = _fake_download(monkeypatch, [fail, fail, fail, json.dumps(_registry())])
     with pytest.raises(audit_mod.RegistryFetchError):
         audit_mod.load_registry(None)
     assert waits == list(audit_mod.FETCH_WAITS) and len(left) == 1

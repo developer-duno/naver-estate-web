@@ -34,7 +34,7 @@ paths:
 `billing_charge`·`routers/payment`(세션 409) · `policy_news_alert`(세션 582 — 정부 새 소식: 큰 규제 바로·아침 모음 + 게시판을 사흘 내리 못 받음) · `service_public`(세션 421 — 정부 실거래가 창구 남은 횟수 부족) ·
 `services/opinion_alert`(세션 435 — 2u 의견함 새 의견 알림·시간당 20통 넘김 알림, 호출부 `routers/opinions.py` · 세션 439 — 처음 보는 손님 화면 오류 알림 `notify_new_error` 도 같은 보내기 줄을 쓰되 상한은 따로 센다 — 오류 알림은 시간당 10통·넘으면 오류 전용 "잠시 멈춤" 1통(세션 441, 사장님 결정 — 오류가 쏟아져도 손님 의견 알림 20통이 밀리지 않게), 호출부 `POST /api/opinions/error`).
 
-- `policy_news_alert` 는 **스케줄러 밖**이다 — `backend/scripts/run_policy_news.py`(`--morning` = 아침 모음)가 부르므로 스케줄러 예약표·잡 목록에는 없다(실행 기록은 `crawl_jobs` 의 `policy_news`).
+- `policy_news_alert` 는 **스케줄러 밖**이다 — `backend/scripts/run_policy_news.py`(`--morning` = 아침 모음)가 부르므로 스케줄러 예약표·잡 목록에는 없다(실행 기록은 `crawl_jobs` 의 `policy_news`). 회차가 아예 안 돌면 신선도 카드 「정부 새 소식 받기」가 사흘 뒤 빨강 → 모니터가 텔레그램으로 알린다(한 번도 정상으로 안 끝났으면 「알 수 없음」이라 안 알린다).
 - 새 소식 발송 스위치 = `POLICY_NEWS_SEND`(**기본 꺼짐** · `true` 일 때만 보낸다). 꺼져 있으면 보낼 글을 로그에만 남기고 「알림」 표시도 안 찍는다. 켜져 있을 때 게시일이 7일을 넘긴 밀린 글은 보내지 않고 표시만 찍는다.
 
 텔레그램이 아닌 창구 하나: `services/telegram_health`(세션 439 — 매일 03:50 자료 보관함 정리 잡 안에서 텔레그램 통로를 점검(getMe·getChat, 메시지 안 보냄)하고 막혔으면 보내는 Gmail 주소 자신에게 우리말 메일 1통). 텔레그램이 막힌 날을 알리는 길이라 텔레그램을 쓰지 않는다 — 위 모듈·호출부 수에는 넣지 않는다.

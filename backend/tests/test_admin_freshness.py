@@ -46,7 +46,7 @@ def test_freshness_empty_db_unknown(client, db):
     res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
     assert res.status_code == 200
     body = res.json()
-    assert len(body["items"]) == 18  # 세션 359 신규 8종 + V051 K-apt 2종(단지매칭·관리비) 편입 − 세션604 대기질 + 세션 581 전세 신고
+    assert len(body["items"]) == 19  # 세션 359 신규 8종 + V051 K-apt 2종(단지매칭·관리비) 편입 − 세션604 대기질 + 세션 581 전세 신고 + 세션 582 새 소식
     for item in body["items"]:
         assert item["count"] == 0
         assert item["last_updated"] is None
@@ -314,6 +314,44 @@ def test_emergency_stale_goes_red(client, db):
     assert item["status"] == "red", f"100일 전(3.33×)이면 red: {item}"
 
 
+def _policy_job(status: str, ago: timedelta, processed: int = 0, job_type: str = "policy_news") -> CrawlJob:
+    """새 소식 회차 하나 — 스케줄러 밖이라 scheduler_job_id 는 비어 있다(service_policy_news 와 같은 꼴)."""
+    end = datetime.now(timezone.utc) - ago
+    return CrawlJob(job_type=job_type, status=status, started_at=end - timedelta(minutes=2),
+                    completed_at=end, processed_items=processed, total_items=60)
+
+
+@pytest.mark.parametrize(("ago", "expected"), [
+    (timedelta(hours=35), "green"), (timedelta(hours=37), "yellow"),
+    (timedelta(hours=71), "yellow"), (timedelta(hours=73), "red"),
+])
+def test_policy_news_signal_by_age(client, db, ago, expected):
+    """새 소식 받기 — 매일 주기: 1.5일(36시간) 넘으면 노랑, 3일(72시간) 넘으면 빨강. 새 글 0건 회차도 정상으로 센다."""
+    _make_admin(db)
+    db.add(_policy_job("completed", ago, processed=0))
+    db.commit()
+
+    res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
+    item = _get_item(res.json()["items"], "policy_news")
+    assert item["status"] == expected, item
+    assert (item["label"], item["spinning"], item["last_job"]) == ("정부 새 소식 받기", False, None)
+
+
+def test_policy_news_counts_only_its_own_completed_runs(client, db):
+    """실패 회차·다른 작업이 방금 돌았어도 새 소식의 마지막 정상 회차(4일 전)로 잰다 — 빨강."""
+    _make_admin(db)
+    db.add_all([
+        _policy_job("completed", timedelta(days=4), processed=7),
+        _policy_job("failed", timedelta(hours=1), processed=9),
+        _policy_job("completed", timedelta(hours=1), processed=500, job_type="emergency"),
+    ])
+    db.commit()
+
+    res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
+    item = _get_item(res.json()["items"], "policy_news")
+    assert (item["status"], item["count"]) == ("red", 7), item
+
+
 def test_complex_metric_fresh_green(client, db):
     """단지 가치지표 최신 완료가 1시간 전이면 green(36시간 주기, 0.028×)."""
     _make_admin(db)
@@ -426,7 +464,7 @@ def test_complex_detail_opst_stale_goes_red(client, db):
 # ── 응답 스키마 ──
 
 def test_freshness_response_schema(client, db):
-    """응답에 generated_at + 16 items 필수 필드 모두 포함 (세션 359: 신규 8종 편입)"""
+    """응답에 generated_at + 종목마다 필수 필드 모두 포함"""
     _make_admin(db)
     res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
     assert res.status_code == 200
@@ -444,6 +482,7 @@ def test_freshness_response_schema(client, db):
         # V051: K-apt 관리비 연동 2종
         "kapt_match", "kapt_costs",
         "public_rents",  # 세션 581 정부 전세 신고
+        "policy_news",  # 세션 582 정부 새 소식(스케줄러 밖)
     }
     assert keys == expected_keys
     for item in body["items"]:

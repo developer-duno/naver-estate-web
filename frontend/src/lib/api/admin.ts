@@ -100,7 +100,7 @@ export async function getSchedulerCalendar(
   });
 }
 
-/** 관리자: 데이터 신선도 조회 — 8개 종목 행 수 + 마지막 갱신 + 신호등 */
+/** 관리자: 데이터 신선도 조회 — 종목별 행 수 + 마지막 갱신 + 신호등 */
 export async function getDataFreshness(token: string) {
   return fetchApi<DataFreshnessResponse>(`/api/admin/data-freshness`, { headers: adminHeaders(token) });
 }

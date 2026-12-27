@@ -1,7 +1,7 @@
 """관리자 데이터 신선도 라우트
 
 스케줄러 completed 여부와 별개로 "DB 행이 실제로 갱신되었는가" 를
-8개 종목별로 한 번에 보여준다. 헛바퀴 감지를 위해 종목마다:
+종목별로 한 번에 보여준다. 헛바퀴 감지를 위해 종목마다:
   - last_updated: DB 행에 박힌 마지막 갱신 시각
   - last_job: 마지막 수집 작업 시각·처리 건수 (crawl_jobs)
   - new_rows: last_job.started_at 이후 새로 들어온 행 수 (가능한 종목만)
@@ -28,7 +28,7 @@ from .freshness_meta import FRESHNESS_ITEMS
 
 logger = logging.getLogger(__name__)
 
-# data-freshness 캐시 (세션 260). compute_freshness 가 8종목 풀 테이블 집계라 5초+.
+# data-freshness 캐시 (세션 260). compute_freshness 가 종목마다 표를 훑는 집계라 5초+.
 # 관리자 화면(30초 폴링)·수동 수집 후 무효화만 캐시 공유. monitor 는 직접 compute 유지
 # (10분 1회라 캐시 이득 0 + stale 캐시 false alarm 위험). 고정 5분 TTL.
 _FRESHNESS_CACHE_NAME = "freshness"
@@ -176,7 +176,7 @@ def _region_stats_freshness(db: Session) -> tuple:
 
 
 def compute_freshness(db: Session) -> dict:
-    """8개 종목 신선도 + 헛바퀴 감지 신호 계산 (DB 세션만 의존).
+    """종목별 신선도 + 헛바퀴 감지 신호 계산 (DB 세션만 의존).
 
     라우터·monitor 양쪽이 호출. 응답 형식은 기존 /data-freshness 와 동일.
     """
@@ -312,6 +312,16 @@ def compute_freshness(db: Session) -> dict:
                 _scheduler_id_match(_CARD_SCHEDULER_IDS["kapt_costs"]) & (CrawlJob.status == "completed"),
             )
         ).one(),
+        # 세션 582: 정부 새 소식 — 스케줄러 밖이라 scheduler_job_id 가 비어 있어 job_type 으로 찾는다.
+        # 표(V078)가 아니라 작업 기록으로 잰다(표가 없어도 목록 전체가 안 깨지게).
+        "policy_news": db.execute(
+            select(
+                func.max(CrawlJob.completed_at),
+                func.coalesce(func.max(CrawlJob.processed_items), 0),
+            ).where(
+                (CrawlJob.job_type == "policy_news") & (CrawlJob.status == "completed"),
+            )
+        ).one(),
     }
 
     naver_on = naver_crawl_enabled()
@@ -418,5 +428,5 @@ def get_data_freshness(
     db: Session = Depends(get_db),
     admin: dict = Depends(get_admin_user),
 ):
-    """8개 종목 신선도 + 헛바퀴 감지 신호 일괄 반환 (5분 캐시)."""
+    """종목별 신선도 + 헛바퀴 감지 신호 일괄 반환 (5분 캐시)."""
     return get_freshness_cached(db)

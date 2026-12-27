@@ -7,16 +7,15 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card";
-import { DataSourceBadges } from "@/components/pricing/DataSourceBadges";
 
 interface Props {
   title: string;
   description?: ReactNode;
   children: ReactNode;
-  hideBadges?: boolean;
 }
 
-export function AuthLayout({ title, description, children, hideBadges }: Props) {
+/** 로그인·가입 틀 — 출처 뱃지는 두지 않는다. 자료 출처는 모든 화면의 바닥글에 있다(세션 583) */
+export function AuthLayout({ title, description, children }: Props) {
   return (
     <div className="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] px-4 py-8">
       <Card className="w-full max-w-md">
@@ -26,11 +25,6 @@ export function AuthLayout({ title, description, children, hideBadges }: Props) 
         </CardHeader>
         <CardContent>{children}</CardContent>
       </Card>
-      {!hideBadges && (
-        <div className="w-full max-w-md mt-6">
-          <DataSourceBadges variant="compact" />
-        </div>
-      )}
     </div>
   );
 }

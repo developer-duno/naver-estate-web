@@ -106,11 +106,12 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       expect(byPath.get("/broker/jeonse-guarantee")!).toBe(new Date("2026-11-17").getTime());
       // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)은 2026-11-20 그대로
       expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
-      // 세션 570 — 계산기 6장 아래 「이렇게 계산해요」 글을 더한 날 2026-12-22(양도세·보유세는 세션 582 에 다시 바뀜)(옛 날짜: 후순위·취득 11-20 · 양도 12-19 · 중개·평 06-09)
-      for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee", "/tools/acquisition-tax",
-        "/tools/area-converter"]) {
+      // 세션 570 — 계산기 6장 아래 「이렇게 계산해요」 글을 더한 날 2026-12-22(양도세·보유세는 세션 582 에, 평 변환은 583 에 다시 바뀜)(옛 날짜: 후순위·취득 11-20 · 양도 12-19 · 중개·평 06-09)
+      for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee", "/tools/acquisition-tax"]) {
         expect(byPath.get(p)).toBe(new Date("2026-12-22").getTime());
       }
+      // 세션 583 — 평 변환 장(평을 같은 값으로 세는 화면 이름) 2026-12-27
+      expect(byPath.get("/tools/area-converter")).toBe(new Date("2026-12-27").getTime());
       // 세션 582 — 양도세 장(2027년 시행 소득세법 반영) 2026-12-27
       expect(byPath.get("/tools/transfer-tax")).toBe(new Date("2026-12-27").getTime());
       // 세션 582 — 보유세 장(2027년 종합부동산세 안내 상자) 2026-12-27

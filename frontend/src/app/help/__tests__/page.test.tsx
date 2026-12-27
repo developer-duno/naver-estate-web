@@ -47,6 +47,15 @@ describe("도움말", () => {
     }
   });
 
+  it("「이 단지는」 설명이 단지 화면 상자의 칸 이름을 빠짐없이 적는다", () => {
+    const src = readFileSync(resolve(ROOT, "src/components/complex/consumer/AboutSection.tsx"), "utf-8");
+    const labels = Array.from(src.matchAll(/\{ label: "([^"]+)", value: (?:builder|heat|kaptFact|floor|tel|road)/g), (m) => m[1]);
+    expect(labels).toHaveLength(6);
+    render(<HelpPage />);
+    const desc = screen.getByText("이 단지는").nextElementSibling?.textContent;
+    for (const name of [...labels, "한 달 관리비 자세히 보기", "공용 관리비", "개별 사용료"]) expect(desc).toContain(name);
+  });
+
   it("메타 — 제목·설명이 llms.txt 줄과 같고 og 그림이 있다", () => {
     const llms = readFileSync(resolve(ROOT, "public/llms.txt"), "utf-8");
     expect(llms).toContain(`[${metadata.title} | 그집얼마](https://xn--2i0b17tjtjo6d.com/help): ${metadata.description}`);

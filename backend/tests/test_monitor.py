@@ -304,6 +304,44 @@ def test_detect_issues_freshness_data_fields():
         db.close()
 
 
+def test_policy_news_never_ran_does_not_alert():
+    """엣지: 새 소식 받기가 한 번도 정상으로 안 끝났으면 「알 수 없음」이라 자료 오래됨 알림이 안 간다."""
+    db = TestSession()
+    try:
+        old = _utcnow() - timedelta(days=30)
+        db.add(CrawlJob(job_type="policy_news", status="failed", started_at=old, completed_at=old, created_at=old))
+        db.commit()
+        with patch("crawler.monitor.send_telegram", return_value=True) as mock_send:
+            run_monitor(db)
+        mock_send.assert_not_called()
+    finally:
+        db.close()
+
+
+def test_policy_news_stopped_sends_plain_telegram():
+    """정상: 새 소식 받기가 나흘째 안 돌면 우리말 이름으로 알린다 — 영어 이름·사실과 다른 안내 없이."""
+    db = TestSession()
+    try:
+        old = _utcnow() - timedelta(days=4)
+        db.add(CrawlJob(
+            job_type="policy_news", status="completed", started_at=old, completed_at=old, created_at=old,
+            processed_items=3, total_items=60,
+        ))
+        db.commit()
+        with patch("crawler.monitor.send_telegram", return_value=True) as mock_send:
+            run_monitor(db)
+        mock_send.assert_called_once()
+        msg = mock_send.call_args.args[0]
+        assert "<b>정부 새 소식 받기</b> 자료가 새로 안 들어오고 있어요 (한참 안 들어옴, 96시간째)" in msg
+        # 이 일은 건수를 세고, 집 서버 예약표에 없는 다른 컴퓨터의 일이다
+        for wrong in ("policy_news", "건수를 세지 않는", "이번에 처리한 양", "서버를 다시"):
+            assert wrong not in msg, msg
+        alert = db.scalar(select(MonitorAlert).where(MonitorAlert.alert_key == "freshness:policy_news"))
+        assert alert.status == "active" and "policy_news" not in alert.detail
+    finally:
+        db.close()
+
+
 def test_run_monitor_new_issue_sends_telegram():
     """정상: 새 장애 → 텔레그램 발송 + monitor_alerts active 행 생성"""
     db = TestSession()
@@ -722,7 +760,7 @@ def test_run_monitor_recovered_failed_sends_resolved_alert():
 
 
 # ── 세션 342: compute_freshness timeout 트랜잭션 격리 회귀 ──
-# 배경: monitor 가 compute_freshness(8종목 풀스캔)를 메인 db 로 호출하다 8초
+# 배경: monitor 가 compute_freshness(종목마다 풀스캔)를 메인 db 로 호출하다 8초
 # statement_timeout 을 넘기면 트랜잭션이 aborted → 그 뒤 monitor_alerts SELECT/UPDATE 가
 # InFailedSqlTransaction 으로 연쇄 실패, 매 10분 크래시. 수정 = freshness 를 별도 세션으로
 # 격리. 아래 테스트는 compute_freshness 가 raise 해도 메인 트랜잭션이 살아있음을 단언.

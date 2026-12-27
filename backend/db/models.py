@@ -701,3 +701,28 @@ class RegionStats(Base):
     value: Mapped[Decimal | None] = mapped_column(Numeric)
     source: Mapped[str] = mapped_column(Text, nullable=False)
     loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class PolicyNews(Base):
+    """정부 새 소식 — V078 policy_news (세션 582). 제목·날짜·기관·원문 주소만 담는다(글 내용은 싣지 않음).
+
+    적재·알림 = crawler/service_policy_news.py(실행 scripts/run_policy_news.py, 스케줄러 밖).
+    읽기 = db/news_queries.py → routers/news.py `GET /api/news`.
+    id = `<판>-<글번호>`(판 이름은 화면과 맞춘 약속). kind = 규제·대출·세금·임대·공급·거래·정책 중 하나. hidden = 잘못 담긴 글을 손으로 숨기는 칸.
+    alerted_at = 텔레그램으로 보낸 때(첫 회차 글은 보내지 않고 찍기만 함).
+    """
+    __tablename__ = "policy_news"
+    __table_args__ = (Index("policy_news_published_idx", "published_on"),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    agency: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    published_on: Mapped[date] = mapped_column(Date, nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    is_big: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    notice_no: Mapped[str | None] = mapped_column(Text)
+    area: Mapped[str | None] = mapped_column(Text)
+    found_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

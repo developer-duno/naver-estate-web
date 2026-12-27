@@ -17,10 +17,12 @@ paths:
 > 위 `paths` 파일을 열면 자동으로 읽힌다. 파일을 안 열고도 지켜야 하는 규칙(잡 id ≠ job_type·재시작 묶기·IP 차단·공용 테이블·텔레그램 금지어)은 infra.md 에 남아 있다.
 > 링크의 상대경로(`../../backend/.claude/details.md`)는 같은 폴더라 그대로 맞다.
 
-### 적용 현황 — **모듈 10개 / 호출부 13곳 전부 완료** (세션 409 8모듈·11곳 + 세션 421 `service_public` 남은 횟수 부족 알림 1곳 + 세션 435 `services/opinion_alert` 새 의견 알림 1곳)
+### 적용 현황 — **모듈 11개 / `send_telegram(` 호출 줄 17곳 전부 완료** (2026-12-27 세션 582 에 아래 명령으로 다시 셈 — 옛 「호출부 13곳」은 도우미를 부르는 쪽까지 사람이 센 다른 기준이라 이어 더하지 않는다)
+
+> 세는 명령(`backend/` 에서 · 모듈은 끝에 `| cut -d: -f1 | sort -u | wc -l`): `grep -rnE '(^|[^_a-z.])send_telegram\(' crawler routers services --include=*.py | grep -vE 'services/telegram.py|def '`
 
 ⚠ **"창구 수"를 셀 때 모듈 수와 호출부 수를 구분하라.** `send_telegram` 을 부르는
-**모듈은 10개**지만, 한 모듈이 여러 곳에서 알림을 쏜다(`service_official_price` 는 3곳).
+**모듈은 11개**지만, 한 모듈이 여러 곳에서 알림을 쏜다(`service_official_price` 는 3곳).
 세션 409 가 모듈만 세고 "8창구 전부"라 보고했다가, `service_official_price:451`
 표준코드 이관 알림 **한 곳이 안 고쳐진 채** 남아 적대검증에 적발됐다.
 → 판정은 `scripts/verify_alert_wording.py` 로. ⚠ 그 스크립트는 **창구를 손으로 등록**한다(⑧ 만 호출부를 소스에서
@@ -29,8 +31,11 @@ paths:
 
 `monitor`(#524) · `field_drift_monitor`·`job_error_listener`·`healthcheck.yml`·
 `service_official_price`(#526) · `api_version_monitor`·`scheduler_lock`·
-`billing_charge`·`routers/payment`(세션 409) · `service_public`(세션 421 — 정부 실거래가 창구 남은 횟수 부족) ·
+`billing_charge`·`routers/payment`(세션 409) · `policy_news_alert`(세션 582 — 정부 새 소식: 큰 규제 바로·아침 모음 + 게시판을 사흘 내리 못 받음) · `service_public`(세션 421 — 정부 실거래가 창구 남은 횟수 부족) ·
 `services/opinion_alert`(세션 435 — 2u 의견함 새 의견 알림·시간당 20통 넘김 알림, 호출부 `routers/opinions.py` · 세션 439 — 처음 보는 손님 화면 오류 알림 `notify_new_error` 도 같은 보내기 줄을 쓰되 상한은 따로 센다 — 오류 알림은 시간당 10통·넘으면 오류 전용 "잠시 멈춤" 1통(세션 441, 사장님 결정 — 오류가 쏟아져도 손님 의견 알림 20통이 밀리지 않게), 호출부 `POST /api/opinions/error`).
+
+- `policy_news_alert` 는 **스케줄러 밖**이다 — `backend/scripts/run_policy_news.py`(`--morning` = 아침 모음)가 부르므로 스케줄러 예약표·잡 목록에는 없다(실행 기록은 `crawl_jobs` 의 `policy_news`). 회차가 아예 안 돌면 신선도 카드 「정부 새 소식 받기」가 사흘 뒤 빨강 → 모니터가 텔레그램으로 알린다(한 번도 정상으로 안 끝났으면 「알 수 없음」이라 안 알린다).
+- 새 소식 발송 스위치 = `POLICY_NEWS_SEND`(**기본 꺼짐** · `true` 일 때만 보낸다). 꺼져 있으면 보낼 글을 로그에만 남기고 「알림」 표시도 안 찍는다. 켜져 있을 때 게시일이 7일을 넘긴 밀린 글은 보내지 않고 표시만 찍는다.
 
 텔레그램이 아닌 창구 하나: `services/telegram_health`(세션 439 — 매일 03:50 자료 보관함 정리 잡 안에서 텔레그램 통로를 점검(getMe·getChat, 메시지 안 보냄)하고 막혔으면 보내는 Gmail 주소 자신에게 우리말 메일 1통). 텔레그램이 막힌 날을 알리는 길이라 텔레그램을 쓰지 않는다 — 위 모듈·호출부 수에는 넣지 않는다.
 
@@ -52,7 +57,7 @@ cd backend && PYTHONPATH=. PYTHONUTF8=1 python scripts/verify_alert_wording.py
 # 세션 410 확장: ⓪ 못 알아본 에러 렌더(새 알림 + 해소 알림 — 내부 마침표 검사) ·
 #   ⑨ 자동결제 중단 사유 6종(_mark_retry 실호출) · ⑩ 부분환불(이메일 마스킹 검사) · ⑪ 관리자 화면 `explain_stored_error`
 #   (스윕 마커·psycopg2·붙는 형태 3입력, 세션 411 후속) · ⑫ 정부 실거래가 창구 남은 횟수 부족(세션 421 — 숫자 셋 검사) · ⑫-4·5 정부 전세 신고 창구 남은 횟수 부족·담을 표 없음(세션 581)
-#   ⑬ 의견함 새 의견 알림 + 시간당 20통 넘김 알림(세션 435) + 처음 보는 화면 오류 알림(⑬-3, 세션 439 — 100자 자르기 검사) + 오류 알림 시간당 10통 넘김 알림(⑬-4, 세션 441) · 포함 = "13창구 + 미지 에러 렌더".
+#   ⑬ 의견함 새 의견 알림 + 시간당 20통 넘김 알림(세션 435) + 처음 보는 화면 오류 알림(⑬-3, 세션 439 — 100자 자르기 검사) + 오류 알림 시간당 10통 넘김 알림(⑬-4, 세션 441) · ⑭ 정부 새 소식 큰 규제·아침 모음·게시판 고장(세션 582) · 포함 = "14창구 + 미지 에러 렌더".
 #   텔레그램·이메일·log_action 은 전부 patch — 실발송 0. 워크트리(.env 없음)에선 DATABASE_URL="sqlite:///:memory:" 를 앞에 붙인다
 ```
 

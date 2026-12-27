@@ -49,6 +49,22 @@ describe("UPCOMING_DATES 자료", () => {
   });
 });
 
+describe("2026-12-27 에 더한 네 줄 — 원문 주소와 핵심 숫자", () => {
+  const NOTICE = "https://www.molit.go.kr/USR/BORD0201/m_69/DTL.jsp?id=N01_B&mode=view&idx=";
+  it.each([
+    ["표준지공시지가(안)", `${NOTICE}270717`, "제2026-1604호", "600,000필지"],
+    ["표준단독주택가격(안)", `${NOTICE}270718`, "제2026-1605호", "250,000호"],
+    ["도시정비법", "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95092739", "보도자료(2026-12-15)", "확정된 내용이 아닙니다"],
+    ["용산정비창", `${NOTICE}270859`, "제2026-1670호", "0.72㎢"],
+  ])("%s", (name, url, source, key) => {
+    const found = UPCOMING_DATES.filter((d) => d.title.includes(name));
+    expect(found).toHaveLength(1);
+    expect(found[0].sourceUrl).toBe(url);
+    expect(found[0].sourceLabel).toContain(source);
+    expect([found[0].note, ...(found[0].facts ?? [])].join(" ")).toContain(key);
+  });
+});
+
 describe("datesFrom — 지난 날짜 빼기", () => {
   const titles = (today: string) => datesFrom(today).map((d) => d.title);
 

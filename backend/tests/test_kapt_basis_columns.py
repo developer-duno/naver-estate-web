@@ -245,3 +245,19 @@ def test_v079_sql_matches_orm_columns():
     assert "DROP" not in executable
     assert "NOTIFY pgrst, 'reload schema';" in executable
     assert "운영 선행 적용 필수" in sql
+
+
+@pytest.mark.parametrize(("raw", "shown"), [
+    ("010-0123-4567", None), ("01001234567", None), ("011-012-3456", None), ("+82 10-0123-4567", None), ("관리소장 010 0123 4567", None),
+    ("0415314033", "0415314033"), ("02-1012-3456", "02-1012-3456"), ("1588-0000", "1588-0000"), ("031-010-1234", "031-010-1234"),
+    ("0101", "0101"), ("", ""), (None, None),
+])
+def test_response_hides_mobile_numbers(raw, shown):
+    """개인 휴대전화로 보이는 번호는 응답에 싣지 않는다 — 사무실 번호·짧은 글은 원문 그대로(세션 584)."""
+    from types import SimpleNamespace
+
+    from routers.estate_serializers import kapt_cost_to_dict
+
+    m = SimpleNamespace(kapt_code="A1", kapt_name="n", corridor_type=None, builder=None, office_tel=raw,
+                        heat_type=None, road_address=None, top_floor=None)
+    assert kapt_cost_to_dict(None, m)["office_tel"] == shown

@@ -175,6 +175,12 @@ describe("동의 띠", () => {
     expect(strip()).toHaveTextContent("동의한 뒤 화면을 보거나 기능을 쓸 때마다 암호화된 통신으로");
   });
 
+  it("낮은 화면(눕힌 휴대폰)의 띠 높이는 글자 크기를 따라 커지되 화면의 80%를 넘지 않는다", async () => {
+    await open();
+    // jsdom 은 높이를 셈하지 않아 클래스 글자만 본다(보이는 높이는 브라우저로 잼)
+    expect(strip()).toHaveClass("max-h-[80dvh]", "[@media(max-height:500px)]:max-h-[clamp(55dvh,8.5rem,80dvh)]");
+  });
+
   it("동의하면 고른 것을 남기고 띠가 사라지며, 그때부터 센다", async () => {
     await open();
     expect(document.querySelector(SCRIPT)).toBeNull();
@@ -465,6 +471,21 @@ describe("방문 통계 설정", () => {
     warn.mockRestore();
   });
 
+  it("다른 탭이 삭제 요청에 성공하면 이 탭의 알림도 사라진다", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    visited();
+    forget.mockResolvedValue(new Response("{}", { status: 503 }));
+    await open();
+    await turnOff();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(WAITING));
+    act(() => {
+      localStorage.removeItem(FORGET);
+      window.dispatchEvent(new StorageEvent("storage", { key: FORGET }));
+    });
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    warn.mockRestore();
+  });
+
   it("켜져 있으면 남은 번호가 있어도 알리지 않는다", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     visited();
@@ -500,6 +521,49 @@ describe("방문 통계 설정", () => {
     expect(await screen.findByText("지금: 꺼져 있음")).toBeInTheDocument();
     expect(saved().answer).toBe("decline");
     full.mockRestore();
+    warn.mockRestore();
+  });
+
+  // 날짜 없는 끄기 = 꽉 찬 저장소에서 껐을 때 남는 꼴. 그 자리에는 날짜 있는 「동의」가 안 들어간다
+  it.each([
+    ["날짜 있는 끄기 위에 다시 동의하면 고른 때까지 적는다", "2027-01-04T03:00:00.000Z", true],
+    ["날짜가 안 들어가면 날짜 없는 「동의」를 적지 않는다", undefined, false],
+  ])("저장소가 꽉 차 있어도 동의한 날짜를 잃지 않는다 — %s", async (_, at, written) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    localStorage.setItem(CONSENT, agreed({ at, collect: false, transfer: false, answer: "decline" }));
+    await open();
+    const full = fillStorage(0);
+    await userEvent.click(button("방문 통계 설정"));
+    await screen.findByText("지금: 꺼져 있음");
+    await agree();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    if (written) expect(Date.now() - Date.parse(saved().at)).toBeLessThan(60_000);
+    else expect(saved()).toBeNull();
+    await userEvent.click(button("방문 통계 설정"));
+    expect(await screen.findByText(/^지금: 켜져 있음 \(\d{4}년 \d{1,2}월 \d{1,2}일에 동의\)$/)).toBeInTheDocument();
+    full.mockRestore();
+    warn.mockRestore();
+  });
+
+  it.each([
+    ["동의", ["page_view", "page_view"]],
+    ["괜찮아요", []],
+  ])("답을 못 적는 브라우저에서도 이 화면을 여는 동안은 「%s」를 기억해 다시 묻지 않는다", async (answer, sent) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const go = await open();
+    const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    if (answer === "동의") await agree();
+    else await userEvent.click(button(answer));
+    expect(localStorage.getItem(CONSENT)).toBeNull();
+    expect(strip()).toBeNull();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    go("/tools", "", "부동산 계산기 6종 | 그집얼마");
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(strip()).toBeNull();
+    expect(names()).toEqual(sent);
+    blocked.mockRestore();
     warn.mockRestore();
   });
 

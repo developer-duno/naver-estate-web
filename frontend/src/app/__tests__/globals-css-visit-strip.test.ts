@@ -1,6 +1,6 @@
 /**
  * 방문 통계 띠가 떠 있는 동안의 globals.css 규칙(세션 584)
- * 화면 아래에 붙는 것들은 띠 위로 올라가고, 휴대폰 폭에서 의견 단추는 숨는다.
+ * 화면 아래에 붙는 것들은 띠 위로 올라가고, 휴대폰 폭과 낮은 화면(눕힌 휴대폰)에서 의견 단추는 숨는다.
  * jsdom 은 자리를 셈하지 않아, 규칙의 선택자가 진짜 요소를 고르는지만 본다(보이는 자리는 브라우저로 잼).
  * 실행: npx vitest run src/app/__tests__/globals-css-visit-strip.test.ts
  */
@@ -38,10 +38,20 @@ it.each(['data-testid="opinion-button"', "data-floating-bar", "data-version-noti
   },
 );
 
-it("휴대폰 폭에서는 띠가 있을 때만 의견 단추를 숨기고, 비교 막대는 숨기지 않는다", () => {
-  const phone = css.split("@media (max-width: 767.98px) {")[1] ?? "";
+it("휴대폰 폭과 낮은 화면에서는 띠가 있을 때만 의견 단추를 숨기고, 비교 막대는 숨기지 않는다", () => {
+  const phone = css.split("@media (max-width: 767.98px), (max-height: 500px) {")[1] ?? "";
   const hide = selectorOf(phone.slice(0, phone.search(/\r?\n\}/)), "display: none");
   expect(matches(hide, 'data-testid="opinion-button"', true)).toBe(true);
   expect(matches(hide, 'data-testid="opinion-button"', false)).toBe(false);
   expect(matches(hide, "data-floating-bar", true)).toBe(false);
+});
+
+it("낮은 화면에서 비교 막대는 띠가 있을 때만 띠 위에 남은 자리까지로 묶고, 안에서 밀어 본다", () => {
+  const low = css.split("\n@media (max-height: 500px) {")[1] ?? "";
+  const rule = low.slice(0, low.search(/\r?\n\}/));
+  const limit = selectorOf(rule, "max-height: calc(100dvh - var(--visit-strip-h, 0px)); overflow-y: auto;");
+  expect(matches(limit, 'data-floating-bar class="bg-white"', true)).toBe(true);
+  expect(matches(limit, 'data-floating-bar class="bg-white"', false)).toBe(false);
+  // 거래 목록의 「되돌리기」 알림은 그림자가 잘리지 않게 뺀다
+  expect(matches(limit, "data-floating-bar", true)).toBe(false);
 });

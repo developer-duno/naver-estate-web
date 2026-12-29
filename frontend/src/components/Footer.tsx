@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import VisitStatsSettings from "@/components/visit-stats/VisitStatsSettings";
+import { BUSINESS_INFO } from "@/lib/business-info";
 import { REGION_PAGES_ENABLED } from "@/lib/seo/complex-page";
 
 export default function Footer() {
@@ -143,6 +144,18 @@ export default function Footer() {
             <VisitStatsSettings />
           </nav>
           <div className="space-y-1 text-xs">
+            <p>
+              {BUSINESS_INFO.company} | 대표 {BUSINESS_INFO.ceo} | 사업자등록번호 {BUSINESS_INFO.bizNo}
+            </p>
+            <p>
+              {BUSINESS_INFO.address} | 이메일{" "}
+              <a
+                href={`mailto:${BUSINESS_INFO.email}`}
+                className="text-white hover:text-brand-orange hover:underline"
+              >
+                {BUSINESS_INFO.email}
+              </a>
+            </p>
             <p>운영: 이로움기획 · 이 홈페이지는 집을 중개하지 않습니다</p>
             <p>© {year} 그집얼마 — 아파트 실거래가·공시가격 조회</p>
           </div>

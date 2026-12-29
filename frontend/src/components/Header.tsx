@@ -162,7 +162,10 @@ export default function Header() {
   ];
 
   return (
-    <header className="bg-brand-navy text-white sticky top-0 z-50 no-print">
+    <header
+      data-site-header={mobileOpen ? "open" : "closed"}
+      className="bg-brand-navy text-white sticky top-0 z-50 no-print"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-14">
           {/* 로고 — 「그집」 흰색 + 「얼마」 주황(색 = 세션 508 · 이름 = 세션 569) */}

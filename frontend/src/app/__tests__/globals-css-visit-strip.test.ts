@@ -1,13 +1,20 @@
 /**
  * 방문 통계 띠가 떠 있는 동안의 globals.css 규칙(세션 584)
  * 화면 아래에 붙는 것들은 띠 위로 올라가고, 휴대폰 폭과 낮은 화면(눕힌 휴대폰)에서 의견 단추는 숨는다.
+ * 비교 막대는 띠 위에 남은 자리까지만 쓰고, 낮은 화면에서는 띠가 머리말보다 위에 온다.
  * jsdom 은 자리를 셈하지 않아, 규칙의 선택자가 진짜 요소를 고르는지만 본다(보이는 자리는 브라우저로 잼).
  * 실행: npx vitest run src/app/__tests__/globals-css-visit-strip.test.ts
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { createElement } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import CompareFloatingBar from "@/components/CompareFloatingBar";
+import Header from "@/components/Header";
+import MbCompareFloatingBar from "@/components/mb/MbCompareFloatingBar";
+import VisitStatsStrip from "@/components/visit-stats/VisitStatsStrip";
 
 const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../globals.css"), "utf-8");
 
@@ -25,7 +32,22 @@ const matches = (selector: string, attribute: string, withStrip: boolean) => {
   return document.getElementById("target")!.matches(selector);
 };
 
+/** 낮은 화면(@media)에만 걸리는 규칙들 */
+const lowOnly = () => {
+  const low = css.split("\n@media (max-height: 500px) {")[1] ?? "";
+  return low.slice(0, low.search(/\r?\n\}/));
+};
+/** 비교 막대 높이를 묶는 규칙의 선택자 — @media 안의 것은 빼고 찾는다(세운 휴대폰에서도 걸려야 한다) */
+const barLimit = () =>
+  selectorOf(
+    css.replace(/\n@media[^{]*\{[\s\S]*?\n\}/g, ""),
+    "max-height: calc(100dvh - var(--visit-strip-h, 0px)); overflow-y: auto;",
+  );
+
+const showStrip = () => render(createElement(VisitStatsStrip, { id: "G-TEST000000" }));
+
 afterEach(() => {
+  cleanup();
   document.body.innerHTML = "";
 });
 
@@ -46,12 +68,41 @@ it("휴대폰 폭과 낮은 화면에서는 띠가 있을 때만 의견 단추�
   expect(matches(hide, "data-floating-bar", true)).toBe(false);
 });
 
-it("낮은 화면에서 비교 막대는 띠가 있을 때만 띠 위에 남은 자리까지로 묶고, 안에서 밀어 본다", () => {
-  const low = css.split("\n@media (max-height: 500px) {")[1] ?? "";
-  const rule = low.slice(0, low.search(/\r?\n\}/));
-  const limit = selectorOf(rule, "max-height: calc(100dvh - var(--visit-strip-h, 0px)); overflow-y: auto;");
-  expect(matches(limit, 'data-floating-bar class="bg-white"', true)).toBe(true);
-  expect(matches(limit, 'data-floating-bar class="bg-white"', false)).toBe(false);
+it("비교 막대는 화면 높이와 상관없이 띠가 있을 때만 띠 위에 남은 자리까지로 묶고, 안에서 밀어 본다", () => {
+  expect(matches(barLimit(), 'data-floating-bar class="bg-white"', true)).toBe(true);
+  expect(matches(barLimit(), 'data-floating-bar class="bg-white"', false)).toBe(false);
   // 거래 목록의 「되돌리기」 알림은 그림자가 잘리지 않게 뺀다
-  expect(matches(limit, "data-floating-bar", true)).toBe(false);
+  expect(matches(barLimit(), "data-floating-bar", true)).toBe(false);
+});
+
+// 규칙은 막대 부품의 표식과 bg-white 를 함께 본다 — 어느 쪽 글자가 바뀌어도 여기서 걸리게 진짜 부품을 그린다
+it.each([
+  [
+    "단지",
+    createElement(CompareFloatingBar, {
+      list: [{ complex_no: "1", complex_name: "가" }],
+      onRemove: vi.fn(),
+      onClear: vi.fn(),
+    }),
+  ],
+  [
+    "미분양",
+    createElement(MbCompareFloatingBar, { list: [{ id: "1", name: "가" }], onRemove: vi.fn(), onClear: vi.fn() }),
+  ],
+])("진짜 %s 비교 막대가 높이를 묶는 규칙에 걸린다", (_, bar) => {
+  const el = render(bar).container.querySelector("[data-floating-bar]")!;
+  expect(el.matches(barLimit())).toBe(false);
+  showStrip();
+  expect(el.matches(barLimit())).toBe(true);
+});
+
+it("낮은 화면에서 띠가 있을 때만 머리말이 띠 아래층으로 내려가고, 메뉴를 연 동안은 그대로 위에 있다", () => {
+  const under = selectorOf(lowOnly(), "z-index: 39;");
+  const header = render(createElement(Header)).container.querySelector("header")!;
+  expect(header.matches(under)).toBe(false);
+  const strip = showStrip().container.querySelector("[data-visit-strip]")!;
+  expect(header.matches(under)).toBe(true);
+  expect(strip).toHaveClass("z-40");
+  fireEvent.click(screen.getByRole("button", { name: "메뉴 열기" }));
+  expect(header.matches(under)).toBe(false);
 });

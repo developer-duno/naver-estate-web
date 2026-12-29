@@ -83,9 +83,11 @@ body:has([data-visit-strip]) :is([data-testid="opinion-button"], [data-floating-
 @media (max-width: 767.98px), (max-height: 500px) {
   body:has([data-visit-strip]) [data-testid="opinion-button"] { display: none; }
 }
-/* 낮은 화면에서 글자를 키우면 비교 막대가 띠 위에 남은 자리보다 길어진다 — 그 자리까지만 쓰고 안에서 밀어 본다 */
+/* 글자를 키우면 비교 막대가 띠 위에 남은 자리보다 길어진다 — 그 자리까지만 쓰고 안에서 밀어 본다 */
+body:has([data-visit-strip]) [data-floating-bar].bg-white { max-height: calc(100dvh - var(--visit-strip-h, 0px)); overflow-y: auto; }
+/* 아주 낮은 화면에서 글자를 키우면 띠가 머리말 자리까지 올라온다 — 띠(z-40)가 머리말에 가려지지 않게 한다. 메뉴를 연 동안은 머리말이 위다 */
 @media (max-height: 500px) {
-  body:has([data-visit-strip]) [data-floating-bar].bg-white { max-height: calc(100dvh - var(--visit-strip-h, 0px)); overflow-y: auto; }
+  body:has([data-visit-strip]) [data-site-header="closed"] { z-index: 39; }
 }
 
 /* 종이에만 보이는 단지 이름 — 화면과, 띠의 h1 이 같이 찍히는 브라우저 인쇄(Ctrl+P)에서는 숨는다 */

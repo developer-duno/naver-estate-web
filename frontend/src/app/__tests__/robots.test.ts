@@ -73,9 +73,9 @@ describe("robots — 학습 봇 묶음(결정 18)", () => {
   });
 });
 
-describe("robots — 광고 조사 봇 묶음(세션 570)", () => {
-  it("AhrefsBot 만 사이트 전체를 막는다", () => {
-    expect(SEO_TOOL_BOTS).toEqual(["AhrefsBot"]);
+describe("robots — 광고 조사 봇 묶음(세션 570 · 587)", () => {
+  it("AhrefsBot·SERankingBacklinksBot 둘만 사이트 전체를 막는다", () => {
+    expect(SEO_TOOL_BOTS).toEqual(["AhrefsBot", "SERankingBacklinksBot"]);
     expect(asList(seoTools.disallow)).toEqual(["/"]);
     expect(seoTools.allow).toBeUndefined();
   });

@@ -44,8 +44,10 @@ export const AI_TRAINING_BOTS = [
 /**
  * 광고 조사용 봇(👤 2026-12-22 · 세션 570) — 검색 노출과 무관한데 7일에 6만 번 넘게 와서 사이트 전체를 막는다.
  * https://ahrefs.com/robot — AhrefsBot 은 robots.txt 를 따른다(Site Audit 도구가 쓰는 AhrefsSiteAudit 은 이름이 달라 안 막힌다)
+ * SERankingBacklinksBot = 백링크 조사 봇(👤 2026-12-29 「유불리를 확인해서 … 정하면」 · 세션 587) — 7일에 약 9만 9천 번 와서 절반 넘게
+ * 저장본 없이 서버가 새로 그렸다. https://seranking.com/backlinks-crawler — robots.txt 를 따르고 길어야 하루 안에 멈춘다고 적혀 있다.
  */
-export const SEO_TOOL_BOTS = ["AhrefsBot"];
+export const SEO_TOOL_BOTS = ["AhrefsBot", "SERankingBacklinksBot"];
 
 /**
  * `Allow: /` 줄은 두지 않는다(세션 488) — 막지 않은 경로는 원래 허용이라 없어도 같고, 구글·네이버는 순서와 무관하게

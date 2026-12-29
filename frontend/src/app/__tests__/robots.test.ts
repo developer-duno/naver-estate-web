@@ -55,8 +55,17 @@ describe("robots — `*` 묶음", () => {
 });
 
 describe("robots — 학습 봇 묶음(결정 18)", () => {
-  it("학습 봇 목록 = 공식 문서 확인 5개 + CCBot(결정 18) 그대로", () => {
-    expect(AI_TRAINING_BOTS).toEqual(["GPTBot", "ClaudeBot", "Google-Extended", "Applebot-Extended", "meta-externalagent", "CCBot"]);
+  it("학습 봇 목록 = 결정 18 의 여섯 + 세션 588 의 둘 그대로", () => {
+    expect(AI_TRAINING_BOTS).toEqual([
+      "GPTBot",
+      "ClaudeBot",
+      "Google-Extended",
+      "Applebot-Extended",
+      "meta-externalagent",
+      "CCBot",
+      "Reflectionbot",
+      "ElevenlabsCrawler",
+    ]);
     expect(training.userAgent).toEqual(AI_TRAINING_BOTS);
   });
 
@@ -67,15 +76,15 @@ describe("robots — 학습 봇 묶음(결정 18)", () => {
   });
 
   it("검색·인용 봇은 넣지 않는다", () => {
-    for (const bot of ["OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Googlebot", "Yeti"]) {
+    for (const bot of ["OAI-SearchBot", "ChatGPT-User", "Claude-SearchBot", "Claude-User", "PerplexityBot", "ElevenlabsBot", "Googlebot", "Yeti"]) {
       expect(AI_TRAINING_BOTS).not.toContain(bot);
     }
   });
 });
 
-describe("robots — 광고 조사 봇 묶음(세션 570 · 587)", () => {
-  it("AhrefsBot·SERankingBacklinksBot 둘만 사이트 전체를 막는다", () => {
-    expect(SEO_TOOL_BOTS).toEqual(["AhrefsBot", "SERankingBacklinksBot"]);
+describe("robots — 광고 조사 봇 묶음(세션 570 · 587 · 588)", () => {
+  it("정한 넷만 사이트 전체를 막는다", () => {
+    expect(SEO_TOOL_BOTS).toEqual(["AhrefsBot", "SERankingBacklinksBot", "MJ12bot", "serpstatbot"]);
     expect(asList(seoTools.disallow)).toEqual(["/"]);
     expect(seoTools.allow).toBeUndefined();
   });

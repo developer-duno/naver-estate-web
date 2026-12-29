@@ -39,6 +39,10 @@ export const AI_TRAINING_BOTS = [
   // https://commoncrawl.org/ccbot — 공개 웹 보관소 수집 봇. 공식 문서에 '학습' 문구는 없지만 결정 18 이 이름으로 막기로 함
   // (👤 2026-10-29 재확인 — 여러 AI 학습 자료의 출처라서)
   "CCBot",
+  // https://reflection.ai/bot — "to help build and improve Reflection AI's models"(세션 588 · 2026-12-29 확인)
+  "Reflectionbot",
+  // https://elevenlabs.io/docs/bots — "collect content that may be used to train ElevenLabs' generative AI models" · 손님 요청용 ElevenlabsBot 은 이름이 달라 안 막힌다
+  "ElevenlabsCrawler",
 ];
 
 /**
@@ -46,8 +50,10 @@ export const AI_TRAINING_BOTS = [
  * https://ahrefs.com/robot — AhrefsBot 은 robots.txt 를 따른다(Site Audit 도구가 쓰는 AhrefsSiteAudit 은 이름이 달라 안 막힌다)
  * SERankingBacklinksBot = 백링크 조사 봇(👤 2026-12-29 「유불리를 확인해서 … 정하면」 · 세션 587) — 7일에 약 9만 9천 번 와서 절반 넘게
  * 저장본 없이 서버가 새로 그렸다. https://seranking.com/backlinks-crawler — robots.txt 를 따르고 길어야 하루 안에 멈춘다고 적혀 있다.
+ * MJ12bot(https://mj12bot.com — Majestic 링크 조사)·serpstatbot(https://serpstatbot.com — 백링크 자료) = 세션 588 에 더함. 둘 다 robots.txt 를 따른다고 적혀 있다.
+ * 👤 2026-12-29: 회사 안내문에 학습용·광고 조사용이라 적혀 있고 검색에 이점이 없는 봇은 여쭙지 않고 막은 뒤 알린다.
  */
-export const SEO_TOOL_BOTS = ["AhrefsBot", "SERankingBacklinksBot"];
+export const SEO_TOOL_BOTS = ["AhrefsBot", "SERankingBacklinksBot", "MJ12bot", "serpstatbot"];
 
 /**
  * `Allow: /` 줄은 두지 않는다(세션 488) — 막지 않은 경로는 원래 허용이라 없어도 같고, 구글·네이버는 순서와 무관하게

@@ -95,6 +95,20 @@ describe("Footer — 광고법 면책 조항", () => {
     );
   });
 
+  // 세션 590 — 카카오 로그인 앱 심사가 확인하는 사업자 정보 두 줄(기대값은 상수를 안 보고 글자로 적는다)
+  it("사업자 정보 두 줄이 글자 그대로 운영자 줄보다 앞에 있다", () => {
+    render(<Footer />);
+    const biz = screen.getByText("이로움기획 | 대표 김상원 | 사업자등록번호 267-02-01775");
+    const address = screen.getByText(
+      /^대전광역시 유성구 계룡로38번길 92, 201호\(구암동, 황제빌라\) \| 이메일/,
+    );
+    const mail = within(address).getByRole("link", { name: "kyh11kyh@gmail.com" });
+    expect(mail).toHaveAttribute("href", "mailto:kyh11kyh@gmail.com");
+    const owner = screen.getByText("운영: 이로움기획 · 이 홈페이지는 집을 중개하지 않습니다");
+    expect(biz.nextElementSibling).toBe(address);
+    expect(address.nextElementSibling).toBe(owner);
+  });
+
   /**
    * 세션 432 — "함께 보면 좋은 사이트" 외부 링크 2개. 새 창 + noopener 보안 속성 회귀 가드.
    * 세션 438 — 카드형으로 변경: 이름 + 설명 + "준비 중" 꼬리표를 각각 단언.

@@ -187,7 +187,7 @@ data.go.kr·kosis.kr·api.childcare.go.kr 가 해외 클라우드 IP 를 차단�
 
 GitHub 자동실행(대부분 자매 전용 테이블): 매일 04:00 단지 동기화 체인 · 매일 05:30 교통/인프라/학교 ·
 매월 1일 어린이집·경찰·환경 · 매월 7·21일 실거래 통계 등. 정확한 목록은
-`F:/mibunyang/.github/workflows/` 와 `F:/mibunyang/scripts/*.bat` 직독.
+`D:/mibunyang/.github/workflows/` 와 `D:/mibunyang/scripts/*.bat` 직독.
 
 ---
 

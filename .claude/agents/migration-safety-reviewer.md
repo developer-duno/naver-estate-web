@@ -8,7 +8,7 @@ effort: high
 
 # 공유 DB 마이그레이션 안전성 리뷰어
 
-같은 Supabase DB 를 mibunyang(`F:/mibunyang`) 과 공유한다. 스키마 변경 시 공용 테이블 규칙·prod 선행실행·dialect 분기를 검증한다.
+같은 Supabase DB 를 mibunyang(`D:/mibunyang`) 과 공유한다. 스키마 변경 시 공용 테이블 규칙·prod 선행실행·dialect 분기를 검증한다.
 
 ## 검증 체크리스트
 
@@ -19,9 +19,9 @@ effort: high
 
 ### ② ALTER/DROP 전 상대 프로젝트(mibunyang) SELECT/ORM 검색했는가?
 
-- ALTER/DROP 대상 테이블·컬럼을 `F:/mibunyang` 에서 SELECT 또는 ORM 모델에서 쓰는지 확인.
+- ALTER/DROP 대상 테이블·컬럼을 `D:/mibunyang` 에서 SELECT 또는 ORM 모델에서 쓰는지 확인.
 - **컬럼명 불일치 주의**: naver-estate-web 은 `latitude`/`longitude`, mibunyang 은 `lat`/`lng` (mb_models.py alias).
-- Grep: `F:/mibunyang` 의 models/services 에서 테이블명·컬럼명 검색.
+- Grep: `D:/mibunyang` 의 models/services 에서 테이블명·컬럼명 검색.
 
 ### ③ 공용 테이블 변경 시 양쪽 영향
 

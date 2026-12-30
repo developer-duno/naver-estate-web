@@ -25,6 +25,27 @@ def unsold_hidden_clause():
     return and_(Apartment.unsold_source == UNSOLD_HIDDEN_SOURCE, Apartment.unsold.is_(None))
 
 
+# ── 추정 미분양 수 판정 (👤 2026-12-31 결정 U1 — 추정 수는 화면·응답에 내지 않는다) ─────
+
+# 구 합계를 단지에 나눠 적은 추정값. 출처 빈칸(NULL)은 추정이 아니다.
+UNSOLD_ESTIMATED_SOURCE = "kosis"
+
+
+def is_unsold_estimated(unsold_source: Optional[str]) -> bool:
+    """단지별 미분양 수·미분양률이 추정값인가."""
+    return unsold_source == UNSOLD_ESTIMATED_SOURCE
+
+
+def visible_unsold(unsold_source: Optional[str], value):
+    """보여도 되는 미분양 값(수·률) — 추정이면 None."""
+    return None if is_unsold_estimated(unsold_source) else value
+
+
+def visible_unsold_expr(column):
+    """visible_unsold 의 SQL 짝꿍 (조건·정렬에 쓴다). 출처 NULL 행이 빠지지 않게 IS DISTINCT FROM."""
+    return case((Apartment.unsold_source.is_distinct_from(UNSOLD_ESTIMATED_SOURCE), column), else_=None)
+
+
 # ── 중복 제거 헬퍼 ──────────────────────────────────────────
 
 _TRAILING_PAREN_RE = re.compile(r"\s*\([^)]*\)\s*$")
@@ -60,12 +81,17 @@ def _sort_apartments(apartments: list["Apartment"], sort_by: str) -> list["Apart
 
     NULL 마스킹은 SQL 경로의 NULLS LAST 와 parity — asc 는 inf, desc 는 0 으로
     빈 값 행이 항상 맨 뒤. (_build_mb_order_clause 짝꿍)
+    미분양 셋은 추정값도 빈 값으로 치고(visible_unsold), 실제 0 보다 뒤에 오게 desc 는 -1.
     """
+    def unsold_key(a, value, empty):
+        shown = visible_unsold(a.unsold_source, value)
+        return empty if shown is None else shown
+
     sort_config: dict[str, tuple] = {
         "name_asc": (lambda a: (a.name or ""), False),
-        "unsold_desc": (lambda a: (a.unsold or 0), True),
-        "unsold_asc": (lambda a: (a.unsold if a.unsold is not None else float("inf")), False),
-        "unsold_rate_desc": (lambda a: (a.unsold_rate or 0.0), True),
+        "unsold_desc": (lambda a: unsold_key(a, a.unsold, -1), True),
+        "unsold_asc": (lambda a: unsold_key(a, a.unsold, float("inf")), False),
+        "unsold_rate_desc": (lambda a: unsold_key(a, a.unsold_rate, -1), True),
         "units_desc": (lambda a: (a.units or 0), True),
         "price_asc": (lambda a: (a.presale_min_price or float("inf")), False),
         "price_desc": (lambda a: (a.presale_min_price or 0), True),
@@ -91,9 +117,9 @@ def _build_mb_order_clause(sort_by: str):
     """
     sort_map = {
         "name_asc": Apartment.name.asc(),
-        "unsold_desc": Apartment.unsold.desc().nullslast(),
-        "unsold_asc": Apartment.unsold.asc().nullslast(),
-        "unsold_rate_desc": Apartment.unsold_rate.desc().nullslast(),
+        "unsold_desc": visible_unsold_expr(Apartment.unsold).desc().nullslast(),
+        "unsold_asc": visible_unsold_expr(Apartment.unsold).asc().nullslast(),
+        "unsold_rate_desc": visible_unsold_expr(Apartment.unsold_rate).desc().nullslast(),
         "units_desc": Apartment.units.desc().nullslast(),
         "price_asc": Apartment.presale_min_price.asc().nullslast(),
         "price_desc": Apartment.presale_min_price.desc().nullslast(),

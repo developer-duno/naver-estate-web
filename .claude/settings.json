@@ -140,7 +140,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/post-merge-zombie-reminder.js < /dev/stdin"
+            "command": "node \"${CLAUDE_PROJECT_DIR}\"/.claude/hooks/post-merge-zombie-reminder.js"
           }
         ]
       }

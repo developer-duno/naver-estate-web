@@ -13,9 +13,9 @@ from db.mb_models import (
     UnsoldHistory,
 )
 from db.mb_query_helpers import (
+    UNSOLD_HIDDEN_SOURCE,
     _apply_keyword_filter,
     _paginate_deduped_apartments,
-    is_unsold_estimated,
     unsold_hidden_clause,
     visible_unsold_expr,
 )
@@ -113,10 +113,17 @@ def get_unsold_history(
 ) -> list[UnsoldHistory]:
     """단지별 미분양 추이 (최근 N개월)
 
-    지금 수가 추정(kosis)인 단지는 빈 목록 — 이력 표에는 출처 칸이 없어 달마다 가르지는 못한다(U1).
+    지자체 명단(govlist)이 수를 공개한 단지만 점을 내고 나머지는 빈 목록 — 이력 표에는 출처 칸이 없고
+    applyhome 단지에도 옛 추정 점이 남아 있다(👤 2026-12-31 결정 U1).
     """
-    source = db.scalar(select(Apartment.unsold_source).where(Apartment.id == apartment_id))
-    if is_unsold_estimated(source):
+    listed = db.scalar(
+        select(Apartment.id).where(
+            Apartment.id == apartment_id,
+            Apartment.unsold_source == UNSOLD_HIDDEN_SOURCE,
+            Apartment.unsold.is_not(None),
+        )
+    )
+    if listed is None:
         return []
     stmt = (
         select(UnsoldHistory)
@@ -139,8 +146,8 @@ def get_unsold_by_region(
     """지역별 미분양 아파트 + 전체 수 (실제 미분양 수 > 0 또는 비공개, 중복 제거 + 정렬 + 페이지네이션)
 
     미분양 수 비공개(지자체 명단에 있으나 단지별 수 미공개 — is_unsold_hidden)도 목록·전체 수에 넣고,
-    어떤 정렬이든 숫자 있는 단지 뒤에 둔다(👤 2026-11-04 결정). 추정 단지(is_unsold_estimated)는
-    목록·전체 수에서 뺀다(👤 2026-12-31 결정).
+    어떤 정렬이든 숫자 있는 단지 뒤에 둔다(👤 2026-11-04 결정). 실제 자료 출처가 아닌 단지
+    (is_unsold_real)는 목록·전체 수에서 뺀다(👤 2026-12-31 결정).
     PostgreSQL: SQL CTE + ROW_NUMBER + regexp_replace
     SQLite: Python fallback (CI 테스트 호환)
     반환: (페이지 행 목록, 중복 제거 후 전체 수)

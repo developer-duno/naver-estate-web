@@ -22,7 +22,7 @@ def apartment_to_dict(a, bundle_units: dict[str, int] | None = None) -> dict:
         "builder": a.builder,
         "units": a.units,
         "bundle_units": (bundle_units or {}).get(str(a.id)),
-        # 추정값(구 합계를 나눈 수)은 내지 않는다 — null (👤 2026-12-31)
+        # 실제 자료 출처가 아닌 수(구 합계를 나눈 추정 등)는 내지 않는다 — null (👤 2026-12-31)
         "unsold": visible_unsold(a.unsold_source, a.unsold),
         "unsold_rate": visible_unsold(a.unsold_source, a.unsold_rate),
         # 미분양 수 비공개(지자체 명단에 있으나 단지별 수 미공개) — 판정은 서버 한 곳, FE 는 이 칸만 본다

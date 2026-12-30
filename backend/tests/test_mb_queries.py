@@ -11,7 +11,8 @@ from db.mb_models import Apartment, MBRegion, MBTrade, UnsoldHistory
 
 
 def _add_apartment(db, id_="APT001", name="테스트아파트", region="서울", **kw):
-    defaults = dict(id=id_, name=name, region=region, gu="강남", dong="역삼동")
+    # 미분양 수는 실제 자료 출처(applyhome·govlist)일 때만 보인다
+    defaults = dict(id=id_, name=name, region=region, gu="강남", dong="역삼동", unsold_source="applyhome")
     defaults.update(kw)
     a = Apartment(**defaults)
     db.add(a)
@@ -138,7 +139,7 @@ def test_get_unsold_by_region_pagination(db):
 
 def test_get_unsold_history(db):
     """미분양 추이 조회"""
-    _add_apartment(db, "APT001")
+    _add_apartment(db, "APT001", unsold=60, unsold_source="govlist")
     _add_unsold_history(db, "APT001", "202601", unsold_count=100)
     _add_unsold_history(db, "APT001", "202602", unsold_count=80)
     _add_unsold_history(db, "APT001", "202603", unsold_count=60)

@@ -24,7 +24,7 @@ def _add_apartment(db, id_="APT001", complex_key="CK-1", units=4, unsold=231, na
     # 이름이 같으면 목록이 대표 행 하나로 묶으므로 기본 이름을 id 로 달리한다
     defaults = dict(
         id=id_, name=name or f"단지{id_}", region="서울", gu="강남", dong="역삼동",
-        complex_key=complex_key, units=units, unsold=unsold,
+        complex_key=complex_key, units=units, unsold=unsold, unsold_source="applyhome",
     )
     defaults.update(kw)
     a = Apartment(**defaults)

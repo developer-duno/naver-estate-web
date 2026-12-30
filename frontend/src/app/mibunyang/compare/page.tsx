@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useQueries } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/query-keys";
 import { getMbApartmentDetail, getMbUnsoldHistory } from "@/lib/api";
-import { MB_COMPARE_ROWS, formatCellValue } from "@/lib/mb-compare-utils";
+import { compareCellText, compareRowsFor } from "@/lib/mb-compare-utils";
 import { exportMbCompareToXlsx } from "@/lib/mb-compare-export";
 import { isUnsoldHidden } from "@/lib/mb-unsold-hidden";
 import { trackGoal } from "@/lib/visit-stats/track";
@@ -134,6 +134,8 @@ function CompareContent() {
       isError: hidden ? false : !!hq?.isError,
     };
   });
+
+  const compareRows = compareRowsFor(apartments);
 
   // 추이 차트 "다시 시도" — 실패한 추이 쿼리만 재조회 (성공분 불필요 재호출 방지)
   const retryUnsoldHistory = useCallback(() => {
@@ -313,14 +315,14 @@ function CompareContent() {
             </tr>
           </thead>
           <tbody>
-            {MB_COMPARE_ROWS.map((row, ri) => (
+            {compareRows.map((row, ri) => (
               <tr key={ri} className={ri % 2 === 0 ? "bg-white" : "bg-gray-50/60"}>
                 <td className="px-4 py-2 font-medium text-gray-700 border-r border-gray-200">
                   {row.label}
                 </td>
                 {apartments.map((apt) => (
                   <td key={apt.id} className="px-4 py-2 text-center text-gray-600">
-                    {formatCellValue(row.getValue(apt))}
+                    {compareCellText(row, apt)}
                   </td>
                 ))}
               </tr>
@@ -340,10 +342,10 @@ function CompareContent() {
               {apt.name}
             </button>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
-              {MB_COMPARE_ROWS.map((row, ri) => (
+              {compareRows.map((row, ri) => (
                 <Fragment key={ri}>
                   <dt className="text-gray-500 text-xs">{row.label}</dt>
-                  <dd className="text-gray-800">{formatCellValue(row.getValue(apt))}</dd>
+                  <dd className="text-gray-800">{compareCellText(row, apt)}</dd>
                 </Fragment>
               ))}
             </dl>
@@ -354,8 +356,8 @@ function CompareContent() {
       {/* 차트 섹션 */}
       <div className="mt-6 space-y-6">
         <LazyMbComparePriceChart apartments={apartments} />
-        {/* 고른 단지가 전부 미분양 수 비공개면 추이 칸을 그리지 않는다 — '데이터 없음'으로 읽히지 않게(세션 502) */}
-        {!apartments.every(isUnsoldHidden) && (
+        {/* 그릴 점이 하나도 없으면(전부 비공개·추정) 추이 칸을 그리지 않는다 — '데이터 없음'으로 읽히지 않게(세션 502·596). 실패는 다시 시도를 위해 그린다 */}
+        {unsoldDatasets.some((d) => d.items.length > 0 || d.isError) && (
           <LazyMbCompareUnsoldChart datasets={unsoldDatasets} onRetry={retryUnsoldHistory} />
         )}
       </div>

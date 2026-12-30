@@ -12,8 +12,9 @@ export interface MbApartment {
   units?: number;
   /** 같은 단지 묶음 전체 세대수 — 미분양 묶음 값 전환 뒤에만 채워짐, 화면은 `bundle_units ?? units` (B22) */
   bundle_units?: number | null;
-  unsold?: number;
-  unsold_rate?: number;
+  /** 실제 자료 출처(청약홈·지자체 명단)가 아니면 null — 화면은 빈칸이나 숨김 (세션 596) */
+  unsold?: number | null;
+  unsold_rate?: number | null;
   /** 지자체 명단에 있으나 단지별 미분양 수 비공개 — 판정은 서버(is_unsold_hidden). 칸이 없으면 옛 서버 = 지금 화면 그대로 */
   unsold_hidden?: boolean;
   /** 그 명단의 기준일 (ISO 날짜) */
@@ -101,7 +102,7 @@ export interface MbRegion {
   gu?: string;
   population?: number;
   households?: number;
-  regional_unsold?: number;
+  regional_unsold?: number | null;
   pop_growth?: number;
   avg_income?: number;
   supply_ratio?: number;

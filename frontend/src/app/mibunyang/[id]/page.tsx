@@ -96,6 +96,9 @@ export default function MbDetailPage() {
   if (!apt) return null;
 
   const unsoldHidden = isUnsoldHidden(apt);
+  // 추이 점·비공개 안내·실패 알림이 있을 때만 추이 구역을 그린다. 낼 수가 없는 단지는 점도 없으므로 불러오는 동안에도 그리지 않는다
+  const showTrend = unsoldHidden || !!historyQuery.data?.items?.length || !!historyQuery.error
+    || (historyQuery.isLoading && apt.unsold != null);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
@@ -172,44 +175,46 @@ export default function MbDetailPage() {
 
         <TradeStatsSection apartment={apt} />
 
-        {/* 미분양 추이 */}
-        <section data-testid="mb-unsold-trend" className="bg-white rounded-lg shadow-sm border p-4 md:p-6">
-          <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-200">
-            <h3 className="text-base font-bold text-gray-800">미분양 추이</h3>
-            {/* 비공개 단지는 그래프를 숨기므로 옛 추정 점이 엑셀로 내려받아지지 않게 단추도 숨긴다 (세션 502 · 👤 결정) */}
-            {!unsoldHidden && historyQuery.data?.items?.length ? (
-              <button
-                type="button"
-                disabled={exporting}
-                onClick={handleExportHistory}
-                className="text-xs px-3 py-1 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40"
-              >
-                {exporting ? "다운로드 중..." : "엑셀"}
-              </button>
-            ) : null}
-          </div>
-          {/* 비공개 단지의 추이 점은 옛 시군구 비례 추정이라 실제 숫자처럼 읽힌다 — 안내 줄만 (세션 502 · 👤 결정) */}
-          {unsoldHidden ? (
-            <p data-testid="mb-unsold-hidden-notice" className="text-sm text-gray-500">
-              {unsoldHiddenNotice(apt.region, apt.unsold_listed_as_of)}
-            </p>
-          ) : historyQuery.isLoading ? (
-            <LoadingSpinner size="sm" message="추이 데이터 로딩 중..." />
-          ) : historyQuery.error ? (
-            <div>
-              <p className="text-sm text-red-500">추이 데이터를 불러오지 못했습니다.</p>
-              <button
-                type="button"
-                onClick={() => historyQuery.refetch()}
-                className="text-sm text-blue-600 hover:underline mt-1"
-              >
-                다시 시도
-              </button>
+        {/* 미분양 추이 — 그릴 점이 없으면 구역째 숨긴다(세션 596) */}
+        {showTrend && (
+          <section data-testid="mb-unsold-trend" className="bg-white rounded-lg shadow-sm border p-4 md:p-6">
+            <div className="flex items-center justify-between mb-4 pb-2 border-b border-gray-200">
+              <h3 className="text-base font-bold text-gray-800">미분양 추이</h3>
+              {/* 비공개 단지는 그래프를 숨기므로 옛 추정 점이 엑셀로 내려받아지지 않게 단추도 숨긴다 (세션 502 · 👤 결정) */}
+              {!unsoldHidden && historyQuery.data?.items?.length ? (
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={handleExportHistory}
+                  className="text-xs px-3 py-1 rounded border border-gray-300 text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+                >
+                  {exporting ? "다운로드 중..." : "엑셀"}
+                </button>
+              ) : null}
             </div>
-          ) : (
-            <LazyUnsoldChart items={historyQuery.data?.items ?? []} />
-          )}
-        </section>
+            {/* 비공개 단지의 추이 점은 옛 시군구 비례 추정이라 실제 숫자처럼 읽힌다 — 안내 줄만 (세션 502 · 👤 결정) */}
+            {unsoldHidden ? (
+              <p data-testid="mb-unsold-hidden-notice" className="text-sm text-gray-500">
+                {unsoldHiddenNotice(apt.region, apt.unsold_listed_as_of)}
+              </p>
+            ) : historyQuery.isLoading ? (
+              <LoadingSpinner size="sm" message="추이 데이터 로딩 중..." />
+            ) : historyQuery.error ? (
+              <div>
+                <p className="text-sm text-red-500">추이 데이터를 불러오지 못했습니다.</p>
+                <button
+                  type="button"
+                  onClick={() => historyQuery.refetch()}
+                  className="text-sm text-blue-600 hover:underline mt-1"
+                >
+                  다시 시도
+                </button>
+              </div>
+            ) : (
+              <LazyUnsoldChart items={historyQuery.data?.items ?? []} />
+            )}
+          </section>
+        )}
 
         <MbSourcesFooter />
       </div>

@@ -276,3 +276,48 @@ describe("미분양 비교 — 미분양 수 비공개 단지는 추이 점을 �
     expect(screen.queryByTestId("mb-compare-unsold-chart-stub")).not.toBeInTheDocument();
   });
 });
+
+// 세션 596 — 추정이라 서버가 수를 비우고 추이도 빈 목록으로 주는 단지
+describe("미분양 비교 — 낼 미분양 수가 없는 단지", () => {
+  const point = (id: string) => ({ id: 1, apartment_id: id, base_month: "202608", unsold_count: 7 });
+  /** withNumber 에 든 단지만 수와 추이 점이 있다 */
+  function setup(withNumber: string[]) {
+    vi.mocked(api.getMbApartmentDetail).mockImplementation((id: string) =>
+      Promise.resolve(
+        withNumber.includes(id) ? makeApt(id, `단지${id}`) : { ...makeApt(id, `단지${id}`), unsold: null, unsold_rate: null },
+      ),
+    );
+    vi.mocked(api.getMbUnsoldHistory).mockImplementation((id: string) =>
+      Promise.resolve({ apartment_id: id, items: withNumber.includes(id) ? [point(id)] : [] }),
+    );
+  }
+
+  it("한 곳만 수가 있으면 그 줄은 남고 없는 칸은 빈칸, 추이 그래프도 남는다", async () => {
+    setup(["A1"]);
+    const { container } = renderPage("ids=A1,A2");
+    expect(await screen.findByTestId("mb-compare-unsold-chart-stub")).toBeInTheDocument();
+    const row = Array.from(container.querySelectorAll("tr")).find((tr) => tr.firstElementChild?.textContent === "미분양");
+    expect(Array.from(row?.children ?? []).map((td) => td.textContent)).toEqual(["미분양", "10", ""]);
+    // 휴대폰 카드도 같은 규칙
+    const values = screen.getAllByText("미분양", { selector: "dt" }).map((dt) => dt.nextElementSibling?.textContent);
+    expect(values).toEqual(["10", ""]);
+  });
+
+  it("모두 없으면 표·카드의 미분양 두 줄과 추이 칸이 없다", async () => {
+    setup([]);
+    renderPage("ids=A1,A2");
+    expect((await screen.findAllByText("단지A2")).length).toBeGreaterThan(0);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("미분양")).not.toBeInTheDocument();
+    expect(screen.queryByText("미분양률(%)")).not.toBeInTheDocument();
+    expect(screen.getAllByText("세대수").length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("mb-compare-unsold-chart-stub")).not.toBeInTheDocument();
+  });
+
+  it("추이를 못 불러온 단지가 있으면 '다시 시도'를 위해 추이 칸을 남긴다", async () => {
+    setup([]);
+    vi.mocked(api.getMbUnsoldHistory).mockRejectedValue(new Error("backend down"));
+    renderPage("ids=A1,A2");
+    expect(await screen.findByTestId("mb-compare-unsold-chart-stub")).toBeInTheDocument();
+  });
+});

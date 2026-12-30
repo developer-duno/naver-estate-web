@@ -71,6 +71,23 @@ describe("미분양 엑셀 내보내기 (mb-export)", () => {
     expect(row[3]).toBe(expected);
   });
 
+  /** 추정이라 서버가 비운 미분양 수는 0 이 아니라 빈칸, 실제 0 은 0 (세션 596) */
+  it.each([
+    ["없음", { unsold: null, unsold_rate: null }, ["", ""]],
+    ["실제 0", { unsold: 0, unsold_rate: 0 }, ["0", "0.0"]],
+    ["값", { unsold: 187, unsold_rate: 12.5 }, ["187", "12.5"]],
+  ])("미분양·미분양률 열: %s", async (_name, unsold, expected) => {
+    const { exportMbApartmentsToXlsx } = await import("../mb-export");
+    await exportMbApartmentsToXlsx([makeApt(unsold)]);
+    expect((mockAddRow.mock.calls[0][0] as string[]).slice(4, 6)).toEqual(expected);
+  });
+
+  it.each([[null, ""], [14, "14"]])("지역통계 미분양 열: %s → '%s'", async (regional_unsold, expected) => {
+    const { exportMbRegionsToXlsx } = await import("../mb-export");
+    await exportMbRegionsToXlsx([makeRegion({ regional_unsold })]);
+    expect((mockAddRow.mock.calls[0][0] as string[])[4]).toBe(expected);
+  });
+
   /** 빈 배열 입력 시에도 정상 동작 — 헤더만 있는 시트 생성 */
   it("빈 배열을 전달해도 에러 없이 실행된다", async () => {
     const { exportMbApartmentsToXlsx } = await import("../mb-export");

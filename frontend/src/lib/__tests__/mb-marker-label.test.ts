@@ -50,5 +50,6 @@ describe("markerLabel — unsold (미분양)", () => {
   });
   it("미분양 정보 없으면 단지명", () => {
     expect(markerLabel(apt(), "unsold")).toBe("래미안테스트");
+    expect(markerLabel(apt({ unsold: null }), "unsold")).toBe("래미안테스트"); // 추정이라 서버가 비운 단지
   });
 });

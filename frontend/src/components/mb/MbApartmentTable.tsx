@@ -175,22 +175,22 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
                   <MbBundleUnitsTag apartment={apt} />
                 </span>
               </div>
-              {/* 3행: 미분양 강조 */}
-              <div className="flex items-center gap-2 text-sm mb-1">
-                <span className="text-gray-500">미분양</span>
-                {apt.unsold == null && isUnsoldHidden(apt) ? (
-                  <span className="text-gray-400">비공개</span>
-                ) : (
-                  <span className="font-semibold text-red-600">
-                    {apt.unsold != null ? `${apt.unsold.toLocaleString()}세대` : "-"}
-                  </span>
-                )}
-                {apt.unsold_rate != null && (
-                  <span className="ml-auto font-medium text-red-700">
-                    {apt.unsold_rate.toFixed(1)}%
-                  </span>
-                )}
-              </div>
+              {/* 3행: 미분양 강조 — 낼 수가 없으면(비공개도 아님) 이름표째 숨긴다 (세션 596) */}
+              {(apt.unsold != null || isUnsoldHidden(apt)) && (
+                <div className="flex items-center gap-2 text-sm mb-1">
+                  <span className="text-gray-500">미분양</span>
+                  {apt.unsold != null ? (
+                    <span className="font-semibold text-red-600">{apt.unsold.toLocaleString()}세대</span>
+                  ) : (
+                    <span className="text-gray-400">비공개</span>
+                  )}
+                  {apt.unsold_rate != null && (
+                    <span className="ml-auto font-medium text-red-700">
+                      {apt.unsold_rate.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+              )}
               {/* 4행: 평당가·할인율 (평당가 0/미공개는 미렌더 — 세션 300) */}
               {(normalizePp(apt.presale_pp) != null || apt.discount_pct != null) && (
                 <div className="flex items-center gap-1.5 text-[11px] mb-1">
@@ -295,11 +295,11 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
                 <td className="px-3 py-2 text-right text-gray-400">비공개</td>
               ) : (
                 <td className="px-3 py-2 text-right font-medium text-red-600">
-                  {apt.unsold != null ? apt.unsold.toLocaleString() : "-"}
+                  {apt.unsold?.toLocaleString()}
                 </td>
               )}
               <td className="px-3 py-2 text-right">
-                {apt.unsold_rate != null ? `${apt.unsold_rate.toFixed(1)}%` : "-"}
+                {apt.unsold_rate != null ? `${apt.unsold_rate.toFixed(1)}%` : isUnsoldHidden(apt) ? "-" : null}
               </td>
               <td className="px-3 py-2 text-right text-amber-700">
                 {normalizePp(apt.presale_pp) != null ? apt.presale_pp!.toLocaleString() : "-"}

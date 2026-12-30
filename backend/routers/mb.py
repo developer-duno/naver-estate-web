@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from db import mb_queries
 from deps import get_db
 from routers.mb_air_annual import air_annual_to_dict
+from routers.mb_region_rows import clean_region_rows
 from routers.serializers import (
     apartment_to_dict,
     builder_to_dict,
@@ -174,10 +175,13 @@ def get_region_stats(
     db: Session = Depends(get_db),
 ):
     """지역별 인구/세대/미분양/시세 통계"""
-    items = mb_queries.get_region_stats(db, region, gu)
+    # 짝 판정에 시도 전체 줄이 필요해, 시군구로는 거른 뒤에 고른다 (U2)
+    rows = clean_region_rows([mb_region_to_dict(r) for r in mb_queries.get_region_stats(db, region)])
+    if gu:
+        rows = [r for r in rows if r["gu"] == gu]
     return {
-        "regions": [mb_region_to_dict(r) for r in items],
-        "total": len(items),
+        "regions": rows,
+        "total": len(rows),
     }
 
 

@@ -786,3 +786,113 @@ def test_negative_set_add_of_column_values_is_not_a_write(tmp_path, capsys):
     code, out = _run(capsys, root, reg)
     assert code == 0, out
     assert "collect_ids.py" not in out
+
+
+# ── 우리 이름 옛 값 "2u" · 새 값 "그집얼마" (세션 592) — 미분양이 정본의 이름을 바꾸는 동안 둘 다 받는다 ──
+
+
+def _renamed(reg: dict, ours: str) -> dict:
+    """정본의 우리 이름(열쇠·값)을 전부 `ours` 로 바꾼 사본."""
+    return json.loads(json.dumps(reg, ensure_ascii=False).replace('"2u"', f'"{ours}"'))
+
+
+@pytest.mark.parametrize("ours", ["2u", "그집얼마"])
+def test_our_name_old_and_new_registry_pass_the_same(tmp_path, capsys, ours):
+    """등록된 파일만 있는 레포는 옛 정본·새 정본 모두 🔴 0 · 🟡 0 (writers·delete_allowed 를 그 이름으로 읽는다)."""
+    reg_dict = _renamed(_registry(), ours)
+    reg_dict["sources"] = {"2u-public": "일부만 같은 글자 — 우리 이름으로 치지 않는다"}
+    root, reg = _tree(tmp_path, reg_dict)
+    code, out = _run(capsys, root, reg)
+    assert code == 0, out
+    assert "🔴 0 · 🟡 0 · 스캔 5파일" in out
+
+
+@pytest.mark.parametrize("ours", ["2u", "그집얼마"])
+def test_our_name_old_and_new_registry_catch_the_same(tmp_path, capsys, ours):
+    """어긴 코드도 옛 정본·새 정본에서 ①·②·③·정본(파일 없음)이 똑같이 나오고, 안내 글은 그 정본의 이름을 찍는다."""
+    reg_dict = _renamed(_registry(), ours)
+    reg_dict["writers"][ours]["backend/crawler/cols.py"] = {"complexes": ["address"]}
+    reg_dict["writers"][ours]["backend/gone.py"] = {"crawl_jobs": ["*"]}
+    reg_dict["delete_allowed"][ours]["backend/gone2.py"] = ["articles"]
+    root, reg = _tree(tmp_path, reg_dict)
+    _write(root, "backend/crawler/new_writer.py", """
+        from db.models import Complex
+
+
+        def save(db, no):
+            db.add(Complex(complex_no=no))
+    """)
+    _write(root, "backend/crawler/cols.py", """
+        from db.models import Complex
+
+
+        def save(db, no):
+            db.query(Complex).filter(Complex.complex_no == no).update({"corridor_type": "a"})
+    """)
+    _write(root, "backend/crawler/purge.py", """
+        from db.models import Article
+
+
+        def purge(db):
+            db.query(Article).delete()
+    """)
+    code, out = _run(capsys, root, reg)
+    assert code == 1
+    rows = [ln for ln in out.splitlines() if ln.startswith(("| 🔴", "| 🟡"))]
+    assert [ln.split(" | ")[:3] for ln in rows] == [
+        ["| 🔴 ②", "backend/crawler/cols.py:5", "complexes"],
+        ["| 🔴 ①", "backend/crawler/new_writer.py:5", "complexes"],
+        ["| 🔴 ①", "backend/crawler/purge.py:5", "articles"],
+        ["| 🔴 ③", "backend/crawler/purge.py:5", "articles"],
+        ["| 🟡 정본", "backend/gone.py:0", "-"],
+        ["| 🟡 정본", "backend/gone2.py:0", "-"],
+    ]
+    assert f'정본 writers.{ours}["backend/crawler/new_writer.py"]["complexes"]' in out
+    assert f'delete_allowed.{ours}["backend/crawler/purge.py"] 에 articles 없음' in out
+    assert f"writers.{ours} 에 등록됐으나 파일 없음" in out
+    assert f"delete_allowed.{ours} 에 등록됐으나 파일 없음" in out
+
+
+def _rename_key(d: dict) -> None:
+    d["그집얼마"] = d.pop("2u")
+
+
+# 자리마다 그 한 곳만 새 이름으로 바꾼다 — (사유에 찍혀야 할 자리, 바꾸는 법)
+MIXED = {
+    "owner": ("tables.crawl_jobs.owner", lambda r: r["tables"]["crawl_jobs"].update(owner="그집얼마")),
+    "readers": ("tables.apartments.readers", lambda r: r["tables"]["apartments"].update(readers=["그집얼마"])),
+    "writers": ("writers.그집얼마", lambda r: _rename_key(r["writers"])),
+    "delete_allowed": ("delete_allowed.그집얼마", lambda r: _rename_key(r["delete_allowed"])),
+    "columns": ("tables.infra.columns.그집얼마", lambda r: _rename_key(r["tables"]["infra"]["columns"])),
+    "views.readers": ("views.v.readers", lambda r: r.update(views={"v": {"readers": ["mibunyang", "그집얼마"]}})),
+    "row_create": ("tables.infra.row_create", lambda r: r["tables"]["infra"].update(row_create=["그집얼마"])),
+    "row_lifecycle": ("tables.infra.row_lifecycle.그집얼마", lambda r: r["tables"]["infra"].update(row_lifecycle={"그집얼마": "x"})),
+    "repos": ("repos.그집얼마", lambda r: r.update(repos={"그집얼마": "o/r"})),
+}
+
+
+@pytest.mark.parametrize("spot", list(MIXED))
+def test_our_name_half_renamed_registry_is_red(tmp_path, capsys, spot):
+    """한 자리만 새 이름인 반쯤 바뀐 정본은 어느 자리든 🔴 — 사유에 두 이름과 그 자리가 찍힌다."""
+    place, change = MIXED[spot]
+    reg_dict = _registry()
+    change(reg_dict)
+    root, reg = _tree(tmp_path, reg_dict)
+    code, out = _run(capsys, root, reg)
+    assert code == 1
+    assert "우리 이름이 두 가지로 섞여 있음" in out and FORMAT_CHANGED in out
+    assert '"2u" ' in out and f'"그집얼마" 1곳({place})' in out
+
+
+def test_our_name_missing_from_registry_is_red(tmp_path, capsys):
+    """우리 이름이 하나도 없거나, 다른 자리엔 있는데 writers 에만 없으면 🔴(조용히 통과 금지)."""
+    root, reg = _tree(tmp_path, _renamed(_registry(), "someone"))
+    code, out = _run(capsys, root, reg)
+    assert code == 1
+    assert "tables 또는 writers.2u(새 이름 그집얼마) 가 없음" in out and FORMAT_CHANGED in out
+    reg_dict = _renamed(_registry(), "그집얼마")
+    del reg_dict["writers"]["그집얼마"]
+    reg.write_text(json.dumps(reg_dict, ensure_ascii=False), encoding="utf-8")
+    code, out = _run(capsys, root, reg)
+    assert code == 1
+    assert "tables 또는 writers.그집얼마 가 없음" in out and FORMAT_CHANGED in out

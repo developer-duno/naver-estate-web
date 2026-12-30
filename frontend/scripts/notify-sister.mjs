@@ -21,7 +21,7 @@
  *
  * - `backend/db/migrations/` 새 `.sql` 중 미분양이 읽거나 같이 쓰는 표·VIEW 이름이 든 것
  *   (owner 가 shared·mibunyang 이거나 readers 에 mibunyang)
- * - 정본 `writers.2u` 에 등록된 파일 중 shared·mibunyang 소유 표를 쓰는 파일의 변경 —
+ * - 정본 `writers.<우리 이름>`(옛 값 `2u` 또는 새 값 `그집얼마` — `ourKey`) 에 등록된 파일 중 shared·mibunyang 소유 표를 쓰는 파일의 변경 —
  *   단 바뀐 줄이 전부 주석·빈 줄이면 제외(`git diff -w` 는 주석을 못 거른다). 주석은 확장자별로 본다 —
  *   `.py` = `#` · `.sql` = `--` · `.js/.mjs/.ts/.tsx` = `//`·`/*`·`*`·`*\/` · 그 외 = 전부
  * - 제외: 비교 범위 안 커밋이 전부 Dependabot(사람 커밋이 하나라도 섞이면 판정)
@@ -43,6 +43,43 @@ export const STALE_DAYS = 14;
 const MIGRATIONS_DIR = "backend/db/migrations/";
 const MIGRATION_REASON = "새 마이그";
 export const FORCED_REASON = "실증용 강제 통보 — 수동 실행(force)으로 만든 이슈입니다. 공유 DB 변경이 아닐 수 있습니다.";
+
+// 정본이 이 레포를 부르는 이름 — 미분양이 옛 값을 새 값으로 바꾸는 동안 둘 다 받는다.
+// 옛 값은 ㉰ 에서 걷는다(미분양 장부가 바뀌고 1주쯤 뒤). 짝 = backend/scripts/audit_shared_db_ownership.py `our_key`
+export const OUR_KEY_OLD = "2u";
+export const OUR_KEY_NEW = "그집얼마";
+
+/**
+ * 정본 어디든 열쇠나 값이 통째로 `name` 인 자리. `2u-public` 처럼 일부만 같은 글자는 세지 않는다.
+ * @param {any} node
+ * @param {string} name
+ * @param {string} [at]
+ * @returns {string[]}
+ */
+function namePlaces(node, name, at = "") {
+  if (Array.isArray(node)) return node.flatMap((v) => namePlaces(v, name, at));
+  if (node && typeof node === "object") {
+    return Object.entries(node).flatMap(([k, v]) => {
+      const here = at ? `${at}.${k}` : k;
+      return [...(k === name ? [here] : []), ...namePlaces(v, name, here)];
+    });
+  }
+  return node === name ? [at] : [];
+}
+
+/**
+ * 이 정본이 우리 레포를 부르는 이름. 하나도 없으면 null, 옛·새 이름이 섞여 있으면(반쯤 바뀐 정본) 던진다.
+ * @param {any} registry
+ * @returns {string | null}
+ */
+export function ourKey(registry) {
+  const found = [OUR_KEY_OLD, OUR_KEY_NEW].map((name) => ({ name, places: namePlaces(registry, name) })).filter((f) => f.places.length);
+  if (found.length > 1) {
+    const where = found.map((f) => `"${f.name}" ${f.places.length}곳(${f.places.slice(0, 5).join(", ")}${f.places.length > 5 ? " 등" : ""})`).join(" · ");
+    throw new Error(`우리 이름이 두 가지로 섞여 있음(반쯤 바뀐 정본) — ${where}. 미분양 정본에서 한 가지로 맞출 것`);
+  }
+  return found[0]?.name ?? null;
+}
 
 /**
  * 미분양이 신경 쓰는 표·VIEW — 공유 표, 미분양 소유 표, 미분양이 읽는 표·VIEW.
@@ -134,7 +171,7 @@ function judge({ registry, changed, diffOf, readFile, authors }) {
 
   const care = tablesTheyCareAbout(registry);
   const together = tablesWrittenTogether(registry);
-  const mine = registry?.writers?.["2u"] ?? {};
+  const mine = registry?.writers?.[ourKey(registry) ?? ""] ?? {};
   /** @type {string[]} */
   const reasons = [];
 
@@ -267,20 +304,27 @@ export function runNotify({ git, gh, registry, readFile, commitUrl, now, base = 
 }
 
 /**
- * 정본 읽기 — 경로가 없거나 파일·모양이 틀리면 null(호출부가 exit 1).
+ * 정본 읽기 — 경로가 없거나 파일·모양이 틀리면 null(호출부가 exit 1). 우리 이름이 섞여 있으면 사유를 stderr 에 적고 null.
  * @param {string | undefined} file
  */
 export function loadRegistry(file) {
   if (!file || !fs.existsSync(file)) return null;
   const registry = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (registry?.version !== 1 || !registry?.writers?.["2u"] || !registry?.tables) return null;
+  let ours;
+  try {
+    ours = ourKey(registry);
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : String(e));
+    return null;
+  }
+  if (registry?.version !== 1 || !ours || !registry?.writers?.[ours] || !registry?.tables) return null;
   return registry;
 }
 
 function main() {
   const registry = loadRegistry(process.env.OWNERSHIP_REGISTRY_PATH);
   if (!registry) {
-    console.error(`정본 없음 — OWNERSHIP_REGISTRY_PATH(${process.env.OWNERSHIP_REGISTRY_PATH ?? "비어 있음"})에 미분양 supabase/ownership.json(version 1 · writers.2u)이 없습니다. 통보를 판정할 수 없어 실패로 끝냅니다.`);
+    console.error(`정본 없음 — OWNERSHIP_REGISTRY_PATH(${process.env.OWNERSHIP_REGISTRY_PATH ?? "비어 있음"})에 쓸 수 있는 미분양 supabase/ownership.json(version 1 · writers.${OUR_KEY_OLD} 또는 writers.${OUR_KEY_NEW})이 없습니다. 통보를 판정할 수 없어 실패로 끝냅니다.`);
     return 1;
   }
   /** @param {string} cmd */

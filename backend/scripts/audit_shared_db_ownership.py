@@ -6,10 +6,15 @@
     미분양 쪽 가드(`scripts/audit-shared-db-ownership.mjs`)는 미분양 코드만 본다 — 이 스크립트는 2u 코드가 정본에서
     벗어나 미분양 칸·공유 표를 건드리는지를 합치기 전에 잡는다. 표준 라이브러리만 쓴다(CI 에서 의존 설치 0).
 
+우리 이름
+    정본이 이 레포를 부르는 이름은 옛 값 `"2u"` 또는 새 값 `"그집얼마"` 다. 아래 `<우리 이름>` 은 정본에 실제로 쓰인
+    한 가지다(고르는 곳 = `our_key`). 둘이 한 정본에 섞여 있으면 🔴(반쯤 바뀐 정본).
+    옛 값은 ㉰ 에서 걷는다(미분양 장부가 바뀌고 1주쯤 뒤).
+
 판정
     ① 등록제 — 파일 안에 미분양 소유·공유(shared) 표의 모델 이름(`\\bComplex\\b`)·표 이름 글자(`"complexes"`)·
        SQL 쓰기 대상(`UPDATE complexes SET`)이 있고, 같은 파일에 쓰기 흔적(`db.add(`·`pg_insert(`·`.update({`·
-       ORM `.delete(`·SQL INSERT/UPDATE/DELETE 문)이 있으면 (파일, 표)가 `writers.2u[파일][표]` 에 있어야 한다.
+       ORM `.delete(`·SQL INSERT/UPDATE/DELETE 문)이 있으면 (파일, 표)가 `writers.<우리 이름>[파일][표]` 에 있어야 한다.
        없으면 🔴. 머리 주석(첫 30줄) `# ownership-guard: allow <표> <사유>` 가 있으면 그 표의 ① 만 🟡 —
        단 그 표에 직접 쓰는 사슬(`pg_insert(모델)`·`db.query(모델)….update/delete(`·`db.add(모델(`·SQL 쓰기 문)이
        있으면 🔴 그대로.
@@ -19,15 +24,15 @@
        `setattr(풀린 행 변수, …)` · `text('UPDATE ' + …)` 처럼 이어 붙인 SQL(표 모름 쓰기 — f-string 도 같음).
     ② 칸 기준선 — 등록된 파일 안의 글자 키(`"col":`·`col=`·`.col =`·SQL 문자열 `UPDATE … SET col = :v`·
        `setattr(행, "col", …)`·`{모델.col: v}`·`dict(col = …)`)가 그 표의 미분양 칸(`columns.mibunyang`)인데
-       `writers.2u[파일][표]` 기준선에 없으면 🔴. 기준선 `["*"]` 은 통과, `columns` 없는 표는 생략.
+       `writers.<우리 이름>[파일][표]` 기준선에 없으면 🔴. 기준선 `["*"]` 은 통과, `columns` 없는 표는 생략.
     ③ 행 삭제 — 공유 표 행을 지우는 코드(`db.query(모델)….delete(`·`db.delete(행)`·`DELETE FROM 표`)가
-       `delete_allowed.2u[파일]` 밖이면 🔴(allow 주석과 무관). 캐시 `.delete(key)` 는 대상이 아니다 — 대상 표는
+       `delete_allowed.<우리 이름>[파일]` 밖이면 🔴(allow 주석과 무관). 캐시 `.delete(key)` 는 대상이 아니다 — 대상 표는
        구문 트리로 푼다. 행 변수의 표를 못 풀면 그 파일이 언급한 공유 표 전부를 대상으로 본다(보수적).
     ④ 마이그 — `--since` 가 있으면 그 기준 이후 바뀐/새 `backend/db/migrations/*.sql` 에서 공유·미분양 소유 표이거나
        미분양이 읽는 표(`readers`)의 `DROP COLUMN`·`RENAME COLUMN`·`DROP TABLE`·`ALTER TABLE … RENAME TO` 는 🔴,
        미분양 소유·공유 표의 칸 추가(`ADD COLUMN`·`ADD 칸 타입`)는 🟡. `--since` 가 없으면 ④ 는 생략하고 그렇다고 출력한다.
     정본 자체 — 받기 실패(재실행 안내)와 JSON 오류·version != 1·필수 키 없음·`owner` 값이나 `columns` 키가 모르는 값
-       (형식 바뀜 안내)은 🔴(조용히 통과하지 않는다). writers.2u·delete_allowed.2u 에 적힌 파일이 레포에 없거나,
+       (형식 바뀜 안내)은 🔴(조용히 통과하지 않는다). `writers`·`delete_allowed` 의 우리 이름 칸에 적힌 파일이 레포에 없거나,
        모델의 `__tablename__` 이 정본 `tables` 에 없으면 🟡. 스캔한 파일이 0개면 🔴.
 
 못 잡는 꼴(알고 둔 한계)
@@ -78,9 +83,12 @@ FETCH_WAITS = (5, 20)  # 초 — 워크플로 제한 5분 안
 FETCH_FAILED = "정본을 받지 못함 — 잠시 뒤 재실행(GitHub/raw 장애). 계속 실패하면 backend/.ownership-guard-off 로 끔"
 ALLOW_HEAD_LINES = 30
 WATCHED_OWNERS = ("mibunyang", "shared")
-# 미분양 가드 audit-shared-db-ownership.mjs 의 OWNERS·COLUMN_BUCKETS 와 같은 값
-OWNERS = ("mibunyang", "2u", "shared", "orphan")
-COLUMN_BUCKETS = ("key", "mibunyang", "2u", "contested", "orphan", "clock")
+# 정본이 이 레포를 부르는 이름 — 미분양이 옛 값을 새 값으로 바꾸는 동안 둘 다 받는다
+OUR_KEY_OLD = "2u"
+OUR_KEY_NEW = "그집얼마"
+# 미분양 가드 audit-shared-db-ownership.mjs 의 OWNERS·COLUMN_BUCKETS 와 같은 값(+ 우리 새 이름)
+OWNERS = ("mibunyang", OUR_KEY_OLD, OUR_KEY_NEW, "shared", "orphan")
+COLUMN_BUCKETS = ("key", "mibunyang", OUR_KEY_OLD, OUR_KEY_NEW, "contested", "orphan", "clock")
 
 # 쓰기 흔적(①) — ORM 삭제만 센다. 캐시 `.delete(key)` 는 쓰기가 아니다.
 WRITE_TRACE_RE = re.compile(
@@ -139,6 +147,33 @@ def _download_registry() -> str:
     raise AssertionError("여기는 오지 않는다")
 
 
+def _name_places(node: object, name: str, path: str = "") -> list[str]:
+    """정본 어디든 열쇠나 값이 통째로 `name` 인 자리. `2u-public` 처럼 일부만 같은 글자는 세지 않는다."""
+    if isinstance(node, dict):
+        out: list[str] = []
+        for k, v in node.items():
+            here = f"{path}.{k}" if path else k
+            out += [here] if k == name else []
+            out += _name_places(v, name, here)
+        return out
+    if isinstance(node, list):
+        return [p for v in node for p in _name_places(v, name, path)]
+    return [path] if node == name else []
+
+
+def our_key(registry: dict) -> str:
+    """이 정본이 우리 레포를 부르는 이름. 옛·새 이름이 섞여 있거나 하나도 없으면 RegistryError."""
+    found = {name: places for name in (OUR_KEY_OLD, OUR_KEY_NEW) if (places := _name_places(registry, name))}
+    if len(found) > 1:
+        where = " · ".join(
+            f'"{name}" {len(places)}곳({", ".join(places[:5])}{" 등" if len(places) > 5 else ""})' for name, places in found.items()
+        )
+        raise RegistryError(f"우리 이름이 두 가지로 섞여 있음(반쯤 바뀐 정본) — {where}. 미분양 정본에서 한 가지로 맞출 것")
+    if not found:
+        raise RegistryError(f"tables 또는 writers.{OUR_KEY_OLD}(새 이름 {OUR_KEY_NEW}) 가 없음")
+    return next(iter(found))
+
+
 def load_registry(path: str | None) -> dict:
     """정본을 읽어 형식을 확인한다. 실패하면 RegistryError(조용히 통과 금지)."""
     try:
@@ -155,8 +190,9 @@ def load_registry(path: str | None) -> dict:
     if not isinstance(reg, dict) or reg.get("version") != 1:
         got = reg.get("version") if isinstance(reg, dict) else type(reg).__name__
         raise RegistryError(f"version 이 1 이 아님({got})")
-    if not isinstance(reg.get("tables"), dict) or not isinstance((reg.get("writers") or {}).get("2u"), dict):
-        raise RegistryError("tables 또는 writers.2u 가 없음")
+    ours = our_key(reg)
+    if not isinstance(reg.get("tables"), dict) or not isinstance((reg.get("writers") or {}).get(ours), dict):
+        raise RegistryError(f"tables 또는 writers.{ours} 가 없음")
     for t, info in reg["tables"].items():
         owner = info.get("owner") if isinstance(info, dict) else None
         if owner not in OWNERS:
@@ -542,10 +578,10 @@ def extract_keys(masked: str, tree: ast.AST | None = None, model_names: frozense
     return keys
 
 
-def audit_file(rel: str, raw: str, registry: dict, models: dict[str, str]) -> list[Finding]:
+def audit_file(rel: str, raw: str, registry: dict, models: dict[str, str], ours: str) -> list[Finding]:
     tables: dict = registry["tables"]
-    mine: dict = registry["writers"]["2u"]
-    delete_allowed: dict = (registry.get("delete_allowed") or {}).get("2u") or {}
+    mine: dict = registry["writers"][ours]
+    delete_allowed: dict = (registry.get("delete_allowed") or {}).get(ours) or {}
     masked = mask_text(raw)
     allow = parse_allow(raw)
     findings: list[Finding] = []
@@ -613,7 +649,7 @@ def audit_file(rel: str, raw: str, registry: dict, models: dict[str, str]) -> li
         where = direct.get(t) or unresolved_write or ln
         reason = (
             f'미등록 쓰기 — 표 "{t}"({tables[t]["owner"]}) 언급 + 쓰기 흔적 · '
-            f'정본 writers.2u["{rel}"]["{t}"] 에 칸까지 등록하거나, 읽기만이면 머리 주석 allow'
+            f'정본 writers.{ours}["{rel}"]["{t}"] 에 칸까지 등록하거나, 읽기만이면 머리 주석 allow'
         )
         if t in allow and t not in direct:
             findings.append(Finding("yellow", "①", rel, where, t, f"{reason} → allow({allow[t]})로 🟡"))
@@ -638,7 +674,7 @@ def audit_file(rel: str, raw: str, registry: dict, models: dict[str, str]) -> li
             targets.setdefault(t, unresolved_delete)
     for t, ln in sorted(targets.items()):
         if (tables.get(t) or {}).get("owner") == "shared" and t not in (delete_allowed.get(rel) or []):
-            findings.append(Finding("red", "③", rel, ln, t, f"공유 표 행 삭제 — delete_allowed.2u[\"{rel}\"] 에 {t} 없음(미분양 칸까지 함께 지워진다)"))
+            findings.append(Finding("red", "③", rel, ln, t, f"공유 표 행 삭제 — delete_allowed.{ours}[\"{rel}\"] 에 {t} 없음(미분양 칸까지 함께 지워진다)"))
     return findings
 
 
@@ -704,6 +740,7 @@ def changed_migrations(root: Path, since: str) -> list[str]:
 
 def audit(root: Path, registry: dict, since: str | None) -> tuple[list[Finding], int, str]:
     """판정 본체. (판정 목록, 스캔 파일 수, ④ 상태 문구)"""
+    ours = our_key(registry)
     defs = model_defs(root)
     models = {cls: table for _, _, cls, table in defs}
     findings: list[Finding] = []
@@ -712,7 +749,7 @@ def audit(root: Path, registry: dict, since: str | None) -> tuple[list[Finding],
         if table not in registry["tables"] and table not in seen_tables:
             seen_tables.add(table)
             findings.append(Finding("yellow", "정본", rel, line, table, "정본에 없는 표 — 미분양 정본 tables 에 등록할 것"))
-    for section, entries in (("writers.2u", registry["writers"]["2u"]), ("delete_allowed.2u", (registry.get("delete_allowed") or {}).get("2u") or {})):
+    for section, entries in ((f"writers.{ours}", registry["writers"][ours]), (f"delete_allowed.{ours}", (registry.get("delete_allowed") or {}).get(ours) or {})):
         for file in entries:
             if not (root / file).exists():
                 findings.append(Finding("yellow", "정본", file, 0, "-", f"{section} 에 등록됐으나 파일 없음"))
@@ -720,7 +757,7 @@ def audit(root: Path, registry: dict, since: str | None) -> tuple[list[Finding],
     if not files:
         findings.append(Finding("red", "정본", "backend/", 0, "-", "스캔한 파일이 0개 — --repo-root 가 레포 루트인지 확인"))
     for rel in files:
-        findings += audit_file(rel, (root / rel).read_text(encoding="utf-8"), registry, models)
+        findings += audit_file(rel, (root / rel).read_text(encoding="utf-8"), registry, models, ours)
 
     if since is None:
         mig_status = "④ 마이그 생략(--since 없음)"

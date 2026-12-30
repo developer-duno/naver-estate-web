@@ -6,7 +6,7 @@
  * 통보 대상 3(등록 파일 변경 · 공유 표 마이그 · 강제) · 제외 3(2u 전용 표 파일 · 주석만 diff · Dependabot)
  * + stale 고르기 · base 고르기 · 정본 없음 exit 1 · 본체(가짜 git·gh).
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +17,7 @@ import {
   buildIssue,
   decideNotice,
   loadRegistry,
+  ourKey,
   pickBase,
   pickStale,
   runNotify,
@@ -222,6 +223,64 @@ describe("정본 읽기 — 없으면 조용히 통과하지 않는다", () => {
     const r = spawnSync(process.execPath, [SCRIPT, "--dry-run"], { env, encoding: "utf8" });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("정본 없음");
+  }, 20_000);
+});
+
+describe("우리 이름 옛 값 2u · 새 값 그집얼마 (세션 592 — 정본 이름이 바뀌는 동안 둘 다 받는다)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "notify-name-"));
+  const FILE = "backend/services/upsert.py";
+
+  /** 정본의 우리 이름(열쇠·값)을 전부 새 이름으로 @returns {any} */
+  const renamed = () => JSON.parse(JSON.stringify(makeRegistry()).replaceAll('"2u"', '"그집얼마"'));
+
+  /** @param {any} registry */
+  const save = (registry) => {
+    const file = join(dir, "registry.json");
+    writeFileSync(file, JSON.stringify(registry));
+    return file;
+  };
+
+  it("새 정본도 읽히고 옛 정본과 같은 판정이 나온다 — 공유 표 파일은 통보, 전용 표 파일은 통보 안 함", () => {
+    const registry = loadRegistry(save({ ...renamed(), sources: { "2u-public": "일부만 같은 글자" } }));
+    expect(registry).not.toBeNull();
+    expect(ourKey(registry)).toBe("그집얼마");
+    expect(ourKey(makeRegistry())).toBe("2u");
+    const d = decide({ registry, changed: [{ path: FILE, status: "M" }], diffOf: () => CODE_DIFF });
+    expect(d.reasons).toEqual([`등록된 쓰기 파일 \`${FILE}\` 변경(2줄) — 표: articles, complexes(2칸)`]);
+    expect(decide({ changed: [{ path: FILE, status: "M" }], diffOf: () => CODE_DIFF })).toEqual(d);
+    expect(decide({ registry, changed: [{ path: "backend/routers/users.py", status: "M" }], diffOf: () => CODE_DIFF }).notify).toBe(false);
+  });
+
+  /** 자리마다 그 한 곳만 새 이름으로 바꾼다 @type {[string, string, (r: any) => void][]} */
+  const mixed = [
+    ["owner", "tables.user_profiles.owner", (r) => { r.tables.user_profiles.owner = "그집얼마"; }],
+    ["readers", "tables.apartments.readers", (r) => { r.tables.apartments.readers = ["그집얼마"]; }],
+    ["writers 열쇠", "writers.그집얼마", (r) => { r.writers = { 그집얼마: r.writers["2u"] }; }],
+    ["delete_allowed 열쇠", "delete_allowed.그집얼마", (r) => { r.delete_allowed = { 그집얼마: {} }; }],
+    ["columns 묶음", "tables.complexes.columns.그집얼마", (r) => { r.tables.complexes.columns = { 그집얼마: ["cortar_no"] }; }],
+  ];
+
+  it.each(mixed)("반쯤 바뀐 정본(%s 만 새 이름)은 null + 사유를 stderr 에", (_name, place, change) => {
+    const registry = makeRegistry();
+    change(registry);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(loadRegistry(save(registry))).toBeNull();
+      expect(err.mock.calls.flat().join("\n")).toContain("우리 이름이 두 가지로 섞여 있음");
+      expect(err.mock.calls.flat().join("\n")).toContain(`"그집얼마" 1곳(${place})`);
+    } finally {
+      err.mockRestore();
+    }
+    // 정본을 직접 넘겨도 「통보 없음」으로 조용히 지나가지 않는다
+    expect(() => decide({ registry, changed: [{ path: FILE, status: "M" }], diffOf: () => CODE_DIFF })).toThrow("섞여 있음");
+  });
+
+  it("CLI — 반쯤 바뀐 정본이면 사유를 찍고 exit 1", () => {
+    const registry = makeRegistry();
+    registry.tables.user_profiles.owner = "그집얼마";
+    const r = spawnSync(process.execPath, [SCRIPT, "--dry-run"], { env: { ...process.env, OWNERSHIP_REGISTRY_PATH: save(registry) }, encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("우리 이름이 두 가지로 섞여 있음");
   }, 20_000);
 });
 

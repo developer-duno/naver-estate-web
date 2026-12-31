@@ -27,6 +27,8 @@ const picker = () => screen.getByTestId("consumer-floor-picker");
 const field = () => screen.getByRole("textbox", { name: "층 번호" });
 const near = () => screen.getByTestId("consumer-near-floors").textContent;
 const typeFloor = (n: string) => { fireEvent.change(field(), { target: { value: n } }); fireEvent.blur(field()); };
+/** 거래 한 건 — [층, 날짜, 직거래] */
+const deal = (floor: number, date: string, direct = false): AreaTrade => ({ price: 17000, date, floor, direct });
 
 describe("처음 열었을 때", () => {
   it("요약 한 줄은 건수까지만 · 가장 최근에 거래된 층이 골라져 있고 가까운 층 상자·짧은 표 5줄", () => {
@@ -34,13 +36,13 @@ describe("처음 열었을 때", () => {
     expect(screen.getByTestId("consumer-trade-count").textContent).toBe("전용 59㎡ · 최근 2년 중개 거래 11건");
     expect(field()).toHaveValue("12");
     expect(picker().textContent).toContain(FLOOR_LABEL.latest);
-    expect(near()).toBe("가까운 층(9~15층) 거래 8건1억 4,700만~1억 8,000만가장 최근: 2026.07.20 · 12층");
+    expect(near()).toBe("가까운 층(9~15층) 중개 거래 8건1억 4,700만~1억 8,000만가장 최근: 2026.07.20 · 12층");
     expect(rows()).toHaveLength(5);
     expect(rows().every((r) => r.textContent!.includes("가까운 층"))).toBe(true);
     expect(screen.getByTestId("consumer-floor-here").textContent).toBe("12층 거래 3건2026.07.20 · 1억 7,200만2026.05.30 · 1억 8,000만2025.12.08 · 1억 4,700만");
     expect(container.textContent).not.toMatch(/고른 층|내 층/);
-    expect(container.textContent).toContain("층을 누르거나 숫자를 바꾸면 그 층과 가까운 층 거래를 보여 드려요.");
-    expect(container.textContent).toContain("지하층 거래 1건은 그림에 없고 표에만 있어요.");
+    expect(container.textContent).toContain("그림의 층을 누르거나 층 번호를 바꾸면 그 층과 가까운 층 거래를 보여 드려요.");
+    expect(container.textContent).toContain("지하층 거래 1건은 그림에 없어요. 「모두 보기」를 누르면 표에 나와요.");
   });
 
   it("직거래가 더 최근이면 중개 층 + 「가장 최근에 중개로 거래된 층」", () => {
@@ -64,7 +66,7 @@ describe("층 바꾸기", () => {
     expect(field()).toHaveValue(want);
     expect(screen.getAllByText(FLOOR_LABEL.picked)).toHaveLength(2);
     expect(container.textContent).not.toContain(FLOOR_LABEL.latest);
-    expect(container.textContent).not.toContain("층을 누르거나 숫자를 바꾸면");
+    expect(container.textContent).not.toContain("층 번호를 바꾸면");
   });
 
   it("적는 도중에는 건물이 바뀌지 않는다 · Enter 로도 고른다 · 빈칸이면 그대로 · 넘치면 꼭대기로", () => {
@@ -94,18 +96,18 @@ describe("층 바꾸기", () => {
   it("가까운 층에 거래가 없으면 상자에 「없음」 · 누른 층 글 · 표는 접힌 채 「모두 보기」만", () => {
     const { container } = render(card());
     typeFloor("1");
-    expect(near()).toBe("가까운 층(1~4층) 거래최근 2년 동안 중개 거래 없음거래가 있는 가장 가까운 층은 5층이에요.");
-    expect(screen.getByTestId("consumer-floor-here").textContent).toBe("1층 거래 없음최근 2년 동안 이 층의 59㎡ 거래가 없어요.");
+    expect(near()).toBe("가까운 층(1~4층) 중개 거래최근 2년 동안 중개 거래 없음중개 거래가 있는 가장 가까운 층은 5층이에요.");
+    expect(screen.getByTestId("consumer-floor-here").textContent).toBe("1층 거래 없음최근 2년 동안 이 층의 전용 59㎡ 거래가 없어요.");
     expect(container.textContent).toContain("1층 거래 없음");
     expect(screen.queryByTestId("consumer-trades")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "12건 모두 보기 ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "직거래 포함 12건 모두 보기 ▾" }));
     expect(rows()).toHaveLength(12);
   });
 
-  it("직거래만 있던 층 — 누른 층 글에 「직거래(색·범위에서 뺌)」, 「거래 없음」이라 하지 않는다", () => {
+  it("직거래만 있던 층 — 누른 층 글에 「직거래(색·가격 범위 제외)」, 「거래 없음」이라 하지 않는다", () => {
     render(card());
     typeFloor("2");
-    expect(screen.getByTestId("consumer-floor-here").textContent).toBe("2층 거래 1건2026.06.11 · 1억 4,000만 · 직거래(색·범위에서 뺌)");
+    expect(screen.getByTestId("consumer-floor-here").textContent).toBe("2층 거래 1건2026.06.11 · 1억 4,000만 · 직거래(색·가격 범위 제외)");
     expect(screen.queryByText("2층 거래 없음")).toBeNull();
   });
 
@@ -142,13 +144,13 @@ describe("층 바꾸기", () => {
 });
 
 describe("표 펼침", () => {
-  it("모두 보기 → 전부(직거래·지하층 포함) · 가까운 층 줄만 표시 → 가까운 층만 보기", () => {
+  it("모두 보기 → 전부(직거래·지하층 포함) · 가까운 층 줄만 표시 → 접기", () => {
     render(card());
-    fireEvent.click(screen.getByRole("button", { name: "12건 모두 보기 ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "직거래 포함 12건 모두 보기 ▾" }));
     expect(rows()).toHaveLength(12);
     expect(rows().filter((r) => r.textContent!.includes("가까운 층"))).toHaveLength(8);
     expect(screen.getByText("-1층")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "가까운 층만 보기 ▴" }));
+    fireEvent.click(screen.getByRole("button", { name: "접기 ▴" }));
     expect(rows()).toHaveLength(5);
   });
 
@@ -156,6 +158,47 @@ describe("표 펼침", () => {
     render(card({ selected: 84, trades: OTHER }));
     expect(rows()).toHaveLength(2);
     expect(screen.queryByTestId("consumer-trades-toggle")).toBeNull();
+  });
+});
+
+describe("글이 화면과 맞는지(세션 603)", () => {
+  // 접힌 표에는 지하층 줄이 없으므로 「표에 있다」가 아니라 어디를 눌러야 나오는지 알린다
+  it("지하층 안내 — 접혀 있으면 「모두 보기」를 누르라고, 펼치면 표에만 있다고, 다시 접으면 처음 글로", () => {
+    const { container } = render(card());
+    const folded = "지하층 거래 1건은 그림에 없어요. 「모두 보기」를 누르면 표에 나와요.";
+    const opened = "지하층 거래 1건은 그림에 없고 표에만 있어요.";
+    expect(screen.queryByText("-1층")).toBeNull();
+    expect(container.textContent).toContain(folded);
+    expect(container.textContent).not.toContain(opened);
+    fireEvent.click(screen.getByTestId("consumer-trades-toggle"));
+    expect(screen.getByText("-1층")).toBeInTheDocument();
+    expect(container.textContent).toContain(opened);
+    expect(container.textContent).not.toContain(folded);
+    fireEvent.click(screen.getByTestId("consumer-trades-toggle"));
+    expect(container.textContent).toContain(folded);
+  });
+
+  // 위의 「중개 거래 N건」보다 단추의 수가 큰 까닭을 단추가 말한다
+  it.each([
+    { name: "직거래가 섞이면 「직거래 포함」", trades: FLOOR_TRADES, want: "직거래 포함 12건 모두 보기 ▾" },
+    { name: "중개만이면 건수만", trades: FLOOR_TRADES.filter((t) => !t.direct), want: "11건 모두 보기 ▾" },
+  ])("단추 글 — $name", ({ trades, want }) => {
+    render(card({ trades }));
+    expect(screen.getByTestId("consumer-trades-toggle").textContent).toBe(want);
+  });
+
+  // 가까운 층 4건 가운데 직거래 1건 · 고른 층 2건 — 세 수가 모두 달라 기준이 뒤바뀌면 드러난다
+  it("가까운 층 상자는 「중개 거래 N건」이고 직거래를 세지 않는다 · 고른 층 글은 직거래까지 센다", () => {
+    render(card({ trades: [deal(12, "2026-08-01"), deal(12, "2026-07-01", true), deal(13, "2026-06-01"), deal(10, "2026-05-01")] }));
+    expect(near()).toMatch(/^가까운 층\(9~15층\) 중개 거래 3건/);
+    expect(screen.getByTestId("consumer-floor-here").textContent).toMatch(/^12층 거래 2건/);
+  });
+
+  // 더 가까운 5층에는 직거래만 있다 — 「중개 거래가 있는」 층은 9층
+  it("가까운 층이 비면 「중개 거래가 있는 가장 가까운 층」 — 직거래만 있는 층은 건너뛴다", () => {
+    render(card({ trades: [deal(9, "2026-08-01"), deal(5, "2026-07-01", true)] }));
+    typeFloor("1");
+    expect(near()).toBe("가까운 층(1~4층) 중개 거래최근 2년 동안 중개 거래 없음중개 거래가 있는 가장 가까운 층은 9층이에요.");
   });
 });
 

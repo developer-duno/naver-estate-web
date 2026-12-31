@@ -162,11 +162,11 @@ describe("ConsumerComplexView", () => {
   it("전세 카드 안에서 면적을 바꾸면 전세 카드만 바뀐다 — 최근 거래·대출 판·격자는 그대로(세션 581 보완)", async () => {
     const r72 = makeRent({ area_m2: 72, new_count: 3, rate_min: null, rate_max: null, sale_low: null, sale_count: 0 });
     renderView(makeComplex({ area_rents: [r72], region_jeonse_ratio: null })); // 59㎡ 는 전세 신고 없음
-    await screen.findByText("노란 띠 = 59㎡ 최근 6개월 거래 범위");
+    await screen.findByText("주황 띠 = 전용 59㎡ 최근 6개월 거래 범위");
     const loan = screen.getByTestId("consumer-loan-target").textContent;
     fireEvent.click(screen.getByRole("button", { name: "72㎡ · 신규 3건" }));
     expect(screen.getByTestId("consumer-jeonse-deposit")).toHaveTextContent("전용 72㎡");
-    expect(screen.getByText("노란 띠 = 59㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
+    expect(screen.getByText("주황 띠 = 전용 59㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
     expect(screen.getByTestId("consumer-loan-target").textContent).toBe(loan);
     expect(screen.getByTestId("consumer-grid").className).toContain("lg:grid-rows-[repeat(5,auto)_1fr]");
     expect(api.getPublicPriceHistory).not.toHaveBeenCalledWith("6139", 72);
@@ -184,7 +184,7 @@ describe("ConsumerComplexView", () => {
     await screen.findByText("2년 최고 2억");
     fireEvent.click(screen.getAllByRole("button", { name: /^84㎡/ })[0]);
     // 범위 숫자는 서버 '한눈에 보기'로 옮겼다(세션 483 PR 3b) — 카드 1 은 그 면적의 막대
-    expect(await screen.findByText("노란 띠 = 84㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
+    expect(await screen.findByText("주황 띠 = 전용 84㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
     expect(screen.getByTestId("consumer-loan-target").textContent).toBe("전용 84㎡ · 집값 2억 2,000만 기준");
     await waitFor(() => expect(api.getPublicPriceHistory).toHaveBeenCalledWith("6139", 84));
     fireEvent.click(screen.getByRole("button", { name: "내 조건으로 계산하기" }));

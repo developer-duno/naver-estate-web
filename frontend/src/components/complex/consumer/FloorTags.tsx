@@ -56,8 +56,8 @@ export default function FloorTags({ stage, prices, top, known, floor, empty, lab
           {wallCorners(stage, grow(top), top * each).map(([x, y]) => (
             <path key={x} d={`M${x} ${y}V${y - 14}`} stroke="#7f8fa8" strokeDasharray="3 3" />
           ))}
-          <Tag text="이 위로 더" x={TAG_X} y={openY} tone="bare" />
-          <Tag text="있을 수 있어요" x={TAG_X} y={openY + 14} tone="bare" />
+          <Tag text="이 위로 층이" x={TAG_X} y={openY} tone="bare" />
+          <Tag text="더 있을 수 있어요" x={TAG_X} y={openY + 14} tone="bare" />
         </>
       )}
       {tags.map(({ floor: n, y }) => {

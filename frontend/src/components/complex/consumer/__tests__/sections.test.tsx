@@ -68,7 +68,7 @@ describe("S1 최근 거래(옛 얼마짜리 집인가)", () => {
     expect(screen.getByTestId("consumer-range-bar")).toBeInTheDocument();
     expect(screen.getByText("2년 최저 1억 4,700만")).toBeInTheDocument();
     expect(screen.getByText("2년 최고 2억")).toBeInTheDocument();
-    expect(screen.getByText("노란 띠 = 59㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
+    expect(screen.getByText("주황 띠 = 전용 59㎡ 최근 6개월 거래 범위")).toBeInTheDocument();
     expect(screen.queryByTestId("consumer-range")).toBeNull(); // 큰 범위 숫자 줄 삭제
     expect(container.textContent).not.toMatch(/1억 5,700만|1억 1,300만|약 19만 원|공시가격|관리비/);
     expect(container.textContent).not.toMatch(/중위|1억 7,200만/); // 이 단지 중위값(17200)은 어디에도 없다
@@ -91,14 +91,14 @@ describe("S1 최근 거래(옛 얼마짜리 집인가)", () => {
     expect(onSelect).toHaveBeenCalledWith(84);
   });
 
-  it("2년 중개 거래가 있는 면적은 6개월 범위가 없어도 누를 수 있다 · 없는 면적은 '2년 중개 거래 없음' · 면적표에 없는 면적도 그린다(세션 600)", () => {
+  it("2년 중개 거래가 있는 면적은 6개월 범위가 없어도 누를 수 있다 · 없는 면적은 '최근 2년 중개 거래 없음' · 면적표에 없는 면적도 그린다(세션 600)", () => {
     const onSelect = vi.fn();
     const { rerender } = render(<PriceRangeSection {...base} onSelect={onSelect} tradeAreas={[59, 84, 42, 101]} />);
     fireEvent.click(screen.getByRole("button", { name: "42㎡ · 12세대" }));
     fireEvent.click(screen.getByRole("button", { name: "101㎡" }));
     expect(onSelect.mock.calls).toEqual([[42], [101]]);
     rerender(<PriceRangeSection {...base} onSelect={onSelect} tradeAreas={[59, 84]} />);
-    expect(screen.getByRole("button", { name: "42㎡ · 2년 중개 거래 없음" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "42㎡ · 최근 2년 중개 거래 없음" })).toBeDisabled();
   });
 
   it("6개월이 하나도 없는 단지도 2년 거래가 있으면 면적 줄이 나온다 · 공시가격은 고른 면적(비율 없이)(세션 600)", () => {

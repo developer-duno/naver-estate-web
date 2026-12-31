@@ -50,11 +50,11 @@ export const isNear = (n: number, floor: number) => Math.abs(n - floor) <= NEAR;
 export function nearText(painted: FloorTrade[], floor: number, top: number): { head: string; main: string; tail: string } {
   const low = Math.max(1, floor - NEAR);
   const high = Math.min(top, floor + NEAR);
-  const head = `가까운 층(${low === high ? low : `${low}~${high}`}층) 거래`;
+  const head = `가까운 층(${low === high ? low : `${low}~${high}`}층) 중개 거래`;
   const near = painted.filter((t) => isNear(t.floor, floor));
   if (near.length === 0) {
     const nearest = painted.reduce((a, b) => (Math.abs(b.floor - floor) < Math.abs(a.floor - floor) ? b : a));
-    return { head, main: "최근 2년 동안 중개 거래 없음", tail: `거래가 있는 가장 가까운 층은 ${nearest.floor}층이에요.` };
+    return { head, main: "최근 2년 동안 중개 거래 없음", tail: `중개 거래가 있는 가장 가까운 층은 ${nearest.floor}층이에요.` };
   }
   const prices = near.map((t) => t.price);
   return {

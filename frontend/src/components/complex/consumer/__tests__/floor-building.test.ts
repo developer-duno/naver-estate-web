@@ -97,19 +97,19 @@ describe("가까운 층 글", () => {
 
   it("위아래 3개 층의 중개 거래 건수 · 범위 · 가장 최근", () => {
     expect(nearText(painted, 12, 25)).toEqual({
-      head: "가까운 층(9~15층) 거래 8건", main: "1억 4,700만~1억 8,000만", tail: "가장 최근: 2026.07.20 · 12층",
+      head: "가까운 층(9~15층) 중개 거래 8건", main: "1억 4,700만~1억 8,000만", tail: "가장 최근: 2026.07.20 · 12층",
     });
   });
 
   it("1층과 꼭대기에서 잘린다 · 한 층짜리 건물", () => {
-    expect(nearText(painted, 2, 25).head).toBe("가까운 층(1~5층) 거래 1건");
-    expect(nearText(painted, 20, 21).head).toBe("가까운 층(17~21층) 거래 1건");
-    expect(nearText(paintedTrades([deal("2026-07-02", 1, 100)]), 1, 1).head).toBe("가까운 층(1층) 거래 1건");
+    expect(nearText(painted, 2, 25).head).toBe("가까운 층(1~5층) 중개 거래 1건");
+    expect(nearText(painted, 20, 21).head).toBe("가까운 층(17~21층) 중개 거래 1건");
+    expect(nearText(paintedTrades([deal("2026-07-02", 1, 100)]), 1, 1).head).toBe("가까운 층(1층) 중개 거래 1건");
   });
 
-  it("없으면 「최근 2년 동안 중개 거래 없음」 + 거래가 있는 가장 가까운 층(직거래 층은 세지 않는다)", () => {
+  it("없으면 「최근 2년 동안 중개 거래 없음」 + 중개 거래가 있는 가장 가까운 층(직거래 층은 세지 않는다)", () => {
     expect(nearText(painted, 1, 25)).toEqual({
-      head: "가까운 층(1~4층) 거래", main: "최근 2년 동안 중개 거래 없음", tail: "거래가 있는 가장 가까운 층은 5층이에요.",
+      head: "가까운 층(1~4층) 중개 거래", main: "최근 2년 동안 중개 거래 없음", tail: "중개 거래가 있는 가장 가까운 층은 5층이에요.",
     });
   });
 });

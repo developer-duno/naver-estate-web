@@ -3,7 +3,7 @@ import { formatDateDot } from "@/lib/broker/upcoming-dates";
 /**
  * HUG 전세보증금반환보증 — 보증한도와 숫자로 따지는 보증 조건 세 가지(세션 520 · B37 PR 5).
  *
- * - 출처 = HUG 누리집 상품 안내(전세보증금반환보증) · 공지 37801(전월세전환율 6.4% → 6.5%, 작성일 2026-06-24).
+ * - 출처 = HUG 누리집 상품 안내(전세보증금반환보증) · 공지 38831(전월세전환율 6.5% → 6.7%, 작성일 2026-12-18 · 2027-01-01 신청분부터).
  *   원문 확인일 = HUG_CHECKED_AT. 보증한도 「주택가격 x 전세가율(90%) – 선순위채권 등」 · 보증조건
  *   「전세보증금과 선순위채권을 더한 금액이 ‘주택가격 x 전세가율(90%)’ 이내」 · 「선순위채권이 주택가격의 60% 이내」 ·
  *   「전세보증금(월세가 있는 경우 전월세전환율 적용 전세보증금)이 수도권 7억 이하, 그 외 지역 5억원 이하」 ·
@@ -19,14 +19,14 @@ export const HUG_JEONSE_RATIO_PCT = 90;
 export const HUG_SENIOR_CAP_PCT = 60;
 /** 공시가격(오피스텔은 국세청 기준시가)으로 주택가격을 낼 때의 배율(%) */
 export const HUG_OFFICIAL_PRICE_PCT = 140;
-/** 전월세전환율(천분율) — 65 = 6.5% */
-export const HUG_CONVERSION_RATE_PERMILLE = 65;
-/** 전월세전환율 6.5% 를 적용하는 신청일 */
-export const HUG_CONVERSION_RATE_FROM = "2026-07-01";
+/** 전월세전환율(천분율) — 67 = 6.7% */
+export const HUG_CONVERSION_RATE_PERMILLE = 67;
+/** 전월세전환율 6.7% 를 적용하는 신청일 */
+export const HUG_CONVERSION_RATE_FROM = "2027-01-01";
 /** 전세보증금 상한(원) — 수도권(서울·인천·경기) / 그 외 지역 */
 export const HUG_DEPOSIT_CAP_WON = { capital: 700_000_000, other: 500_000_000 } as const;
 /** 원문을 확인한 날 */
-export const HUG_CHECKED_AT = "2026-11-17";
+export const HUG_CHECKED_AT = "2027-01-01";
 
 export const HUG_SOURCES = [
   {
@@ -35,7 +35,7 @@ export const HUG_SOURCES = [
   },
   {
     label: "HUG 전월세전환율 변경 공지",
-    url: "https://khug.or.kr/hug/web/cs/no/csno000001.jsp?id=16&mode=S&currentPage=1&articleId=37801",
+    url: "https://khug.or.kr/hug/web/cs/no/csno000001.jsp?id=16&mode=S&currentPage=1&articleId=38831",
   },
 ] as const;
 
@@ -174,7 +174,7 @@ export function formatHugWon(won: number, unit = true): string {
   return rest > 0 ? `${text}원` : `${text} 원`;
 }
 
-/** 전월세전환율 글자 — 65 → 「6.5%」 */
+/** 전월세전환율 글자 — 67 → 「6.7%」 */
 export function conversionRateText(): string {
   const p = HUG_CONVERSION_RATE_PERMILLE;
   return p % 10 === 0 ? `${p / 10}%` : `${Math.floor(p / 10)}.${p % 10}%`;

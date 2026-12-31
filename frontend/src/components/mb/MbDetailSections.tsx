@@ -1,10 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { MbApartment, MbPrice } from "@/types";
+import type { MbApartment } from "@/types";
 import { formatKoreanPrice, formatYearMonth, freshness } from "@/lib/format";
 import { displayUnits, normalizePp } from "@/lib/mb-format";
-import { formatHouseType } from "@/lib/mb-house-type";
+import { pickSalePrice } from "@/lib/mb-sale-price";
 import { isUnsoldHidden, unsoldListAuthority } from "@/lib/mb-unsold-hidden";
 import { unsoldName, unsoldSource } from "@/lib/mb-unsold-label";
 import { MbBundleUnitsTag } from "./MbBundleUnitsTag";
@@ -72,7 +72,8 @@ export function OverviewSection({ apartment: a }: SectionProps) {
           basis={units != null ? unitsBasis(units) : undefined}
         />
         <InfoRow label="완공" value={formatYearMonth(a.completion)} />
-        <InfoRow label="준공연도(네이버)" value={a.naver_build_year != null ? `${a.naver_build_year}년` : undefined} />
+        {/* 이 단지의 준공연도가 아니라 네이버가 낸 주변 단지 평균이다 — 값이 없으면 줄째 숨긴다(미분양아파트와 같게) */}
+        {a.naver_build_year != null && <InfoRow label="주변 단지 평균 건축연도" value={`${a.naver_build_year}년`} />}
         <InfoRow label="난방" value={a.heating} />
         <InfoRow label="난방연료" value={a.heat_fuel} />
         <InfoRow label="복도구조" value={a.corridor_type} />
@@ -102,8 +103,8 @@ export function OverviewSection({ apartment: a }: SectionProps) {
             <InfoRow label="시공사 정보 갱신" value={freshness(b.updated_at)} />
           </>
         )}
-        {/* 네이버 인근 시세·전세가율은 뺐다 — 구 단위 값이라 이 단지 값으로 오해된다(세션 471 · 미분양 사장님 결정 10-17) */}
-        <InfoRow label="네이버 매물 수" value={a.naver_sell_count != null ? `${a.naver_sell_count}건` : undefined} />
+        {/* 네이버 인근 시세·전세가율은 뺐다 — 구 단위 값이라 이 단지 값으로 오해된다(세션 471 · 미분양 사장님 결정 10-17).
+            네이버 매물 수도 뺐다 — 미분양아파트에 없는 칸이다(세션 602) */}
         <InfoRow label="등록" value={a.created_at ? new Date(a.created_at).toLocaleDateString("ko-KR") : undefined} />
       </dl>
     </SectionCard>
@@ -112,11 +113,17 @@ export function OverviewSection({ apartment: a }: SectionProps) {
 
 /** 분양 정보 — 혜택 + 분양가 */
 export function PresaleSection({ apartment: a }: SectionProps) {
-  const prices = a.prices;
+  const salePrice = pickSalePrice(a.prices);
+  const saleArea = positiveOrNull(salePrice?.area);
   const unsoldHidden = isUnsoldHidden(a);
   return (
     <SectionCard title="분양 정보">
-      <dl className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
+      <dl className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        <InfoRow
+          label="분양가"
+          value={salePrice?.price != null ? formatKoreanPrice(salePrice.price) : undefined}
+          basis={[saleArea != null ? `전용 ${saleArea}㎡` : null, freshness(salePrice?.recorded_at)].filter(Boolean).join(" · ")}
+        />
         <InfoRow label="분양 최저가" value={a.presale_min_price != null ? formatKoreanPrice(a.presale_min_price) : undefined} />
         <InfoRow label="분양 최고가" value={a.presale_max_price != null ? formatKoreanPrice(a.presale_max_price) : undefined} />
         <InfoRow label="평당가" value={normalizePp(a.presale_pp) != null ? formatKoreanPrice(a.presale_pp!) : undefined} />
@@ -139,42 +146,6 @@ export function PresaleSection({ apartment: a }: SectionProps) {
         <InfoRow label="청약 신청자" value={a.competition_applicants != null ? `${a.competition_applicants.toLocaleString()}명` : undefined} />
         <InfoRow label="청약 공급세대" value={a.competition_supply != null ? `${a.competition_supply.toLocaleString()}세대` : undefined} />
       </dl>
-
-      {prices && prices.length > 0 ? (
-        <div className="overflow-x-auto border rounded-md">
-          {/* 열 6개가 전부 보이는 표라 최소 너비가 없으면 좁은 화면에서 셀이 눌려 머리글이 세로로
-              한 글자씩 꺾인다(390px 실측). 최소 너비를 주면 넘치는 만큼 위 div 가 가로 스크롤한다. */}
-          <table className="w-full min-w-140 text-sm">
-            <thead className="bg-gray-50 border-b">
-              <tr>
-                <th className="px-3 py-2 text-left text-gray-600">타입</th>
-                <th className="px-3 py-2 text-right text-gray-600">전용면적</th>
-                <th className="px-3 py-2 text-right text-gray-600">공급면적</th>
-                <th className="px-3 py-2 text-right text-gray-600">분양가</th>
-                <th className="px-3 py-2 text-right text-gray-600">평당가</th>
-                <th className="px-3 py-2 text-right text-gray-600">세대수</th>
-              </tr>
-            </thead>
-            <tbody>
-              {prices.map((p: MbPrice) => (
-                <tr key={p.id} className="border-b last:border-b-0">
-                  <td className="px-3 py-1.5">{formatHouseType(p.house_type)}</td>
-                  <td className="px-3 py-1.5 text-right">{p.area != null ? `${p.area}㎡` : "-"}</td>
-                  <td className="px-3 py-1.5 text-right">{p.supply_area != null ? `${p.supply_area}㎡` : "-"}</td>
-                  <td className="px-3 py-1.5 text-right font-medium">{p.price != null ? formatKoreanPrice(p.price) : "-"}</td>
-                  <td className="px-3 py-1.5 text-right">{normalizePp(p.pp) != null ? formatKoreanPrice(p.pp!) : "-"}</td>
-                  <td className="px-3 py-1.5 text-right">{p.supply_count ?? "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {prices[0]?.recorded_at && (
-            <p className="px-3 py-1.5 text-xs text-gray-400 border-t bg-gray-50">분양가 {freshness(prices[0].recorded_at)}</p>
-          )}
-        </div>
-      ) : (
-        <p className="text-sm text-gray-400">분양가 데이터가 없습니다.</p>
-      )}
     </SectionCard>
   );
 }

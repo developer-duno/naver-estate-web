@@ -76,17 +76,22 @@ describe("formatScheduleDate / formatDateRange", () => {
   });
 });
 
-describe("formatPresaleHouseType — house_ty 평형 포맷", () => {
-  it("'051.0000A' → '51㎡A'", () => {
-    expect(formatPresaleHouseType("051.0000A")).toBe("51㎡A");
+describe("formatPresaleHouseType — house_ty 주택형 포맷 (미분양 unitLabel 과 같은 결과)", () => {
+  it("'051.0000A' → '51A'", () => {
+    expect(formatPresaleHouseType("051.0000A")).toBe("51A");
   });
 
-  it("'084.9900B' → '85㎡B' (반올림)", () => {
-    expect(formatPresaleHouseType("084.9900B")).toBe("85㎡B");
+  it("'084.9900B' → '84B' (소수 버림 — 반올림하면 84형이 85 로 보인다)", () => {
+    expect(formatPresaleHouseType("084.9900B")).toBe("84B");
   });
 
   it("접미 알파벳 없어도 처리", () => {
-    expect(formatPresaleHouseType("059.9800")).toBe("60㎡");
+    expect(formatPresaleHouseType("059.9800")).toBe("59");
+  });
+
+  it("끝 공백을 다듬는다 (운영 응답 '074.9800 ' 실측)", () => {
+    expect(formatPresaleHouseType("074.9800 ")).toBe("74");
+    expect(formatPresaleHouseType("   ")).toBe("-");
   });
 
   it("파싱 실패 시 원본 반환", () => {

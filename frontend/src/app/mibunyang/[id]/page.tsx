@@ -161,7 +161,11 @@ export default function MbDetailPage() {
         {isPresale && presale && presale.unit_supplies.length > 0 && (
           <section data-testid="mb-presale-units" className="bg-white rounded-lg shadow-sm border p-4 md:p-6">
             <h3 className="text-base font-bold text-gray-800 mb-4 pb-2 border-b border-gray-200">평형별 공급 현황</h3>
-            <MbUnitSupplyTable units={presale.unit_supplies} summary={presale.presale_summary} />
+            <MbUnitSupplyTable
+              units={presale.unit_supplies}
+              schedules={presale.schedules}
+              summary={presale.presale_summary}
+            />
           </section>
         )}
 

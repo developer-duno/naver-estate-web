@@ -2,7 +2,7 @@
  * 거래유형 매핑·유틸 함수.
  *
  * 향후 거래유형 관련 헬퍼 (코드 → 한글명, 한글명 → 코드, 표시순 정렬 등)
- * 모일 도메인명 SSOT — 답습 = lib/brokerage.ts, lib/mb-house-type.ts.
+ * 모일 도메인명 SSOT — 답습 = lib/brokerage.ts.
  */
 
 /**

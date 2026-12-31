@@ -74,7 +74,7 @@ components/mb/
 ├── MbApartmentTable.tsx        # 아파트 목록 테이블 (정렬+즐겨찾기★+비교+)
 ├── MbTradeTable.tsx            # 실거래 테이블 (정렬 가능 헤더: 가격/거래월/면적)
 ├── MbRegionStatsTable.tsx      # 지역 통계 테이블
-├── MbDetailSections.tsx        # 상세 5개 섹션 (개요/분양/주변환경/거래통계/미분양추이) — 지표 = 값 + 기준·출처 한 줄(세션 472, 옛 막대 14종 삭제)
+├── MbDetailSections.tsx        # 상세 5개 섹션 (개요/분양/주변환경/거래통계/미분양추이) — 지표 = 값 + 기준·출처 한 줄(세션 472, 옛 막대 14종 삭제) · 분양가 = 표 없이 「분양가」 한 칸(값 + 전용면적·기준일, 줄 고르기 = `lib/mb-sale-price.ts`, 세션 602)
 ├── basis-text.ts               # 상세 지표의 법령·공공 통계 기준·출처 문구 순수 함수 (세션 472)
 ├── MbSourcesFooter.tsx         # 상세·비교 페이지 맨 끝 출처 묶음 한 단락 (세션 472)
 ├── MbUnsoldTrendChart.tsx      # Recharts 미분양 추이 차트 (dynamic import)
@@ -91,7 +91,7 @@ components/mb/
 ├── MbPresaleTable.tsx          # 분양 단지 목록 테이블 (시공사·분양일정·정렬)
 ├── MbCompetitionTable.tsx      # 청약 경쟁률 테이블 (분양결과 세그먼트)
 ├── MbScheduleTimeline.tsx      # 청약 일정 타임라인 (차수별, 상세 페이지)
-└── MbUnitSupplyTable.tsx       # 평형별 공급+특공 세분화 (상세 페이지)
+└── MbUnitSupplyTable.tsx       # 평형별 공급+특공 세분화 (상세 페이지) — 공고가 여럿이면 공고별로 가른다: 청약 일정에 있는 공고 = 본 청약 · 없으면 추가 모집 · 화면에서 더하지 않음(`lib/mb-supply-notice.ts`, 세션 602)
 ```
 
 > 지도 3종(MbClusterMap·MbViewToggle·MbSelectedCard)·useGeolocation 상세 = `frontend/.claude/ui-patterns.md` §미분양 지도뷰 참조.

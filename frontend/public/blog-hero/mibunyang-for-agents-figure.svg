@@ -26,7 +26,7 @@
   <text x="960" y="195"
         font-family="'Pretendard', sans-serif"
         font-size="22" fill="#6B7280" text-anchor="middle">
-    즐겨찾기 ★ → 200개 누적 → 4개 선택 → 17행 비교까지 한 흐름
+    즐겨찾기 ★ → 200개 누적 → 4개 선택 → 16행 비교까지 한 흐름
   </text>
 
   <!-- ===================== STEP 1: ★ 즐겨찾기 표시 ===================== -->
@@ -214,7 +214,7 @@
     <line x1="0" y1="0" x2="760" y2="0" stroke="#B89968" stroke-width="3" stroke-dasharray="6,6"/>
   </g>
 
-  <!-- ===================== STEP 4: /compare 17행 비교표 + 출처 (세션 472 레이더 삭제) ===================== -->
+  <!-- ===================== STEP 4: /compare 16행 비교표 + 출처 (세션 472 레이더 삭제) ===================== -->
   <g transform="translate(540, 960)">
     <rect width="840" height="110" rx="16" fill="url(#card)" stroke="#B89968" stroke-width="2" filter="url(#shadow)"/>
 
@@ -227,7 +227,7 @@
           font-size="20" font-weight="700" fill="#1F2937">미분양 비교 화면</text>
     <text x="100" y="74"
           font-family="'Pretendard', sans-serif"
-          font-size="14" fill="#6B7280">17행 비교표 · 차트 2종 · 출처 단락 · ☆ 저장 20개</text>
+          font-size="14" fill="#6B7280">16행 비교표 · 차트 2종 · 출처 단락 · ☆ 저장 20개</text>
 
     <!-- 미니어처 아이콘 3 -->
     <g transform="translate(560, 30)">
@@ -235,7 +235,7 @@
       <line x1="10" y1="14" x2="50" y2="14" stroke="#B89968" stroke-width="2"/>
       <line x1="10" y1="25" x2="50" y2="25" stroke="#1E3A5F" stroke-opacity="0.4" stroke-width="2"/>
       <line x1="10" y1="36" x2="50" y2="36" stroke="#1E3A5F" stroke-opacity="0.4" stroke-width="2"/>
-      <text x="30" y="64" font-family="'Pretendard', sans-serif" font-size="10" fill="#6B7280" text-anchor="middle">17행</text>
+      <text x="30" y="64" font-family="'Pretendard', sans-serif" font-size="10" fill="#6B7280" text-anchor="middle">16행</text>
 
       <rect x="80"  y="0" width="60" height="50" rx="6" fill="#FBF6EE" stroke="#B89968" stroke-opacity="0.4"/>
       <rect x="94" y="22" width="8" height="20" fill="#B89968" fill-opacity="0.6"/>

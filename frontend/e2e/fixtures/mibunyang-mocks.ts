@@ -13,7 +13,6 @@ const APARTMENT: MbApartment = {
   builder: "테스트건설",
   units: 480,
   unsold: 35,
-  unsold_rate: 7.3,
   completion: "202512",
   heating: "지역난방",
   max_floor: 29,

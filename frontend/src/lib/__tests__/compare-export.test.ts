@@ -62,7 +62,6 @@ function makeApt(overrides: Partial<MbApartment> = {}): MbApartment {
     gu: "강남구",
     units: 500,
     unsold: 10,
-    unsold_rate: 2.0,
     ...overrides,
   } as MbApartment;
 }
@@ -107,6 +106,21 @@ describe("exportMbCompareToXlsx (미분양 비교)", () => {
     expect(mockAddWorksheet).toHaveBeenCalledWith("미분양 비교");
     expect(mockWriteBuffer).toHaveBeenCalledTimes(1);
     expectDownloadedOnce();
+  });
+
+  /** 미분양 줄은 화면 비교표와 같은 규칙 — 모두 없으면 줄째 빠지고, 일부만 없으면 그 칸은 빈칸 (세션 596) */
+  it("낼 미분양 수가 없는 단지는 빈칸이고 모두 없으면 줄이 없다", async () => {
+    const { exportMbCompareToXlsx } = await import("../mb-compare-export");
+    const none = makeApt({ id: "N", unsold: null });
+    const recruit = makeApt({ id: "R", unsold: 187, unsold_kind: "recruit" });
+    const unsoldRows = () =>
+      mockAddRow.mock.calls.map((c) => c[0] as string[]).filter((r) => String(r[0]).startsWith("미분양"));
+    await exportMbCompareToXlsx([makeApt(), none, recruit]);
+    expect(unsoldRows()).toEqual([["미분양", "10", "", "187 추가 모집"]]);
+    mockAddRow.mockClear();
+    await exportMbCompareToXlsx([none, none]);
+    expect(mockAddRow).toHaveBeenCalled();
+    expect(unsoldRows()).toEqual([]);
   });
 
   /** 에러 케이스 — 래핑 없이 원본 에러를 그대로 throw (compare 와 동작 다름) */

@@ -6,6 +6,7 @@ import { formatKoreanPrice, formatYearMonth, freshness } from "@/lib/format";
 import { displayUnits, normalizePp } from "@/lib/mb-format";
 import { formatHouseType } from "@/lib/mb-house-type";
 import { isUnsoldHidden, unsoldListAuthority } from "@/lib/mb-unsold-hidden";
+import { unsoldName, unsoldSource } from "@/lib/mb-unsold-label";
 import { MbBundleUnitsTag } from "./MbBundleUnitsTag";
 import {
   BASIS,
@@ -112,6 +113,7 @@ export function OverviewSection({ apartment: a }: SectionProps) {
 /** 분양 정보 — 혜택 + 분양가 */
 export function PresaleSection({ apartment: a }: SectionProps) {
   const prices = a.prices;
+  const unsoldHidden = isUnsoldHidden(a);
   return (
     <SectionCard title="분양 정보">
       <dl className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
@@ -122,21 +124,14 @@ export function PresaleSection({ apartment: a }: SectionProps) {
         <InfoRow label="분양단계" value={a.presale_stage} />
         <InfoRow label="입주시기" value={a.presale_move_in} />
         <InfoRow label="할인율" value={a.discount_pct != null ? `${a.discount_pct}%` : undefined} />
-        <InfoRow
-          label="미분양률"
-          value={finiteOrNull(a.unsold_rate) != null ? `${a.unsold_rate!.toFixed(1)}%` : undefined}
-          basis={BASIS.unsoldRate}
-        />
-        <InfoRow
-          label="미분양 세대수"
-          value={
-            a.unsold != null
-              ? `${a.unsold.toLocaleString()}세대`
-              : isUnsoldHidden(a)
-                ? `비공개(${unsoldListAuthority(a.region)})`
-                : undefined
-          }
-        />
+        {/* 낼 수가 없으면(비공개도 아님) 줄표 대신 줄째 숨긴다 (세션 596) */}
+        {(a.unsold != null || unsoldHidden) && (
+          <InfoRow
+            label={`${unsoldName(a)} 세대수`}
+            value={a.unsold != null ? `${a.unsold.toLocaleString()}세대` : `비공개(${unsoldListAuthority(a.region)})`}
+            basis={unsoldSource(a)}
+          />
+        )}
         <InfoRow label="발코니 무상" value={a.balcony_free ? "O" : a.balcony_free === false ? "X" : undefined} />
         <InfoRow label="옵션 무상" value={a.option_free ? "O" : a.option_free === false ? "X" : undefined} />
         <InfoRow label="캐시백" value={a.cashback != null ? formatKoreanPrice(a.cashback) : undefined} />

@@ -1,31 +1,16 @@
-"""mibunyang 쿼리 공통 헬퍼 — 중복 제거 · 정렬 · 필터"""
+"""mibunyang 쿼리 공통 헬퍼 — 정렬 · 필터 · 단지 목록 쪽 자르기"""
 
 import re
-from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import and_, case, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import Session, aliased
 
+from db.mb_bundle_units import READ_NOW, Bundle, given_or_current
 from db.mb_models import Apartment, MBTrade
+from db.mb_unsold_view import UnsoldView, UnsoldViewUnavailable, card_rows, views_from
 
-# ── 미분양 수 비공개 판정 (서버 한 곳 — FE 는 응답의 unsold_hidden 만 본다) ─────
-
-# 지자체 명단(govlist)에는 올라 있는데 단지별 미분양 수가 비공개인 단지 — 2026-09 대구시부터.
-UNSOLD_HIDDEN_SOURCE = "govlist"
-
-
-def is_unsold_hidden(unsold_source: Optional[str], unsold: Optional[int]) -> bool:
-    """명단에 있으나 미분양 수 비공개 = 출처 govlist 이고 unsold 가 비었을 때만."""
-    return unsold_source == UNSOLD_HIDDEN_SOURCE and unsold is None
-
-
-def unsold_hidden_clause():
-    """is_unsold_hidden 의 SQL 짝꿍 (조건·정렬에 쓴다)."""
-    return and_(Apartment.unsold_source == UNSOLD_HIDDEN_SOURCE, Apartment.unsold.is_(None))
-
-
-# ── 중복 제거 헬퍼 ──────────────────────────────────────────
+# ── 단지명 ──────────────────────────────────────────────────
 
 _TRAILING_PAREN_RE = re.compile(r"\s*\([^)]*\)\s*$")
 
@@ -37,75 +22,7 @@ def extract_base_name(name: str) -> str:
     return _TRAILING_PAREN_RE.sub("", name)
 
 
-def _deduplicate_apartments(apartments: list["Apartment"]) -> list["Apartment"]:
-    """(base_name, region, gu) 그룹에서 마지막 차수만 유지 (created_at DESC, id DESC)"""
-    best: dict[tuple[str, str, Optional[str]], "Apartment"] = {}
-    _min_dt = datetime.min
-    for apt in apartments:
-        key = (extract_base_name(apt.name), apt.region, apt.gu)
-        existing = best.get(key)
-        if existing is None:
-            best[key] = apt
-        else:
-            if (apt.created_at or _min_dt, apt.id) > (
-                existing.created_at or _min_dt,
-                existing.id,
-            ):
-                best[key] = apt
-    return list(best.values())
-
-
-def _sort_apartments(apartments: list["Apartment"], sort_by: str) -> list["Apartment"]:
-    """Python 레벨 정렬 (중복 제거 후 순서 복원용)
-
-    NULL 마스킹은 SQL 경로의 NULLS LAST 와 parity — asc 는 inf, desc 는 0 으로
-    빈 값 행이 항상 맨 뒤. (_build_mb_order_clause 짝꿍)
-    """
-    sort_config: dict[str, tuple] = {
-        "name_asc": (lambda a: (a.name or ""), False),
-        "unsold_desc": (lambda a: (a.unsold or 0), True),
-        "unsold_asc": (lambda a: (a.unsold if a.unsold is not None else float("inf")), False),
-        "unsold_rate_desc": (lambda a: (a.unsold_rate or 0.0), True),
-        "units_desc": (lambda a: (a.units or 0), True),
-        "price_asc": (lambda a: (a.presale_min_price or float("inf")), False),
-        "price_desc": (lambda a: (a.presale_min_price or 0), True),
-        # pp = 평당가. 0(분양가 양수인데 평당가만 0 적재되는 collector 결함 + 둘다 미공개)도
-        # NULL 과 동급으로 맨 뒤 — `or` 가 falsy 0 을 NULL 과 같게 처리 (SQL 경로
-        # _build_mb_order_clause 의 func.nullif(pp,0) 와 parity, 세션 300).
-        "pp_asc": (lambda a: (a.presale_pp or float("inf")), False),
-        "pp_desc": (lambda a: (a.presale_pp or 0), True),
-    }
-    key_fn, reverse = sort_config.get(sort_by, (lambda a: (a.name or ""), False))
-    return sorted(apartments, key=key_fn, reverse=reverse)
-
-
 # ── 정렬 헬퍼 ───────────────────────────────────────────────
-
-
-def _build_mb_order_clause(sort_by: str):
-    """아파트 정렬 키 → SQLAlchemy ORDER BY 절
-
-    nullable 정렬 컬럼은 전부 NULLS LAST 고정 — PG 기본은 DESC 시 NULLS FIRST 라
-    빈 값 행이 맨 위 노출 (name 은 NOT NULL 이라 제외). 새 키 추가 시
-    routers/mb.py MbAptSortBy Literal + frontend/src/lib/mb-sort-options.ts 양쪽 답습.
-    """
-    sort_map = {
-        "name_asc": Apartment.name.asc(),
-        "unsold_desc": Apartment.unsold.desc().nullslast(),
-        "unsold_asc": Apartment.unsold.asc().nullslast(),
-        "unsold_rate_desc": Apartment.unsold_rate.desc().nullslast(),
-        "units_desc": Apartment.units.desc().nullslast(),
-        "price_asc": Apartment.presale_min_price.asc().nullslast(),
-        "price_desc": Apartment.presale_min_price.desc().nullslast(),
-        # pp = 평당가 — 데스크톱 '평당가' 컬럼(셀 값 presale_pp) 정렬 짝꿍 (FE sortKey="pp").
-        # nullif(pp, 0) 로 0(분양가 양수인데 평당가만 0 적재되는 collector 결함 254건 + 둘다
-        # 미공개 57건)을 NULL 동급 → nullslast 로 맨 뒤. Python 경로 _sort_apartments 의
-        # `or inf/0` 와 parity (세션 300). ⚠ SQL 경로는 prod(PG) 전용 — CI(SQLite)는 Python
-        # fallback 이라 본 nullif 동작은 PG 라이브 실측으로만 검증 (회귀는 Python 경로 케이스).
-        "pp_asc": func.nullif(Apartment.presale_pp, 0).asc().nullslast(),
-        "pp_desc": func.nullif(Apartment.presale_pp, 0).desc().nullslast(),
-    }
-    return sort_map.get(sort_by, Apartment.name.asc())
 
 
 def _build_mb_trade_order_clause(sort_by: str):
@@ -121,18 +38,48 @@ def _build_mb_trade_order_clause(sort_by: str):
     return sort_map.get(sort_by, sort_map["deal_month_desc"])
 
 
-def _apply_keyword_filter(conditions: list, keyword: Optional[str]):
-    """키워드 ILIKE 필터 (% _ 이스케이프)"""
+def _apply_keyword_filter(conditions: list, keyword: Optional[str], by_bundle: bool = False):
+    """키워드 ILIKE 필터 (% _ 이스케이프)
+
+    by_bundle=True 면 같은 묶음의 아무 줄 이름에나 맞으면 된다 — 카드로 나가는 줄은 하나뿐이라 그 줄 이름에만 걸면
+    다른 표기(「○○역 △△」 / 「○○역△△」)로는 단지를 못 찾는다. 시도·구 조건은 그대로 카드 줄에 걸린다.
+    """
     if keyword:
         kw = keyword.strip()
         if kw:
             escaped = kw.replace("%", "\\%").replace("_", "\\_")
-            conditions.append(Apartment.name.ilike(f"%{escaped}%"))
+            if by_bundle:
+                row = aliased(Apartment)
+                named = select(func.coalesce(row.complex_key, row.id)).where(row.name.ilike(f"%{escaped}%", escape="\\"))
+                conditions.append(func.coalesce(Apartment.complex_key, Apartment.id).in_(named))
+            else:
+                conditions.append(Apartment.name.ilike(f"%{escaped}%"))
 
 
-def _is_sqlite(db: Session) -> bool:
-    """CI(SQLite) vs Production(PostgreSQL) dialect 판별"""
-    return (db.bind.dialect.name if db.bind else "postgresql") == "sqlite"
+# ── 단지 목록 — 카드 묶기 · 정렬 · 쪽 자르기 ─────────────────
+
+# 정렬 키 → (칸, 방향). 새 키 추가 시 routers/mb.py MbAptSortBy + frontend/src/lib/mb-sort-options.ts 양쪽 답습.
+_CARD_SORTS = {
+    "units_desc": ("units", -1),
+    "price_asc": ("presale_min_price", 1),
+    "price_desc": ("presale_min_price", -1),
+    "pp_asc": ("presale_pp", 1),
+    "pp_desc": ("presale_pp", -1),
+}
+
+
+def _card_sort_key(sort_by: str, card, view: UnsoldView) -> tuple:
+    """카드 정렬 키 — 빈 값은 어느 방향이든 맨 뒤, 끝 기준은 id(동률이 쪽 경계에 걸려도 겹침·빠짐이 없게).
+
+    미분양 정렬은 수가 없는 카드를 단지명순으로 뒤에 둔다. 모르는 키(화면에서 뺀 unsold_rate_desc 포함)는 단지명순.
+    """
+    if sort_by in ("unsold_desc", "unsold_asc"):
+        if view.shown is None:
+            return (1, card.name_no, card.id)
+        return (0, view.shown if sort_by == "unsold_asc" else -view.shown, card.id)
+    column, sign = _CARD_SORTS.get(sort_by, ("name_no", 1))
+    value = getattr(card, column)
+    return (1, 0, card.id) if value is None else (0, sign * value, card.id)
 
 
 def _paginate_deduped_apartments(
@@ -141,56 +88,39 @@ def _paginate_deduped_apartments(
     sort_by: str,
     page: int,
     page_size: int,
-    hidden_last: bool = False,
+    unsold_only: bool = False,
+    bundles: Optional[dict[str, Bundle]] = READ_NOW,
 ) -> tuple[list["Apartment"], int]:
-    """conditions 로 필터된 아파트를 중복 제거 + 정렬 + 페이지네이션해 (행 목록, 전체 수) 반환.
+    """conditions 에 맞는 단지를 묶음마다 카드 한 장으로 모아 (그 쪽의 행 목록, 전체 카드 수) 반환.
 
-    PostgreSQL: SQL CTE + ROW_NUMBER + regexp_replace (인덱스 활용)
-    SQLite: Python fallback (CI 테스트 호환)
-    get_apartments_page · get_unsold_by_region 공통 답습 — conditions 빌드만 호출처가 다르다.
-    hidden_last=True 면 미분양 수 비공개 단지(is_unsold_hidden)를 어떤 정렬이든 숫자 있는 단지 뒤로."""
-    if _is_sqlite(db):
-        # SQLite: regexp_replace 미지원 → Python fallback
-        stmt = select(Apartment).where(and_(*conditions))
-        all_rows = list(db.execute(stmt).scalars().all())
-        deduped = _deduplicate_apartments(all_rows)
-        sorted_rows = _sort_apartments(deduped, sort_by)
-        if hidden_last:
-            # 안정 정렬 — 같은 무리 안의 기존 순서는 그대로
-            sorted_rows = sorted(sorted_rows, key=lambda a: is_unsold_hidden(a.unsold_source, a.unsold))
-        start = (page - 1) * page_size
-        return sorted_rows[start : start + page_size], len(deduped)
+    가벼운 칸만 한 번 읽어 파이썬에서 묶고 정렬한 뒤, 그 쪽의 id 만 행으로 다시 읽는다 — 묶음 값이 DB 밖(10분 기억)에
+    있어 SQL 로는 정렬할 수 없다. 조건에 시도가 늘 들어가 많아야 천 줄 안팎이다(전국 3,629줄).
+    unsold_only=True 면 미분양 수가 보이거나 비공개인 카드만 두고 비공개는 어떤 정렬이든 뒤로 —
+    VIEW 를 못 읽으면 UnsoldViewUnavailable(빈 목록은 「미분양 없음」으로 읽힌다).
+    """
+    bundles = given_or_current(db, bundles)
+    if unsold_only and bundles is None:
+        raise UnsoldViewUnavailable()
+    rows = db.execute(
+        select(
+            Apartment.id,
+            Apartment.complex_key,
+            Apartment.name,
+            Apartment.units,
+            Apartment.presale_min_price,
+            # 평당가 0(분양가 양수인데 평당가만 0 적재되는 수집 결함 + 둘 다 미공개)은 빈 값과 같다 (세션 300)
+            func.nullif(Apartment.presale_pp, 0).label("presale_pp"),
+            # 이름 차례는 DB 의 정렬 규칙을 번호로 받아 쓴다
+            func.row_number().over(order_by=[Apartment.name, Apartment.id]).label("name_no"),
+        ).where(and_(*conditions))
+    ).all()
+    cards = card_rows(bundles, rows)
+    views = views_from(bundles, cards)
+    if unsold_only:
+        cards = [c for c in cards if views[c.id].shown is not None or views[c.id].hidden]
+    cards.sort(key=lambda c: (unsold_only and views[c.id].hidden, _card_sort_key(sort_by, c, views[c.id])))
 
-    # PostgreSQL: SQL 레벨 중복 제거
-    base_name_expr = func.regexp_replace(Apartment.name, r"\s*\([^)]*\)\s*$", "")
-    rn = func.row_number().over(
-        partition_by=[base_name_expr, Apartment.region, Apartment.gu],
-        order_by=[Apartment.created_at.desc().nullslast(), Apartment.id.desc()],
-    ).label("rn")
-
-    subq = (
-        select(Apartment.id, rn)
-        .where(and_(*conditions))
-        .subquery()
-    )
-
-    # 전체 수 (중복 제거 후)
-    count_stmt = select(func.count()).select_from(subq).where(subq.c.rn == 1)
-    total = db.execute(count_stmt).scalar() or 0
-
-    # 페이지 데이터
-    order = [_build_mb_order_clause(sort_by)]
-    if hidden_last:
-        order.insert(0, case((unsold_hidden_clause(), 1), else_=0).asc())
-    # 동률 끝 기준 — 비공개 무리(unsold 전부 NULL)가 쪽 경계에 걸려도 OFFSET 중복·누락이 없게 (세션 500 검사관 🟠)
-    order.append(Apartment.id.asc())
-    stmt = (
-        select(Apartment)
-        .join(subq, Apartment.id == subq.c.id)
-        .where(subq.c.rn == 1)
-        .order_by(*order)
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    )
-    rows = list(db.execute(stmt).scalars().all())
-    return rows, total
+    start = (page - 1) * page_size
+    page_ids = [c.id for c in cards[start : start + page_size]]
+    by_id = {a.id: a for a in db.scalars(select(Apartment).where(Apartment.id.in_(page_ids)))}
+    return [by_id[i] for i in page_ids if i in by_id], len(cards)

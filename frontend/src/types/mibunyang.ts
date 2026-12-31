@@ -12,9 +12,14 @@ export interface MbApartment {
   units?: number;
   /** 같은 단지 묶음 전체 세대수 — 미분양 묶음 값 전환 뒤에만 채워짐, 화면은 `bundle_units ?? units` (B22) */
   bundle_units?: number | null;
-  /** 실제 자료 출처(청약홈·지자체 명단)가 아니면 null — 화면은 빈칸이나 숨김 (세션 596) */
+  /** 실제 자료 출처(청약홈·지자체 명단)이고 0 보다 클 때만, 아니면 null — 화면은 빈칸이나 숨김 (세션 596) */
   unsold?: number | null;
-  unsold_rate?: number | null;
+  /** 수의 종류 — recruit = 청약홈 추가 모집 · listed = 지자체 명단. 판정은 서버(unsold_kind) */
+  unsold_kind?: "recruit" | "listed" | null;
+  /** 그 공고의 공고일 · 명단의 기준 월말 (ISO 날짜) */
+  unsold_as_of?: string | null;
+  /** 늘 null — 미분양률은 내지 않는다 (👤 2026-12-31) */
+  unsold_rate?: null;
   /** 지자체 명단에 있으나 단지별 미분양 수 비공개 — 판정은 서버(is_unsold_hidden). 칸이 없으면 옛 서버 = 지금 화면 그대로 */
   unsold_hidden?: boolean;
   /** 그 명단의 기준일 (ISO 날짜) */

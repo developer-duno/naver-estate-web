@@ -21,6 +21,7 @@ import { SkeletonPage } from "@/components/Skeleton";
 import { useMbFavoriteStatus } from "@/hooks/useMbFavorites";
 import { exportMbUnsoldHistoryToXlsx } from "@/lib/mb-export";
 import { isUnsoldHidden, unsoldHiddenNotice, unsoldListAuthority } from "@/lib/mb-unsold-hidden";
+import { unsoldLine } from "@/lib/mb-unsold-label";
 
 const LazyUnsoldChart = dynamic(() => import("@/components/mb/MbUnsoldTrendChart"), {
   ssr: false,
@@ -96,9 +97,9 @@ export default function MbDetailPage() {
   if (!apt) return null;
 
   const unsoldHidden = isUnsoldHidden(apt);
-  // 추이 점·비공개 안내·실패 알림이 있을 때만 추이 구역을 그린다. 낼 수가 없는 단지는 점도 없으므로 불러오는 동안에도 그리지 않는다
+  // 추이 점·비공개 안내·실패 알림이 있을 때만 추이 구역을 그린다. 낼 수가 없거나 청약홈 수인 단지는 점도 없으므로 불러오는 동안에도 그리지 않는다
   const showTrend = unsoldHidden || !!historyQuery.data?.items?.length || !!historyQuery.error
-    || (historyQuery.isLoading && apt.unsold != null);
+    || (historyQuery.isLoading && apt.unsold != null && apt.unsold_kind !== "recruit");
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
@@ -121,7 +122,7 @@ export default function MbDetailPage() {
         <p className="text-sm text-gray-500 mt-1">
           {apt.region} {apt.gu ?? ""} {apt.dong ?? ""}
           {apt.unsold != null && (
-            <span className="ml-2 text-red-600 font-medium">미분양 {apt.unsold}세대</span>
+            <span className="ml-2 text-red-600 font-medium">{unsoldLine(apt)}</span>
           )}
           {apt.unsold == null && unsoldHidden && (
             <span className="ml-2 text-gray-400">미분양 수 비공개({unsoldListAuthority(apt.region)})</span>

@@ -29,7 +29,6 @@ export function positiveOrNull(v: number | null | undefined): number | null {
 export const BASIS = {
   pir: `참고: 국토교통부 주거실태조사 ${PIR_REFERENCE.year} 자가가구 PIR 전국 ${PIR_REFERENCE.national}배 · 수도권 ${PIR_REFERENCE.capital}배(중위수)`,
   cancelRatio: "최근 6개월 거래 중 해제 신고 비율 · 부동산 거래신고 등에 관한 법률 §3의2 · 국토교통부 실거래가",
-  unsoldRate: "미분양 세대 ÷ 전체 세대 · 국토교통부 미분양주택현황(미분양 수집)",
   coverage: "법정 상한은 용도지역별(예: 제3종일반주거 50%) · 국토의 계획 및 이용에 관한 법률 시행령 §84·지자체 조례",
   floorAreaRatio: "법정 상한은 용도지역별(예: 제3종일반주거 300%) · 국토의 계획 및 이용에 관한 법률 시행령 §85·지자체 조례",
   exclusiveRatio: "주거전용면적 ÷ 공급면적 · 주택법 시행규칙 §2",

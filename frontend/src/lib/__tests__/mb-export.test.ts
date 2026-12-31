@@ -29,7 +29,7 @@ vi.mock("../compare-export", async () => {
 });
 
 function makeApt(overrides = {}) {
-  return { id: "A1", name: "테스트단지", region: "서울", gu: "강남구", units: 500, unsold: 10, unsold_rate: 2.0, ...overrides };
+  return { id: "A1", name: "테스트단지", region: "서울", gu: "강남구", units: 500, unsold: 10, ...overrides };
 }
 
 function makeRegion(overrides = {}) {
@@ -71,15 +71,16 @@ describe("미분양 엑셀 내보내기 (mb-export)", () => {
     expect(row[3]).toBe(expected);
   });
 
-  /** 추정이라 서버가 비운 미분양 수는 0 이 아니라 빈칸, 실제 0 은 0 (세션 596) */
+  /** 서버가 비운 미분양 수는 0 이 아니라 빈칸, 청약홈 수는 뒤에 「추가 모집」 — 미분양률 열은 없다 (세션 596) */
   it.each([
-    ["없음", { unsold: null, unsold_rate: null }, ["", ""]],
-    ["실제 0", { unsold: 0, unsold_rate: 0 }, ["0", "0.0"]],
-    ["값", { unsold: 187, unsold_rate: 12.5 }, ["187", "12.5"]],
-  ])("미분양·미분양률 열: %s", async (_name, unsold, expected) => {
+    ["없음", { unsold: null }, ""],
+    ["지자체 명단", { unsold: 25, unsold_kind: "listed" }, "25"],
+    ["청약홈", { unsold: 187, unsold_kind: "recruit" }, "187 추가 모집"],
+  ])("미분양 열: %s", async (_name, unsold, expected) => {
     const { exportMbApartmentsToXlsx } = await import("../mb-export");
-    await exportMbApartmentsToXlsx([makeApt(unsold)]);
-    expect((mockAddRow.mock.calls[0][0] as string[]).slice(4, 6)).toEqual(expected);
+    await exportMbApartmentsToXlsx([makeApt({ ...unsold, presale_move_in: "2028.05" })]);
+    // 미분양 바로 다음 열이 입주시기 — 머리글에서 뺀 열이 칸에도 없는지
+    expect((mockAddRow.mock.calls[0][0] as string[]).slice(4, 6)).toEqual([expected, "2028.05"]);
   });
 
   it.each([[null, ""], [14, "14"]])("지역통계 미분양 열: %s → '%s'", async (regional_unsold, expected) => {

@@ -44,18 +44,18 @@ describe("MbSortSelect", () => {
   // URL sort 값이 select 표시값에 반영된다 (controlled)
   it("sort prop 이 선택 상태로 반영", () => {
     render(
-      <MbSortSelect sort="unsold_rate_desc" onSortChange={() => {}} options={MB_APT_SORT_OPTIONS} defaultLabel="기본" />
+      <MbSortSelect sort="units_desc" onSortChange={() => {}} options={MB_APT_SORT_OPTIONS} defaultLabel="기본" />
     );
-    expect((screen.getByLabelText("목록 정렬") as HTMLSelectElement).value).toBe("unsold_rate_desc");
+    expect((screen.getByLabelText("목록 정렬") as HTMLSelectElement).value).toBe("units_desc");
   });
 });
 
 describe("mb-sort-options ↔ BE Literal 짝꿍 가드 (mb.py:35-41)", () => {
-  // BE MbAptSortBy Literal 9값과 정확 일치 — 옵션 큐레이션/기계 조합으로 인한
+  // BE MbAptSortBy Literal 과 정확 일치(화면에서 뺀 unsold_rate_desc 하나만 예외, 👤 2026-12-31) — 옵션 큐레이션/기계 조합으로 인한
   // whitelist 무음 축소·422 재발(units_asc 류) 차단. BE Literal 변경 시 양쪽 답습.
-  it("APT 옵션 = MbAptSortBy 9값 verbatim", () => {
+  it("APT 옵션 = MbAptSortBy 에서 미분양률을 뺀 8값 verbatim", () => {
     expect(MB_APT_SORT_OPTIONS.map((o) => o.v)).toEqual([
-      "name_asc", "unsold_desc", "unsold_asc", "unsold_rate_desc",
+      "name_asc", "unsold_desc", "unsold_asc",
       "units_desc", "price_asc", "price_desc", "pp_asc", "pp_desc",
     ]);
   });

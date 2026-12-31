@@ -6,6 +6,7 @@ import { formatKoreanPrice, formatYearMonth, freshness } from "@/lib/format";
 import { displayUnits, normalizePp } from "@/lib/mb-format";
 import { formatHouseType } from "@/lib/mb-house-type";
 import { isUnsoldHidden, unsoldListAuthority } from "@/lib/mb-unsold-hidden";
+import { unsoldName, unsoldSource } from "@/lib/mb-unsold-label";
 import { MbBundleUnitsTag } from "./MbBundleUnitsTag";
 import {
   BASIS,
@@ -112,7 +113,6 @@ export function OverviewSection({ apartment: a }: SectionProps) {
 /** 분양 정보 — 혜택 + 분양가 */
 export function PresaleSection({ apartment: a }: SectionProps) {
   const prices = a.prices;
-  const unsoldRate = finiteOrNull(a.unsold_rate);
   const unsoldHidden = isUnsoldHidden(a);
   return (
     <SectionCard title="분양 정보">
@@ -125,17 +125,11 @@ export function PresaleSection({ apartment: a }: SectionProps) {
         <InfoRow label="입주시기" value={a.presale_move_in} />
         <InfoRow label="할인율" value={a.discount_pct != null ? `${a.discount_pct}%` : undefined} />
         {/* 낼 수가 없으면(비공개도 아님) 줄표 대신 줄째 숨긴다 (세션 596) */}
-        {(unsoldRate != null || unsoldHidden) && (
-          <InfoRow
-            label="미분양률"
-            value={unsoldRate != null ? `${unsoldRate.toFixed(1)}%` : undefined}
-            basis={BASIS.unsoldRate}
-          />
-        )}
         {(a.unsold != null || unsoldHidden) && (
           <InfoRow
-            label="미분양 세대수"
+            label={`${unsoldName(a)} 세대수`}
             value={a.unsold != null ? `${a.unsold.toLocaleString()}세대` : `비공개(${unsoldListAuthority(a.region)})`}
+            basis={unsoldSource(a)}
           />
         )}
         <InfoRow label="발코니 무상" value={a.balcony_free ? "O" : a.balcony_free === false ? "X" : undefined} />

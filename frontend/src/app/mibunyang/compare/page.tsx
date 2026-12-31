@@ -17,6 +17,7 @@ import type { UnsoldDataset } from "@/components/mb/MbCompareUnsoldChart";
 import type { MbCompareHistoryItem, MbCompareBookmarkItem } from "@/lib/storage";
 import MbCompareHistory from "@/components/mb/MbCompareHistory";
 import { MbSourcesFooter } from "@/components/mb/MbSourcesFooter";
+import { MbUnsoldNote } from "@/components/mb/MbUnsoldNote";
 import PromptModal from "@/components/PromptModal";
 import Skeleton, { SkeletonPage } from "@/components/Skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -323,6 +324,7 @@ function CompareContent() {
                 {apartments.map((apt) => (
                   <td key={apt.id} className="px-4 py-2 text-center text-gray-600">
                     {compareCellText(row, apt)}
+                    {row.unsold && <MbUnsoldNote apartment={apt} />}
                   </td>
                 ))}
               </tr>
@@ -345,7 +347,10 @@ function CompareContent() {
               {compareRows.map((row, ri) => (
                 <Fragment key={ri}>
                   <dt className="text-gray-500 text-xs">{row.label}</dt>
-                  <dd className="text-gray-800">{compareCellText(row, apt)}</dd>
+                  <dd className="text-gray-800">
+                    {compareCellText(row, apt)}
+                    {row.unsold && <MbUnsoldNote apartment={apt} />}
+                  </dd>
                 </Fragment>
               ))}
             </dl>

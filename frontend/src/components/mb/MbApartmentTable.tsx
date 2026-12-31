@@ -7,6 +7,7 @@ import type { MbApartment } from "@/types";
 import { displayUnits, normalizePp } from "@/lib/mb-format";
 import { isUnsoldHidden } from "@/lib/mb-unsold-hidden";
 import { MbBundleUnitsTag } from "./MbBundleUnitsTag";
+import { MbUnsoldNote } from "./MbUnsoldNote";
 import { useMbFavorites } from "@/hooks/useMbFavorites";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -180,14 +181,12 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
                 <div className="flex items-center gap-2 text-sm mb-1">
                   <span className="text-gray-500">미분양</span>
                   {apt.unsold != null ? (
-                    <span className="font-semibold text-red-600">{apt.unsold.toLocaleString()}세대</span>
+                    <span className="font-semibold text-red-600">
+                      {apt.unsold.toLocaleString()}세대
+                      <MbUnsoldNote apartment={apt} />
+                    </span>
                   ) : (
                     <span className="text-gray-400">비공개</span>
-                  )}
-                  {apt.unsold_rate != null && (
-                    <span className="ml-auto font-medium text-red-700">
-                      {apt.unsold_rate.toFixed(1)}%
-                    </span>
                   )}
                 </div>
               )}
@@ -231,7 +230,6 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
             <th className="px-3 py-2.5 text-left text-gray-700 font-semibold">시군구</th>
             <SortableTh label="세대수" sortKey="units" align="right" currentSort={sortState} onSort={onSortChange} ascAllowed={false} />
             <SortableTh label="미분양" sortKey="unsold" align="right" currentSort={sortState} onSort={onSortChange} />
-            <SortableTh label="미분양률" sortKey="unsold_rate" align="right" currentSort={sortState} onSort={onSortChange} ascAllowed={false} />
             {/* 셀 값 = presale_pp(평당가) → 정렬도 pp (세션 297 — 종전 sortKey="price"(분양가) mislabel 정정) */}
             <SortableTh label="평당가" sortKey="pp" align="right" currentSort={sortState} onSort={onSortChange} />
             <th className="px-3 py-2.5 text-right text-gray-700 font-semibold hidden md:table-cell">할인율</th>
@@ -296,11 +294,9 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
               ) : (
                 <td className="px-3 py-2 text-right font-medium text-red-600">
                   {apt.unsold?.toLocaleString()}
+                  <MbUnsoldNote apartment={apt} below />
                 </td>
               )}
-              <td className="px-3 py-2 text-right">
-                {apt.unsold_rate != null ? `${apt.unsold_rate.toFixed(1)}%` : isUnsoldHidden(apt) ? "-" : null}
-              </td>
               <td className="px-3 py-2 text-right text-amber-700">
                 {normalizePp(apt.presale_pp) != null ? apt.presale_pp!.toLocaleString() : "-"}
               </td>

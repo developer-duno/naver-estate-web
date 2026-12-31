@@ -23,7 +23,6 @@ function makeApt(overrides: Partial<MbApartment> & { id: string; name: string })
     gu: "강남",
     units: 300,
     unsold: 50,
-    unsold_rate: 16.7,
     presale_move_in: "2026-12",
     builder: "테스트건설",
     ...overrides,
@@ -101,14 +100,6 @@ describe("MbApartmentTable — SortableTh 허용 방향 (backend mb.py MbAptSort
     fireEvent.click(within(table).getByText("세대수"));
     expect(onSortChange).toHaveBeenCalledWith("");
     expect(onSortChange).not.toHaveBeenCalledWith("units_asc");
-  });
-
-  it("'미분양률'(asc 미지원) — desc 상태에서 재클릭 시 해제('')", () => {
-    const onSortChange = vi.fn();
-    render(<MbApartmentTable apartments={apts} sort="unsold_rate_desc" onSortChange={onSortChange} />);
-    const table = screen.getByRole("table");
-    fireEvent.click(within(table).getByText("미분양률"));
-    expect(onSortChange).toHaveBeenCalledWith("");
   });
 
   it("'미분양'(asc 지원) — desc 상태에서 재클릭 시 unsold_asc 3단 사이클 유지", () => {

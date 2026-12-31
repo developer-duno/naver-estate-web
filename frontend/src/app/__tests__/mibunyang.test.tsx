@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/api", () => ({
   getMbApartments: vi.fn().mockResolvedValue({
-    apartments: [{ id: "A1", name: "테스트단지", region: "서울", gu: "강남", units: 100, unsold: 5, unsold_rate: 5.0, builder: "테스트건설" }],
+    apartments: [{ id: "A1", name: "테스트단지", region: "서울", gu: "강남", units: 100, unsold: 5, builder: "테스트건설" }],
     total: 1, page: 1, page_size: 50,
   }),
   getMbUnsold: vi.fn().mockResolvedValue({

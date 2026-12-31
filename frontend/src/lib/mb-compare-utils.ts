@@ -11,18 +11,17 @@ import { roadDistanceText } from "@/components/mb/basis-text";
 export interface MbCompareRow {
   label: string;
   getValue: (apt: MbApartment) => string | number | null | undefined;
-  /** 미분양 수·률 — 낼 수가 없으면 "-" 대신 빈칸, 모두 없으면 줄째 숨긴다 (세션 596) */
+  /** 미분양 수 — 낼 수가 없으면 "-" 대신 빈칸, 모두 없으면 줄째 숨긴다 (세션 596) */
   unsold?: true;
 }
 
-/** 17행 비교 테이블 정의 — /mibunyang/compare 페이지 표·카드와 엑셀 내보내기가 같이 쓴다 */
+/** 16행 비교 테이블 정의 — /mibunyang/compare 페이지 표·카드와 엑셀 내보내기가 같이 쓴다 */
 export const MB_COMPARE_ROWS: MbCompareRow[] = [
   { label: "단지명", getValue: (a) => a.name },
   { label: "지역", getValue: (a) => [a.region, a.gu].filter(Boolean).join(" ") },
   // 미분양이 묶음 값이면 세대수도 묶음 값으로 짝을 맞춘다 (B22)
   { label: "세대수", getValue: (a) => displayUnits(a) },
   { label: "미분양", getValue: (a) => a.unsold, unsold: true },
-  { label: "미분양률(%)", getValue: (a) => a.unsold_rate, unsold: true },
   { label: "6개월 취소율(%)", getValue: (a) => a.trade_stats?.cancel_ratio_6m },
   { label: "입주시기", getValue: (a) => a.presale_move_in ?? a.completion },
   { label: "분양가 최저(만원)", getValue: (a) => a.presale_min_price },

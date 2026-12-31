@@ -33,7 +33,7 @@ vi.mock("next/dynamic", () => ({
 function makeApt(id: string, name: string) {
   return {
     id, name, region: "서울", gu: "강남", units: 500, unsold: 10,
-    unsold_rate: 2.0, presale_min_price: 40000, presale_max_price: 80000,
+    presale_min_price: 40000, presale_max_price: 80000,
     presale_pp: 2500, parking_ratio: 1.2, max_floor: 30,
     discount_pct: 5, floor_area_ratio: 250, builder: "테스트건설",
     noise: 55,
@@ -284,7 +284,9 @@ describe("미분양 비교 — 낼 미분양 수가 없는 단지", () => {
   function setup(withNumber: string[]) {
     vi.mocked(api.getMbApartmentDetail).mockImplementation((id: string) =>
       Promise.resolve(
-        withNumber.includes(id) ? makeApt(id, `단지${id}`) : { ...makeApt(id, `단지${id}`), unsold: null, unsold_rate: null },
+        withNumber.includes(id)
+          ? { ...makeApt(id, `단지${id}`), unsold_kind: "recruit" as const }
+          : { ...makeApt(id, `단지${id}`), unsold: null },
       ),
     );
     vi.mocked(api.getMbUnsoldHistory).mockImplementation((id: string) =>
@@ -297,19 +299,19 @@ describe("미분양 비교 — 낼 미분양 수가 없는 단지", () => {
     const { container } = renderPage("ids=A1,A2");
     expect(await screen.findByTestId("mb-compare-unsold-chart-stub")).toBeInTheDocument();
     const row = Array.from(container.querySelectorAll("tr")).find((tr) => tr.firstElementChild?.textContent === "미분양");
-    expect(Array.from(row?.children ?? []).map((td) => td.textContent)).toEqual(["미분양", "10", ""]);
+    expect(Array.from(row?.children ?? []).map((td) => td.textContent)).toEqual(["미분양", "10추가 모집", ""]);
     // 휴대폰 카드도 같은 규칙
     const values = screen.getAllByText("미분양", { selector: "dt" }).map((dt) => dt.nextElementSibling?.textContent);
-    expect(values).toEqual(["10", ""]);
+    expect(values).toEqual(["10추가 모집", ""]);
+    expect(screen.queryByText("미분양률(%)")).not.toBeInTheDocument();
   });
 
-  it("모두 없으면 표·카드의 미분양 두 줄과 추이 칸이 없다", async () => {
+  it("모두 없으면 표·카드의 미분양 줄과 추이 칸이 없다", async () => {
     setup([]);
     renderPage("ids=A1,A2");
     expect((await screen.findAllByText("단지A2")).length).toBeGreaterThan(0);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText("미분양")).not.toBeInTheDocument();
-    expect(screen.queryByText("미분양률(%)")).not.toBeInTheDocument();
     expect(screen.getAllByText("세대수").length).toBeGreaterThan(0);
     expect(screen.queryByTestId("mb-compare-unsold-chart-stub")).not.toBeInTheDocument();
   });

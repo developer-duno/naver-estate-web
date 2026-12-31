@@ -7,6 +7,7 @@ import type { MbApartment } from "@/types";
 import { displayUnits, normalizePp } from "@/lib/mb-format";
 import { isUnsoldHidden } from "@/lib/mb-unsold-hidden";
 import { MbBundleUnitsTag } from "./MbBundleUnitsTag";
+import { MbUnsoldNote } from "./MbUnsoldNote";
 import { useMbFavorites } from "@/hooks/useMbFavorites";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -113,6 +114,9 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
 
   return (
     <>
+      <p className="mb-2 text-xs text-gray-500">
+        미분양 수는 청약홈 공고나 시·도 명단으로 확인된 단지에만 적어요.
+      </p>
       {/* 모바일: 카드뷰 (md 미만) */}
       <div className="md:hidden space-y-2" data-testid="mb-apt-cards">
         {apartments.map((apt) => {
@@ -175,22 +179,20 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
                   <MbBundleUnitsTag apartment={apt} />
                 </span>
               </div>
-              {/* 3행: 미분양 강조 */}
-              <div className="flex items-center gap-2 text-sm mb-1">
-                <span className="text-gray-500">미분양</span>
-                {apt.unsold == null && isUnsoldHidden(apt) ? (
-                  <span className="text-gray-400">비공개</span>
-                ) : (
-                  <span className="font-semibold text-red-600">
-                    {apt.unsold != null ? `${apt.unsold.toLocaleString()}세대` : "-"}
-                  </span>
-                )}
-                {apt.unsold_rate != null && (
-                  <span className="ml-auto font-medium text-red-700">
-                    {apt.unsold_rate.toFixed(1)}%
-                  </span>
-                )}
-              </div>
+              {/* 3행: 미분양 강조 — 낼 수가 없으면(비공개도 아님) 이름표째 숨긴다 (세션 596) */}
+              {(apt.unsold != null || isUnsoldHidden(apt)) && (
+                <div className="flex items-center gap-2 text-sm mb-1">
+                  <span className="text-gray-500">미분양</span>
+                  {apt.unsold != null ? (
+                    <span className="font-semibold text-red-600">
+                      {apt.unsold.toLocaleString()}세대
+                      <MbUnsoldNote apartment={apt} />
+                    </span>
+                  ) : (
+                    <span className="text-gray-400">비공개</span>
+                  )}
+                </div>
+              )}
               {/* 4행: 평당가·할인율 (평당가 0/미공개는 미렌더 — 세션 300) */}
               {(normalizePp(apt.presale_pp) != null || apt.discount_pct != null) && (
                 <div className="flex items-center gap-1.5 text-[11px] mb-1">
@@ -231,7 +233,6 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
             <th className="px-3 py-2.5 text-left text-gray-700 font-semibold">시군구</th>
             <SortableTh label="세대수" sortKey="units" align="right" currentSort={sortState} onSort={onSortChange} ascAllowed={false} />
             <SortableTh label="미분양" sortKey="unsold" align="right" currentSort={sortState} onSort={onSortChange} />
-            <SortableTh label="미분양률" sortKey="unsold_rate" align="right" currentSort={sortState} onSort={onSortChange} ascAllowed={false} />
             {/* 셀 값 = presale_pp(평당가) → 정렬도 pp (세션 297 — 종전 sortKey="price"(분양가) mislabel 정정) */}
             <SortableTh label="평당가" sortKey="pp" align="right" currentSort={sortState} onSort={onSortChange} />
             <th className="px-3 py-2.5 text-right text-gray-700 font-semibold hidden md:table-cell">할인율</th>
@@ -295,12 +296,10 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
                 <td className="px-3 py-2 text-right text-gray-400">비공개</td>
               ) : (
                 <td className="px-3 py-2 text-right font-medium text-red-600">
-                  {apt.unsold != null ? apt.unsold.toLocaleString() : "-"}
+                  {apt.unsold?.toLocaleString()}
+                  <MbUnsoldNote apartment={apt} below />
                 </td>
               )}
-              <td className="px-3 py-2 text-right">
-                {apt.unsold_rate != null ? `${apt.unsold_rate.toFixed(1)}%` : "-"}
-              </td>
               <td className="px-3 py-2 text-right text-amber-700">
                 {normalizePp(apt.presale_pp) != null ? apt.presale_pp!.toLocaleString() : "-"}
               </td>

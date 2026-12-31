@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/lib/api", () => ({
   getMbApartments: vi.fn().mockResolvedValue({
-    apartments: [{ id: "A1", name: "테스트단지", region: "서울", gu: "강남", units: 100, unsold: 5, unsold_rate: 5.0, builder: "테스트건설" }],
+    apartments: [{ id: "A1", name: "테스트단지", region: "서울", gu: "강남", units: 100, unsold: 5, builder: "테스트건설" }],
     total: 1, page: 1, page_size: 50,
   }),
   getMbUnsold: vi.fn().mockResolvedValue({
@@ -369,6 +369,34 @@ describe("미분양 메인 — 탭 전환 시 비호환 sort_by 리셋 (backend 
     const url = await switchTab("region=서울특별시&tab=trades&page=1&sort_by=deal_month_desc", "미분양 단지");
     expect(url).toContain("tab=apartments");
     expect(url).not.toContain("sort_by");
+  });
+
+  it("고르기에 없는 옛 값(unsold_rate_desc)은 실거래 탭으로 따라가지 않는다", async () => {
+    const url = await switchTab("region=서울특별시&tab=unsold&page=1&sort_by=unsold_rate_desc", "실거래");
+    expect(url).toContain("tab=trades");
+    expect(url).not.toContain("sort_by");
+  });
+
+  it.each([
+    ["unsold_rate_desc", undefined], // 옛 주소 — 고르기 글자가 '기본'이니 실제로도 기본 차례로 부른다
+    ["unsold_asc", "unsold_asc"],
+  ])("단지 목록 두 탭에 sort_by=%s 로 들어오면 서버에는 %s", async (param, sent) => {
+    const { getMbApartments, getMbUnsold } = await import("@/lib/api");
+    for (const [tab, api] of [["apartments", getMbApartments], ["unsold", getMbUnsold]] as const) {
+      vi.mocked(api).mockClear();
+      const { unmount } = renderPage(`region=서울특별시&tab=${tab}&page=1&sort_by=${param}`);
+      await waitFor(() => expect(api).toHaveBeenCalled());
+      expect(vi.mocked(api).mock.calls.map((c) => c[4])).toEqual([sent]);
+      unmount();
+    }
+  });
+
+  it("실거래 탭의 정렬 값은 단지 목록 고르기에 없어도 거르지 않는다", async () => {
+    const { getMbTrades } = await import("@/lib/api");
+    vi.mocked(getMbTrades).mockClear();
+    renderPage("region=서울특별시&tab=trades&page=1&sort_by=deal_month_asc");
+    await waitFor(() => expect(getMbTrades).toHaveBeenCalled());
+    expect(vi.mocked(getMbTrades).mock.calls.map((c) => c[5])).toEqual(["deal_month_asc"]);
   });
 
   it("price_asc(양쪽 공용)는 실거래 탭 전환에도 보존", async () => {

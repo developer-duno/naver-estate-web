@@ -2,21 +2,34 @@
 실행: python -m pytest tests/test_mb_queries.py -v
 """
 
-from datetime import date, datetime
+from datetime import date
+
+import pytest
 
 from db import mb_queries
 from db.mb_models import Apartment, MBRegion, MBTrade, UnsoldHistory
+from tests.mb_flat_view import add_bundle, add_single, drop_flat_view
 
 # ── 팩토리 함수 ──────────────────────────────────────────────
 
 
 def _add_apartment(db, id_="APT001", name="테스트아파트", region="서울", **kw):
-    defaults = dict(id=id_, name=name, region=region, gu="강남", dong="역삼동")
+    # 미분양 수는 실제 자료 출처(applyhome·govlist)일 때만 보인다
+    defaults = dict(id=id_, name=name, region=region, gu="강남", dong="역삼동", unsold_source="applyhome")
     defaults.update(kw)
     a = Apartment(**defaults)
     db.add(a)
     db.commit()
+    if a.complex_key is None:  # 혼자인 단지. 열쇠를 준 줄은 부르는 쪽이 묶음을 넣는다
+        add_single(db, a)
     return a
+
+
+def _add_rounds(db, key, name, ids, material, unsold=None, **kw):
+    """한 단지의 여러 차수 — 카드는 VIEW 가 정한 재료 줄(material)"""
+    for i, id_ in enumerate(ids, 1):
+        _add_apartment(db, id_, f"{name}({i}차)", complex_key=key, unsold=unsold, **kw)
+    add_bundle(db, key, ids, material=material, unsold=unsold, source="applyhome")
 
 
 def _add_unsold_history(db, apartment_id="APT001", base_month="202603", **kw):
@@ -138,7 +151,7 @@ def test_get_unsold_by_region_pagination(db):
 
 def test_get_unsold_history(db):
     """미분양 추이 조회"""
-    _add_apartment(db, "APT001")
+    _add_apartment(db, "APT001", unsold=60, unsold_source="govlist")
     _add_unsold_history(db, "APT001", "202601", unsold_count=100)
     _add_unsold_history(db, "APT001", "202602", unsold_count=80)
     _add_unsold_history(db, "APT001", "202603", unsold_count=60)
@@ -197,21 +210,6 @@ def test_get_trades_pagination(db):
 
 
 # ── 정렬 헬퍼 ───────────────────────────────────────────────
-
-
-def test_build_mb_order_clause_valid():
-    """유효한 정렬 키 → 올바른 ORDER BY 절 반환"""
-    clause = mb_queries._build_mb_order_clause("unsold_desc")
-    # SQLAlchemy UnaryExpression — 컬럼명+방향 확인
-    compiled = str(clause)
-    assert "unsold" in compiled.lower()
-
-
-def test_build_mb_order_clause_invalid():
-    """잘못된 정렬 키 → 기본값 name_asc 반환"""
-    default_clause = mb_queries._build_mb_order_clause("name_asc")
-    invalid_clause = mb_queries._build_mb_order_clause("invalid_key")
-    assert str(default_clause) == str(invalid_clause)
 
 
 def test_build_mb_trade_order_clause_valid():
@@ -282,7 +280,7 @@ def test_get_apartments_sort_and_keyword_combined(db):
     assert results[1].name == "래미안레이크"  # unsold=20
 
 
-# ── 중복 제거 (extract_base_name + dedup) ───────────────────
+# ── 단지명 · 묶음마다 카드 한 장 ─────────────────────────────
 
 
 def test_extract_base_name_with_suffix():
@@ -310,40 +308,34 @@ def test_extract_base_name_none_or_empty():
     assert mb_queries.extract_base_name("") == ""
 
 
-def test_dedup_keeps_latest_by_created_at(db):
-    """같은 단지 여러 차수 중 가장 최근 created_at만 반환"""
-    _add_apartment(db, "APT01", "푸르지오(1차)", region="서울", unsold=97, created_at=datetime(2026, 1, 1))
-    _add_apartment(db, "APT02", "푸르지오(2차)", region="서울", unsold=97, created_at=datetime(2026, 2, 1))
-    _add_apartment(db, "APT03", "푸르지오(3차)", region="서울", unsold=97, created_at=datetime(2026, 3, 1))
+def test_dedup_card_is_view_material_row(db):
+    """같은 단지 여러 차수 → VIEW 가 정한 재료 줄 하나(첫 차수도 마지막 차수도 아닐 수 있다)"""
+    _add_rounds(db, "CK", "푸르지오", ["APT01", "APT02", "APT03"], "APT02", unsold=97)
 
     results = mb_queries.get_apartments(db, region="서울")
-    assert len(results) == 1
-    assert results[0].id == "APT03"
+    assert [a.id for a in results] == ["APT02"]
 
 
-def test_dedup_falls_back_to_id_when_no_created_at(db):
-    """created_at이 없으면 id 순서로 마지막 선택"""
-    _add_apartment(db, "APT_A", "래미안(1차)", region="서울")
-    _add_apartment(db, "APT_B", "래미안(2차)", region="서울")
+def test_dedup_without_view_uses_smallest_id(db):
+    """VIEW 를 읽은 적이 없으면 표의 열쇠로 묶고 id 가 가장 작은 줄"""
+    _add_rounds(db, "CK", "래미안", ["APT_A", "APT_B"], "APT_B")
+    drop_flat_view(db)
 
     results = mb_queries.get_apartments(db, region="서울")
-    assert len(results) == 1
-    assert results[0].id == "APT_B"
+    assert [a.id for a in results] == ["APT_A"]
 
 
 def test_count_apartments_dedup(db):
-    """count_apartments — 중복 제거 후 카운트"""
-    _add_apartment(db, "APT01", "푸르지오(1차)", region="서울", created_at=datetime(2026, 1, 1))
-    _add_apartment(db, "APT02", "푸르지오(2차)", region="서울", created_at=datetime(2026, 2, 1))
+    """count_apartments — 묶은 뒤 카운트"""
+    _add_rounds(db, "CK", "푸르지오", ["APT01", "APT02"], "APT02")
     _add_apartment(db, "APT03", "자이", region="서울")
 
     assert mb_queries.count_apartments(db, region="서울") == 2  # 푸르지오 + 자이
 
 
 def test_unsold_dedup(db):
-    """미분양 목록에서도 중복 제거"""
-    _add_apartment(db, "APT01", "푸르지오(1차)", region="서울", unsold=97, created_at=datetime(2026, 1, 1))
-    _add_apartment(db, "APT02", "푸르지오(2차)", region="서울", unsold=97, created_at=datetime(2026, 2, 1))
+    """미분양 목록에서도 묶음마다 한 장"""
+    _add_rounds(db, "CK", "푸르지오", ["APT01", "APT02"], "APT02", unsold=97)
 
     results, total = mb_queries.get_unsold_by_region(db, region="서울")
     assert len(results) == 1
@@ -360,12 +352,15 @@ def test_dedup_different_regions_not_merged(db):
     assert len(mb_queries.get_apartments(db, region="경기")) == 1
 
 
-def test_dedup_pagination(db):
-    """중복 제거 후 페이지네이션 정상 작동"""
-    # 3개 단지 × 2차수 = 6행 → 중복 제거 후 3개
+def _three_rounds(db):
+    # 3개 단지 × 2차수 = 6행 → 카드 3장
     for i, name in enumerate(["가단지", "나단지", "다단지"]):
-        _add_apartment(db, f"A{i}1", f"{name}(1차)", region="서울", created_at=datetime(2026, 1, 1))
-        _add_apartment(db, f"A{i}2", f"{name}(2차)", region="서울", created_at=datetime(2026, 2, 1))
+        _add_rounds(db, f"CK{i}", name, [f"A{i}1", f"A{i}2"], f"A{i}2")
+
+
+def test_dedup_pagination(db):
+    """묶은 뒤 페이지네이션 정상 작동"""
+    _three_rounds(db)
 
     page1 = mb_queries.get_apartments(db, region="서울", page=1, page_size=2)
     page2 = mb_queries.get_apartments(db, region="서울", page=2, page_size=2)
@@ -376,48 +371,44 @@ def test_dedup_pagination(db):
 
 
 def test_dedup_sort_unsold_desc(db):
-    """중복 제거 + 정렬 일관성"""
-    _add_apartment(db, "A01", "래미안(1차)", region="서울", unsold=10, created_at=datetime(2026, 1, 1))
-    _add_apartment(db, "A02", "래미안(2차)", region="서울", unsold=10, created_at=datetime(2026, 2, 1))
+    """묶기 + 정렬 일관성"""
+    _add_rounds(db, "CK", "래미안", ["A01", "A02"], "A02", unsold=10)
     _add_apartment(db, "A03", "자이", region="서울", unsold=50)
 
     results = mb_queries.get_apartments(db, region="서울", sort_by="unsold_desc")
-    assert len(results) == 2
-    assert results[0].id == "A03"  # 자이 unsold=50 먼저
-    assert results[1].id == "A02"  # 래미안(2차) unsold=10
+    assert [a.id for a in results] == ["A03", "A02"]  # 자이 50 먼저, 래미안(2차) 10
 
 
 def test_get_apartments_page_returns_items_and_total(db):
     """get_apartments_page — 목록 + 전체 수를 단일 호출로 반환"""
-    for i, name in enumerate(["가단지", "나단지", "다단지"]):
-        _add_apartment(db, f"P{i}1", f"{name}(1차)", region="서울", created_at=datetime(2026, 1, 1))
-        _add_apartment(db, f"P{i}2", f"{name}(2차)", region="서울", created_at=datetime(2026, 2, 1))
+    _three_rounds(db)
 
     items, total = mb_queries.get_apartments_page(db, region="서울", page=1, page_size=2)
     assert len(items) == 2
-    assert total == 3  # 중복 제거 후 3개
+    assert total == 3  # 묶은 뒤 3개
 
 
 # ── 정렬 NULLS LAST + pp 정렬 (세션 297) ────────────────────
 
 
-def test_build_mb_order_clause_nullslast():
-    """nullable 정렬 컬럼 전부 NULLS LAST — PG 기본(DESC 시 NULLS FIRST)의 빈 값 상단 노출 차단"""
-    nullable_keys = [
-        "unsold_desc", "unsold_asc", "unsold_rate_desc", "units_desc",
-        "price_asc", "price_desc", "pp_asc", "pp_desc",
-    ]
-    for key in nullable_keys:
-        compiled = str(mb_queries._build_mb_order_clause(key)).upper()
-        assert "NULLS LAST" in compiled, key
-    # name 은 NOT NULL — nullslast 불필요
-    assert "NULLS LAST" not in str(mb_queries._build_mb_order_clause("name_asc")).upper()
+@pytest.mark.parametrize("sort_by", [
+    "unsold_desc", "unsold_asc", "units_desc", "price_asc", "price_desc", "pp_asc", "pp_desc",
+])
+def test_apartment_sorts_put_blank_last(db, sort_by):
+    """빈 값이 있는 칸의 정렬은 어느 방향이든 빈 단지가 맨 뒤 — 빈 단지의 이름·id 는 맨 앞"""
+    _add_apartment(db, "A0", "가빈칸", unsold=None)
+    _add_apartment(db, "B1", "나단지", unsold=5, units=50, presale_min_price=500, presale_pp=20)
+    _add_apartment(db, "B2", "다단지", unsold=9, units=90, presale_min_price=900, presale_pp=30)
+
+    ids = [a.id for a in mb_queries.get_apartments(db, region="서울", sort_by=sort_by)]
+    assert ids == (["B1", "B2", "A0"] if sort_by.endswith("_asc") else ["B2", "B1", "A0"])
 
 
-def test_build_mb_order_clause_pp():
-    """pp_asc/pp_desc → presale_pp 컬럼 정렬 (데스크톱 '평당가' 헤더 짝꿍)"""
-    assert "presale_pp" in str(mb_queries._build_mb_order_clause("pp_desc")).lower()
-    assert "presale_pp" in str(mb_queries._build_mb_order_clause("pp_asc")).lower()
+def test_unknown_sort_key_is_name_order(db):
+    """모르는 정렬 키 → 단지명순"""
+    _add_apartment(db, "A1", "나단지")
+    _add_apartment(db, "A2", "가단지")
+    assert [a.id for a in mb_queries.get_apartments(db, region="서울", sort_by="invalid_key")] == ["A2", "A1"]
 
 
 def test_build_mb_trade_order_clause_nullslast():
@@ -428,7 +419,7 @@ def test_build_mb_trade_order_clause_nullslast():
 
 
 def test_get_apartments_pp_sort_none_last(db):
-    """pp 정렬 — presale_pp 빈 단지는 asc/desc 모두 맨 뒤 (Python 경로 NULLS LAST parity)"""
+    """pp 정렬 — presale_pp 빈 단지는 asc/desc 모두 맨 뒤"""
     _add_apartment(db, "PP1", "가단지", region="서울", presale_pp=3000)
     _add_apartment(db, "PP2", "나단지", region="서울", presale_pp=1000)
     _add_apartment(db, "PP3", "다단지", region="서울")  # presale_pp None
@@ -443,9 +434,7 @@ def test_get_apartments_pp_sort_none_last(db):
 def test_get_apartments_pp_sort_zero_last(db):
     """pp 정렬 — presale_pp=0(미공개/적재결함) 단지는 None 과 동급으로 asc/desc 모두 맨 뒤.
 
-    0 과 None 은 별개 케이스 — Python 경로(_sort_apartments)는 `or` 가 falsy 0 을 NULL 과
-    같게 처리해 0 안전. SQL 경로(_build_mb_order_clause func.nullif(pp,0))는 prod(PG) 전용이라
-    CI(SQLite Python fallback)가 직접 검증 못 함 → 본 케이스가 0 처리 실효 회귀 가드 (세션 300).
+    0 과 None 은 별개 케이스 — 조회의 nullif(presale_pp, 0) 가 0 을 빈 값으로 바꾼다 (세션 300).
     """
     _add_apartment(db, "PZ1", "가단지", region="서울", presale_pp=2000)
     _add_apartment(db, "PZ2", "나단지", region="서울", presale_pp=1000)

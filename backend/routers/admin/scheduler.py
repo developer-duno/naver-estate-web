@@ -24,15 +24,15 @@ from ._shared import router
 _PROBE_BY_NAME: dict[str, dict] = {entry["name"]: entry for entry in PROBE_REGISTRY}
 
 # PROBE_REGISTRY 에 없는 출처 (data.go.kr 감시 대상이 아닌 API·플랫폼).
-# PROBE_REGISTRY 는 "data.go.kr 격변 감시" 전용이라 네이버·V-WORLD·CPMS 는 원래
+# PROBE_REGISTRY 는 "data.go.kr 격변 감시" 전용이라 네이버·내려받는 파일·CPMS 는 원래
 # 대상이 아니다 — 이 항목들은 각 크롤러 모듈의 실제 호출 상수를 그대로 재사용한다.
 #   - 네이버: shared/constants.py NAVER_LAND_BASE (여러 크롤러 잡이 공유하는 단일 상수)
-#   - V-WORLD 공동주택 공시가격: crawler/vworld_price_api.py APART_HOUSING_PRICE_URL
+#   - 공동주택 공시가격: 공공데이터포털에서 내려받는 파일(crawler/official_price_file.py DATASET_ID 와 같은 번호)
 #   - CPMS 어린이집: crawler/childcare_api.py CHILDCARE_LIST_URL
-# 손글씨 URL 은 이 두 곳(V-WORLD·CPMS)만 — 각 모듈에 이미 있는 상수를 그대로 옮긴
+# 손글씨 URL 은 이 두 곳(공시가격 파일·CPMS)만 — 각 모듈에 이미 있는 상수를 그대로 옮긴
 # 값이며, 모듈이 바뀌면 이 두 줄도 함께 바꿔야 한다(그 외엔 PROBE_REGISTRY 참조로 자동 추종).
 _NAVER_SOURCE = f"네이버 부동산 ({NAVER_LAND_BASE})"
-_VWORLD_OFFICIAL_PRICE_SOURCE = "V-WORLD 공동주택 공시가격 (api.vworld.kr/ned/data/getApartHousingPriceAttr)"
+_OFFICIAL_PRICE_SOURCE = "국토교통부 공동주택 공시가격 파일 (www.data.go.kr/data/3073746/fileData.do)"
 _CPMS_CHILDCARE_SOURCE = "보육정보공개포털 CPMS (api.childcare.go.kr cpmsapi030)"
 
 # 에러율 차트에서 집계할 status 값 (crawl_jobs 테이블 실측 기준)
@@ -59,7 +59,7 @@ logger = logging.getLogger(__name__)
 # 노출 요청). 손글씨 중복을 피하려고 두 형태만 허용한다:
 #   - {"probe": "<PROBE_REGISTRY 안의 name 문자열>"} — 이름·URL 을 PROBE_REGISTRY 에서
 #     런타임 조회(_source_text 참조). data.go.kr/odcloud 계열 API 는 전부 이 형태.
-#   - 문자열 그대로 — PROBE_REGISTRY 밖(네이버·V-WORLD·CPMS, 위 _NAVER_SOURCE 등 상수 참조)
+#   - 문자열 그대로 — PROBE_REGISTRY 밖(네이버·공시가격 파일·CPMS, 위 _NAVER_SOURCE 등 상수 참조)
 #   - None — 외부 API 호출이 없는 내부 DB 전용 잡 (화면에 "-" 로 표시)
 SCHEDULER_JOB_META: dict[str, dict] = {
     "discover_regions": {"name": "새 단지 찾기", "schedule": "주 1회 일요일 03:00", "env": None, "source": _NAVER_SOURCE},
@@ -75,7 +75,8 @@ SCHEDULER_JOB_META: dict[str, dict] = {
     "collect_public_rents": {"name": "정부 전세 신고 받기", "schedule": "주 1회 일요일 05:00", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "국토교통부 아파트 전월세 실거래가"}},
     "collect_officetel_presale": {"name": "오피스텔 청약 공고 받기", "schedule": "주 1회 월요일 05:00", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "청약홈 오피스텔·민간임대 분양정보 (ApplyhomeInfoDetailSvc/v1)"}},
     "collect_rental_presale": {"name": "민간임대 청약 공고 받기", "schedule": "주 1회 월요일 05:30", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "청약홈 오피스텔·민간임대 분양정보 (ApplyhomeInfoDetailSvc/v1)"}},
-    "official_price": {"name": "정부 공시가격 받기", "schedule": "매월 15일 06:30", "env": "OFFICIAL_PRICE_ENABLED", "source": _VWORLD_OFFICIAL_PRICE_SOURCE},
+    # manual: 예약하지 않고 사람이 돌리는 일 — 스위치와 상관없이 늘 「꺼짐」(맥미니가 맡은 일도 아님)이고 schedule 은 안내 글이다.
+    "official_price": {"name": "정부 공시가격 받기", "schedule": "해마다 10~11월에 정부 파일로 받음", "env": None, "manual": True, "source": _OFFICIAL_PRICE_SOURCE},
     "backfill_price": {"name": "옛 시세 채워 넣기", "schedule": "매일 03:30", "env": "PUBLIC_DATA_ENABLED", "source": {"probe": "국토교통부 아파트 매매 실거래가"}},
     "collect_emergency": {"name": "응급실 위치 받기", "schedule": "매월 첫째 월요일 03:00", "env": "EMERGENCY_ENABLED", "source": {"probe": "응급의료기관 목록"}},
     "collect_childcare": {"name": "어린이집 정보 받기", "schedule": "매월 첫째 목요일 01:00", "env": "CHILDCARE_ENABLED", "source": _CPMS_CHILDCARE_SOURCE},
@@ -268,7 +269,7 @@ def get_scheduler_status(
             enabled = enabled and os.getenv(extra_key, extra_default).lower() == "true"
         if meta.get("env_present"):
             enabled = enabled and bool(os.getenv(meta["env_present"], "").strip())
-        enabled = enabled and (naver_on or job_id not in NAVER_JOB_IDS)
+        enabled = enabled and (naver_on or job_id not in NAVER_JOB_IDS) and not meta.get("manual")
         # 이 컴퓨터는 예약을 껐지만(SCHEDULER_ENABLED=false) 다른 컴퓨터(맥미니)가 돌리는 일 — 스위치는 이 컴퓨터 설정으로 본다(B92 ②)
         elsewhere = enabled and not scheduler_on
         enabled = enabled and scheduler_on

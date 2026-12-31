@@ -5,16 +5,19 @@
 from datetime import date
 
 from db.mb_models import Apartment, MBRegion, MBTrade, UnsoldHistory
+from tests.mb_flat_view import add_single
 
 # ── 팩토리 함수 ──────────────────────────────────────────────
 
 
 def _add_apartment(db, id_="APT001", name="테스트아파트", region="서울", **kw):
-    defaults = dict(id=id_, name=name, region=region, gu="강남", dong="역삼동")
+    # 미분양 수는 실제 자료 출처(applyhome·govlist)일 때만 보인다
+    defaults = dict(id=id_, name=name, region=region, gu="강남", dong="역삼동", unsold_source="applyhome")
     defaults.update(kw)
     a = Apartment(**defaults)
     db.add(a)
     db.commit()
+    add_single(db, a)
     return a
 
 
@@ -105,7 +108,7 @@ def test_unsold_200(client, db):
 
 def test_unsold_history_200(client, db):
     """미분양 추이 조회 성공"""
-    _add_apartment(db, "APT001")
+    _add_apartment(db, "APT001", unsold=60, unsold_source="govlist")
     db.add(UnsoldHistory(apartment_id="APT001", base_month="202603", unsold_count=60, recorded_at=date.today()))
     db.commit()
     res = client.get("/api/mb/unsold/APT001/history")

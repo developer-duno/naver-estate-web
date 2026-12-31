@@ -26,7 +26,6 @@ function createMockApartment(overrides: Partial<MbApartment> = {}): MbApartment 
     gu: "강남구",
     units: 1200,
     unsold: 50,
-    unsold_rate: 4.2,
     completion: "2025.06",
     builder: "삼성물산",
     ...overrides,
@@ -43,7 +42,6 @@ describe("MbApartmentTable 렌더링", () => {
     expect(screen.getByText("세대수")).toBeInTheDocument();
     // "미분양" 은 모바일 카드 라벨로도 나오므로 getAllByText
     expect(screen.getAllByText("미분양").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("미분양률")).toBeInTheDocument();
     expect(screen.getByText("시공사")).toBeInTheDocument();
   });
 
@@ -56,7 +54,6 @@ describe("MbApartmentTable 렌더링", () => {
     // 세대수는 테이블 셀(1,200)과 카드(1,200세대)로 포맷이 다름
     expect(screen.getAllByText("1,200").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("1,200세대")).toBeInTheDocument();
-    expect(screen.getAllByText("4.2%").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("삼성물산").length).toBeGreaterThanOrEqual(1);
   });
 

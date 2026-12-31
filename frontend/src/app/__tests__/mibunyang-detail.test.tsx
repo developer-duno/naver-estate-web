@@ -227,7 +227,6 @@ describe("미분양 상세 — 막대·등급 라벨 대신 값과 공인 기준
       building_coverage_ratio: 15,
       exclusive_ratio: 72.9,
       avg_maintenance_cost: 14,
-      unsold_rate: 11.6,
       noise: 60,
       noxious_dist: 1200,
       naver_school_walk_min: 7,

@@ -1,6 +1,6 @@
 /**
  * 미분양 상세 — 미분양 수 비공개 단지(대구시 명단) 머리 줄·그래프 위 안내 시험 (세션 500)
- * 옛 서버 응답(unsold_hidden 칸 없음)은 지금 화면과 똑같아야 한다.
+ * 낼 수가 없는 단지(추정이라 null)는 머리 글자와 추이 구역을 숨긴다 (세션 596).
  * 실행: npx vitest run src/app/__tests__/mibunyang-detail-unsold-hidden.test.tsx
  */
 import { describe, it, expect, vi } from "vitest";
@@ -87,17 +87,61 @@ describe("상세 — 비공개가 아니면 그래프·엑셀 그대로", () => 
   });
 });
 
-describe("상세 — 옛 서버 응답(칸 없음)은 지금과 같다", () => {
-  it("머리 줄·안내 줄 모두 없음", async () => {
-    await renderWith(detail());
+// 세션 596 — 추정이라 서버가 수를 비우고 추이도 빈 목록으로 주는 단지
+describe("상세 — 낼 미분양 수가 없는 단지", () => {
+  const NONE = { unsold: null, unsold_kind: null, unsold_hidden: false };
+  const EMPTY = { apartment_id: "ah-2021910048", items: [] };
+
+  it("머리 글자·안내 줄·추이 구역이 모두 없다", async () => {
+    await renderWith(detail(NONE), EMPTY);
     await waitFor(() => expect(mockHistory).toHaveBeenCalled());
-    expect(screen.queryByText(/비공개/)).not.toBeInTheDocument();
-    expect(screen.queryByTestId("mb-unsold-hidden-notice")).not.toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 50)); // 추이 응답이 풀린 뒤에도 안 나오는지
+    // 구역 제목(h3)과 머리 글자 — 맨 아래 출처 각주의 「미분양주택현황」은 대상이 아니다
+    expect(screen.queryByTestId("mb-unsold-trend")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^미분양 |추가 모집|비공개/)).not.toBeInTheDocument();
   });
 
-  it("숫자 있는 단지는 지금 그대로 '미분양 25세대'", async () => {
-    await renderWith(detail({ unsold: 25, unsold_hidden: false, unsold_listed_as_of: "2026-09-30" }));
-    expect(screen.getByText("미분양 25세대")).toBeInTheDocument();
+  it.each([
+    ["낼 수가 없는 단지", NONE],
+    ["청약홈 수인 단지(서버가 추이를 안 준다)", { unsold: 187, unsold_kind: "recruit" }],
+  ])("추이를 불러오는 동안에도 구역이 잠깐 나왔다 사라지지 않는다 — %s", async (_name, apt) => {
+    mockDetail.mockResolvedValue(detail(apt));
+    mockHistory.mockReturnValue(new Promise(() => {}));
+    render(<TestQueryProvider><MbDetailPage /></TestQueryProvider>);
+    await screen.findByRole("heading", { name: "북구청역 푸르지오 에듀포레" });
+    expect(screen.queryByTestId("mb-unsold-trend")).not.toBeInTheDocument();
+  });
+
+  it("추이를 못 불러왔으면 숨기지 않고 '다시 시도'를 보인다", async () => {
+    mockDetail.mockResolvedValue(detail(NONE));
+    mockHistory.mockRejectedValue(new Error("서버 오류"));
+    render(<TestQueryProvider><MbDetailPage /></TestQueryProvider>);
+    expect(await screen.findByText("추이 데이터를 불러오지 못했습니다.")).toBeInTheDocument();
+  });
+});
+
+describe("상세 — 숫자 있는 단지", () => {
+  it("청약홈 수 — 머리에 '추가 모집' 한 줄 전체, 추이 점이 없어 추이 구역은 없다", async () => {
+    await renderWith(
+      detail({ region: "광주", unsold: 187, unsold_kind: "recruit", unsold_as_of: "2026-09-11", unsold_hidden: false }),
+      { apartment_id: "ah-2021910048", items: [] },
+    );
+    await waitFor(() => expect(screen.queryByTestId("mb-unsold-trend")).not.toBeInTheDocument());
+    expect(screen.getByText("추가 모집 187세대 · 청약홈 2026년 9월 공고")).toBeInTheDocument();
+  });
+
+  it("지자체 명단 수인데 추이 점이 없으면 — 응답이 온 뒤 빈 추이 구역이 남지 않는다", async () => {
+    await renderWith(
+      detail({ unsold: 25, unsold_kind: "listed", unsold_as_of: "2026-10-31", unsold_hidden: false }),
+      { apartment_id: "ah-2021910048", items: [] },
+    );
+    await waitFor(() => expect(screen.queryByTestId("mb-unsold-trend")).not.toBeInTheDocument());
+    expect(screen.getByText("미분양 25세대 · 대구시 명단 2026년 10월")).toBeInTheDocument();
+  });
+
+  it("지자체 명단 수 — 머리에 '미분양' 한 줄 전체", async () => {
+    await renderWith(detail({ unsold: 25, unsold_kind: "listed", unsold_as_of: "2026-10-31", unsold_hidden: false }));
+    expect(screen.getByText("미분양 25세대 · 대구시 명단 2026년 10월")).toBeInTheDocument();
     expect(screen.queryByTestId("mb-unsold-hidden-notice")).not.toBeInTheDocument();
   });
 });

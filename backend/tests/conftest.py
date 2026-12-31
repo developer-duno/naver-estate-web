@@ -15,7 +15,7 @@ import types
 import pytest
 import sqlalchemy
 import sqlalchemy.dialects.postgresql as pg_dialect
-from sqlalchemy import JSON, create_engine, event
+from sqlalchemy import JSON, create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from sqlalchemy.pool import NullPool
 
@@ -207,9 +207,14 @@ def setup_db():
     # 관리자 상세 통계 5분 캐시도 비운다 — 테스트마다 데이터가 다르다
     from routers.admin.jobs import _reset_stats_cache
     _reset_stats_cache()
+    # 미분양 묶음 사전(10분 기억)과 시험용 VIEW 표(Base 밖 — tests/mb_flat_view.py)도 시험마다 비운다
+    from db.mb_bundle_units import _reset_cache as _reset_mb_bundles
+    _reset_mb_bundles()
     Base.metadata.create_all(bind=test_engine)
     yield
     Base.metadata.drop_all(bind=test_engine)
+    with test_engine.begin() as conn:
+        conn.execute(text("DROP TABLE IF EXISTS apartments_flat"))
     # 테스트 간 캐시 잔존 방지
     from deps import _user_cache
     _user_cache._store.clear()

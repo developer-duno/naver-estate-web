@@ -305,7 +305,6 @@ def test_meta_fallback_matches_describe_trigger_for_active_jobs():
 
     with (
         patch.object(sched_mod, "PUBLIC_DATA_ENABLED", True),
-        patch.object(sched_mod, "OFFICIAL_PRICE_ENABLED", True),
         patch.object(sched_mod, "POPULAR_CRAWL_ENABLED", True),
         patch.object(sched_mod, "EMERGENCY_ENABLED", True),
         patch.object(sched_mod, "CHILDCARE_ENABLED", True),
@@ -333,6 +332,10 @@ def test_meta_fallback_matches_describe_trigger_for_active_jobs():
     errors: list[str] = []
     for job_id, meta in SCHEDULER_JOB_META.items():
         job = jobs.get(job_id)
+        if meta.get("manual"):  # 사람이 돌리는 일(세션 600 공시가격) — schedule 은 안내 글이고 잡은 없어야 한다
+            if job is not None:
+                errors.append(f"{job_id}: manual 인데 스케줄러에 등록됨")
+            continue
         if job is None:
             errors.append(f"{job_id}: 모든 env on 인데 미등록 (META 만 있고 잡 없음)")
             continue
@@ -355,7 +358,6 @@ def test_scheduler_job_meta_covers_all_registered_jobs():
     # 모든 조건부 job 을 켜야 등록되는 잡까지 다 잡힘
     with (
         patch.object(sched_mod, "PUBLIC_DATA_ENABLED", True),
-        patch.object(sched_mod, "OFFICIAL_PRICE_ENABLED", True),
         patch.object(sched_mod, "POPULAR_CRAWL_ENABLED", True),
         patch.object(sched_mod, "EMERGENCY_ENABLED", True),
         patch.object(sched_mod, "CHILDCARE_ENABLED", True),
@@ -533,7 +535,6 @@ def _scheduler_with_every_job():
     """조건부 토글을 전부 켠 스케줄러 — 등록될 수 있는 잡을 빠짐없이 만든다."""
     with (
         patch.object(sched_mod, "PUBLIC_DATA_ENABLED", True),
-        patch.object(sched_mod, "OFFICIAL_PRICE_ENABLED", True),
         patch.object(sched_mod, "POPULAR_CRAWL_ENABLED", True),
         patch.object(sched_mod, "EMERGENCY_ENABLED", True),
         patch.object(sched_mod, "CHILDCARE_ENABLED", True),
@@ -558,13 +559,17 @@ def test_meta_names_match_add_job_names():
 
     뮤테이션: META 이름 하나를 옛 이름(예: "매물 수집 배치")으로 되돌리면 FAIL.
     """
+    from crawler.plain_words import JOB_WORDS
     from routers.admin.scheduler import SCHEDULER_JOB_META
 
     jobs = {job.id: job for job in _scheduler_with_every_job().get_jobs()}
     errors = []
     for job_id, meta in SCHEDULER_JOB_META.items():
         job = jobs.get(job_id)
-        if job is None:
+        if meta.get("manual"):  # 등록되지 않는 일 — 이름의 짝은 add_job 이 아니라 JOB_WORDS 다
+            if meta["name"] != JOB_WORDS[job_id]:
+                errors.append(f"{job_id}: META '{meta['name']}' != JOB_WORDS '{JOB_WORDS[job_id]}'")
+        elif job is None:
             errors.append(f"{job_id}: 토글을 다 켜도 등록되지 않음 (META 만 있고 잡 없음)")
         elif meta["name"] != job.name:
             errors.append(f"{job_id}: META '{meta['name']}' != add_job '{job.name}'")

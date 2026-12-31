@@ -74,7 +74,6 @@ Vercel에 `NEXT_PUBLIC_API_URL=https://api.2u.pe.kr` 영구 설정 (설정 완�
 | 03:30 | naver-estate-web | backfill_price (data.go.kr, 네이버 0) | 매일 (PUBLIC_DATA_ENABLED) |
 | 04:00 | naver-estate-web | collect_prices | 수요일 |
 | 06:20 | naver-estate-web | kapt_costs (data.go.kr, 네이버 0 — 관리비 아침 회차) | 매일 |
-| 06:30 (15일) | naver-estate-web | official_price (V-WORLD, 네이버 0) | 매월 15일 (OFFICIAL_PRICE_ENABLED) |
 | 05:30 | mibunyang | KOSIS 로컬 러너 10종 (kosis.kr, 네이버 0 — Windows 작업 MibunyangKosisLocal, 세션 289 GH→집서버 이전) | 매일 (일자 디스패치) |
 | 4h interval | naver-estate-web | 단지 상세 backfill APT/OPST(아파트·오피스텔 단지 정보 채우기) | 매일 |
 | 07:00 | naver-estate-web | 단지 상세 backfill JGC·ABYG·OBYG(재건축·분양권 단지 정보 채우기) | 화·수·목 |

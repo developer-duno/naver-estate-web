@@ -25,7 +25,7 @@ const LazyClusterMap = dynamic(() => import("@/components/mb/MbClusterMap"), {
   loading: () => <div className="w-full h-96 rounded-lg border border-gray-200 bg-gray-50" />,
 });
 
-/** 미분양만 탭 — unsold > 0 아파트 목록 + 정렬 + 페이지네이션 + 지도 토글 */
+/** 미분양만 탭 — 보이는 미분양 수가 있거나 비공개인 아파트 목록 + 정렬 + 페이지네이션 + 지도 토글 */
 export default function MbUnsoldTab({
   query,
   page,

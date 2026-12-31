@@ -35,7 +35,7 @@ BLOCK_END = "<!-- restart-schedule:end -->"
 #  표를 다시 고치는 것이 곧 옛 손글씨 표의 실패 방식이었다.)
 _ENABLE_TOGGLES = (
     "NAVER_CRAWL_ENABLED",
-    "POPULAR_CRAWL_ENABLED", "PUBLIC_DATA_ENABLED", "OFFICIAL_PRICE_ENABLED",
+    "POPULAR_CRAWL_ENABLED", "PUBLIC_DATA_ENABLED",
     "KAPT_ENABLED", "EMERGENCY_ENABLED", "CHILDCARE_ENABLED",
     "REGION_STATS_ENABLED", "RONE_API_KEY_SET", "COMPLEX_DETAIL_ENABLED", "COMPLEX_METRIC_ENABLED",
     "BILLING_AUTO_CHARGE_ENABLED", "PAYMENT_ENABLED", "MONITOR_ENABLED",
@@ -66,7 +66,6 @@ _ID_TO_JOB_TYPE = {
     "collect_public_rents": "public_rent_data",
     "collect_officetel_presale": "officetel_presale",
     "collect_rental_presale": "rental_presale",
-    "official_price": "official_price",
     "kapt_match": "kapt_match",
     "kapt_costs": "kapt_costs",
     "kapt_costs_noon": "kapt_costs",

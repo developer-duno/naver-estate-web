@@ -37,7 +37,7 @@ CRAWL_DETAIL_INTERVAL_MIN = int(os.getenv("CRAWL_DETAIL_INTERVAL_MIN", "30"))
 CRAWL_DETAIL_BATCH_SIZE = int(os.getenv("CRAWL_DETAIL_BATCH_SIZE", "500"))
 # 상세 백필(세션 402) — 네이버 상세 API 키 드리프트(세션 401)로 detail_crawled=True 인데
 # heating_type 등 3컬럼이 NULL 인 기존 매물을 재크롤한다. 기본 꺼짐(이 레포 관례 —
-# KAPT_ENABLED·OFFICIAL_PRICE_ENABLED 와 동일하게 배포 후 관리자 수동 확인 뒤 켠다).
+# KAPT_ENABLED 와 동일하게 배포 후 관리자 수동 확인 뒤 켠다).
 BACKFILL_DETAIL_ENABLED = os.getenv("BACKFILL_DETAIL_ENABLED", "false").lower() == "true"
 # 백필 배치 — 회차별로 크기가 다르다(사장님 결정 2026-09-13: 하루 5,500건, 완주 약 19일).
 #
@@ -64,7 +64,6 @@ POPULAR_CRAWL_ENABLED = os.getenv("POPULAR_CRAWL_ENABLED", "true").lower() == "t
 POPULAR_CRAWL_BATCH_SIZE = int(os.getenv("POPULAR_CRAWL_BATCH_SIZE", "50"))
 PUBLIC_DATA_ENABLED = os.getenv("PUBLIC_DATA_ENABLED", "false").lower() == "true"
 PUBLIC_DATA_BATCH_SIZE = int(os.getenv("PUBLIC_DATA_BATCH_SIZE", "300"))
-OFFICIAL_PRICE_ENABLED = os.getenv("OFFICIAL_PRICE_ENABLED", "false").lower() == "true"
 # K-apt 관리비 연동 (V051) — 기본 false. 첫 배포는 꺼서 나가고, 관리자 수동 트리거로
 # 매칭·수집을 실측 검증한 뒤 켠다. ⚠ 단지 하나에 22콜(공용 17 + 개별 5)이 나가
 # 배치 크기가 곧 쿼터 소모량이다. 관리비 두 서비스도 운영계정(10만/일) 전환이 끝나
@@ -469,21 +468,11 @@ def create_scheduler() -> BackgroundScheduler:
         )
         logger.info("청약홈 오피스텔·민간임대 수집 활성화: 월요일 05:00/05:30")
 
-    # F-2. 공동주택 공시가격 수집 — 매월 15일 새벽 6시 30분 (V-WORLD, 네이버 0)
-    if OFFICIAL_PRICE_ENABLED:
-        from crawler.service_official_price import collect_official_prices
-
-        scheduler.add_job(
-            collect_official_prices, "cron",
-            day="15", hour=6, minute=30,
-            kwargs={"scheduler_job_id": "official_price"},
-            id="official_price", name="정부 공시가격 받기",
-            max_instances=1, misfire_grace_time=3600,
-        )
-        logger.info("공동주택 공시가격 수집 활성화: 매월 15일 06:30")
+    # F-2. 공동주택 공시가격 — 예약하지 않는다(세션 600). 해마다 한 번 정부 파일을 받아 손으로 넣는다
+    #      (scripts/load_official_price_file.py). .env 에 OFFICIAL_PRICE_ENABLED=true 가 남아 있어도 등록되지 않는다.
 
     # F-3. K-apt 관리비 연동 (V051) — 매칭 월 1회 + 관리비 매일.
-    #      06:20 = 매월15일 06:30 official_price·일요일 06:40 api_version_probe 와
+    #      06:20 = 일요일 06:40 api_version_probe 와
     #      겹치지 않는 빈 슬롯. 네이버 API 0건이라 IP 차단 무관(data.go.kr 전용).
     #      매칭 21일 14:50 — 1.5초 간격(세션 425)이면 약 7.5시간이라 06:20·12:40 관리비 회차가
     #      끝난 뒤 혼자 돌게 옮겼다(사장님 결정 2026-10-01, 옛 06:10).
@@ -719,8 +708,8 @@ def create_scheduler() -> BackgroundScheduler:
     # data.go.kr API 버전 격변 감시 — 주 1회 일요일 06:40.
     # 2026-08-19 사고: data.go.kr 이 구버전 엔드포인트를 공지 체감 없이 폐기해
     # 수집기들이 조용히 죽었다. 엔드포인트 8개를 최소 호출로 찔러 폐기(코드 12)를
-    # 조기 감지한다. 06:40 = 03:00 일요일 discover_regions·매월15일 06:30
-    # official_price 와 겹치지 않는 빈 슬롯. 네이버 API 0건이라 IP 차단 무관이고,
+    # 조기 감지한다. 06:40 = 03:00 일요일 discover_regions 와 겹치지 않는
+    # 빈 슬롯. 네이버 API 0건이라 IP 차단 무관이고,
     # 호출 8건이라 data.go.kr 일일 쿼터(mibunyang 공유) 영향도 무시 가능.
     if API_VERSION_MONITOR_ENABLED:
         from crawler.api_version_monitor import probe_api_versions

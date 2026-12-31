@@ -38,7 +38,7 @@ export async function getMbApartmentDetail(id: string) {
   return fetchApi<MbApartment>(`/api/mb/apartments/${encodeURIComponent(id)}`);
 }
 
-/** 미분양 아파트 목록 (unsold > 0, 페이지네이션) */
+/** 미분양 아파트 목록 (보이는 미분양 수가 있거나 비공개, 페이지네이션) */
 export async function getMbUnsold(
   region: string,
   gu?: string,

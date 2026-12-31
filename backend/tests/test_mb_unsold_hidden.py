@@ -12,7 +12,7 @@ import pytest
 
 from db import mb_queries
 from db.mb_models import Apartment
-from db.mb_query_helpers import is_unsold_hidden
+from tests.mb_flat_view import add_bundle, add_single
 
 # ── 팩토리 ──────────────────────────────────────────────────
 
@@ -23,6 +23,7 @@ def _add(db, id_, name, region="대구", **kw):
     a = Apartment(**defaults)
     db.add(a)
     db.commit()
+    add_single(db, a)
     return a
 
 
@@ -32,23 +33,25 @@ def _hidden(db, id_, name, **kw):
                 unsold_listed_as_of=date(2026, 9, 30), **kw)
 
 
-# ── 판정 함수 ───────────────────────────────────────────────
+# ── 판정 ────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    "source, unsold, expected",
-    [
-        ("govlist", None, True),   # 명단 + 수 비공개
-        ("govlist", 25, False),    # 명단 + 숫자 공개(대명헤리티지 류)
-        ("govlist", 0, False),     # 0 은 공개된 숫자
-        ("kosis", None, False),    # 다른 출처의 빈 값은 비공개가 아니다
-        ("hold", None, False),
-        ("applyhome", None, False),
-        (None, None, False),
-    ],
-)
-def test_is_unsold_hidden(source, unsold, expected):
-    assert is_unsold_hidden(source, unsold) is expected
+@pytest.mark.parametrize("source, unsold", [
+    ("govlist", None),
+    ("govlist", 25),
+    ("govlist", 0),
+    ("kosis", None),
+    ("hold", None),
+    ("applyhome", None),
+    (None, None),
+])
+@pytest.mark.parametrize("hidden", [True, False])
+def test_hidden_is_view_value(client, db, source, unsold, hidden):
+    """비공개 여부는 줄의 출처·수가 무엇이든 VIEW 가 답한 그대로다"""
+    db.add(Apartment(id="A1", name="단지", region="대구", complex_key="CK", unsold_source=source, unsold=unsold))
+    db.commit()
+    add_bundle(db, "CK", ["A1"], source="govlist", hidden=hidden)
+    assert client.get("/api/mb/apartments/A1").json()["unsold_hidden"] is hidden
 
 
 # ── 지역별 미분양 목록 ──────────────────────────────────────
@@ -56,7 +59,7 @@ def test_is_unsold_hidden(source, unsold, expected):
 
 def test_unsold_by_region_includes_hidden_in_list_and_total(db):
     """비공개 단지도 목록·전체 수에 들어가고, 다른 출처의 빈 값·0 은 여전히 빠진다"""
-    _add(db, "N1", "숫자단지", unsold=10, unsold_source="kosis")
+    _add(db, "N1", "숫자단지", unsold=10, unsold_source="applyhome")
     _hidden(db, "H1", "비공개단지")
     _add(db, "K0", "콘시스빈값", unsold=None, unsold_source="kosis")
     _add(db, "Z0", "영단지", unsold=0, unsold_source="govlist")
@@ -70,8 +73,8 @@ def test_unsold_by_region_includes_hidden_in_list_and_total(db):
 def test_unsold_by_region_hidden_sorted_after_numbers(db, sort_by):
     """어느 정렬이든 비공개 단지는 숫자 있는 단지 뒤 — 이름순에서 비공개가 앞 글자여도 뒤"""
     _hidden(db, "H1", "가가비공개")  # 이름순이면 맨 앞이 될 이름
-    _add(db, "N1", "나단지", unsold=5, unsold_rate=10.0, unsold_source="kosis")
-    _add(db, "N2", "다단지", unsold=50, unsold_rate=None, unsold_source="kosis")  # 미분양률 빈 숫자 단지
+    _add(db, "N1", "나단지", unsold=5, unsold_source="applyhome")
+    _add(db, "N2", "다단지", unsold=50, unsold_source="applyhome")
     _hidden(db, "H2", "라비공개")
 
     rows, total = mb_queries.get_unsold_by_region(db, region="대구", sort_by=sort_by)
@@ -83,9 +86,9 @@ def test_unsold_by_region_hidden_sorted_after_numbers(db, sort_by):
 
 def test_unsold_by_region_hidden_last_keeps_number_order(db):
     """비공개를 뒤로 보내도 숫자 단지끼리의 정렬(많은순)은 그대로"""
-    _add(db, "N1", "작은단지", unsold=5, unsold_source="kosis")
+    _add(db, "N1", "작은단지", unsold=5, unsold_source="applyhome")
     _hidden(db, "H1", "비공개단지")
-    _add(db, "N2", "큰단지", unsold=50, unsold_source="kosis")
+    _add(db, "N2", "큰단지", unsold=50, unsold_source="applyhome")
 
     rows, _ = mb_queries.get_unsold_by_region(db, region="대구", sort_by="unsold_desc")
     assert [a.id for a in rows] == ["N2", "N1", "H1"]
@@ -95,7 +98,7 @@ def test_unsold_by_region_hidden_on_last_page(db):
     """페이지를 넘겨도 비공개 단지는 마지막 쪽에 — 첫 쪽은 숫자 단지만"""
     _hidden(db, "H1", "가비공개")
     for i in range(3):
-        _add(db, f"N{i}", f"나단지{i}", unsold=10 + i, unsold_source="kosis")
+        _add(db, f"N{i}", f"나단지{i}", unsold=10 + i, unsold_source="applyhome")
 
     page1, total = mb_queries.get_unsold_by_region(db, region="대구", page=1, page_size=3)
     page2, _ = mb_queries.get_unsold_by_region(db, region="대구", page=2, page_size=3)
@@ -107,7 +110,7 @@ def test_unsold_by_region_hidden_on_last_page(db):
 def test_apartments_page_not_reordered(db):
     """일반 단지 목록(get_apartments_page)은 hidden_last 를 쓰지 않는다 — 이름순 그대로"""
     _hidden(db, "H1", "가가비공개")
-    _add(db, "N1", "나단지", unsold=5, unsold_source="kosis")
+    _add(db, "N1", "나단지", unsold=5, unsold_source="applyhome")
 
     rows, _ = mb_queries.get_apartments_page(db, region="대구", sort_by="name_asc")
     assert [a.id for a in rows] == ["H1", "N1"]
@@ -145,7 +148,7 @@ def test_detail_response_other_source_defaults(client, db):
 
 def test_unsold_list_response_carries_hidden(client, db):
     """/api/mb/unsold 목록 응답에도 칸이 실린다"""
-    _add(db, "N1", "숫자단지", unsold=10, unsold_source="kosis")
+    _add(db, "N1", "숫자단지", unsold=10, unsold_source="applyhome")
     _hidden(db, "H1", "비공개단지")
     body = client.get("/api/mb/unsold", params={"region": "대구"}).json()
     assert body["total"] == 2

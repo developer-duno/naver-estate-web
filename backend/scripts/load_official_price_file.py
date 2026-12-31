@@ -13,6 +13,7 @@
 운영 순서 (세기만 돌려 숫자를 본 뒤)
     ① 저장 전에 표를 백업한다: pg_dump -t complex_official_prices (코드를 되돌려도 자료는 백업으로만 돌아온다)
     ② 「짝이 바뀐 단지」가 있으면 --apply --delete-uncovered 를 한 번에 돌린다(--apply 만 하면 남의 단지 옛 줄이 섞여 보인다)
+       그 전에 --apply 없이 --delete-uncovered 만 붙여 지울 줄 목록을 본다 — 이번에 못 붙은 단지는 그해 공시가격이 통째로 사라진다
     ③ 저장 뒤 화면 저장본 날짜(frontend/src/lib/server/public-summary.ts 의 DATA_EDITION)를 올려 배포한다
 
 --apply 때: 03:50~04:10(표 정리) 피하기 · 저장하는 동안 맥 `run.sh --update` 금지

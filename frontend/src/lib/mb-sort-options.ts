@@ -9,7 +9,7 @@
 
 /** 아파트 정렬 (미분양 단지·미분양만 탭 공용).
  * price = 분양가 최저 절대값(presale_min_price), pp = 평당가(presale_pp) 정렬
- * (db/mb_query_helpers.py _build_mb_order_clause). 데스크톱 '평당가' 컬럼 헤더는
+ * (db/mb_query_helpers.py _card_sort_key). 데스크톱 '평당가' 컬럼 헤더는
  * sortKey="pp" 짝꿍 (세션 297 — 종전 price mislabel 정정). */
 export const MB_APT_SORT_OPTIONS: { v: string; l: string }[] = [
   { v: "name_asc", l: "단지명순" },

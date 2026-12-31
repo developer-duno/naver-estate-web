@@ -160,3 +160,20 @@ describe("MbApartmentTable — 키워드 0건 '검색어 지우기' (세션 299 
     expect(screen.queryByRole("button", { name: "검색어 지우기" })).not.toBeInTheDocument();
   });
 });
+
+describe("MbApartmentTable — 미분양 수 안내 글 (세션 599)", () => {
+  const NOTE = "미분양 수는 청약홈 공고나 시·도 명단으로 확인된 단지에만 적어요.";
+
+  it("카드와 표보다 먼저 한 번만 나온다", () => {
+    render(<MbApartmentTable apartments={[makeApt({ id: "A", name: "단지A" })]} />);
+    const note = screen.getByText(NOTE);
+    for (const el of [screen.getByTestId("mb-apt-cards"), screen.getByRole("table")]) {
+      expect(note.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("보여 줄 단지가 없으면 안내 글도 없다", () => {
+    render(<MbApartmentTable apartments={[]} />);
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+  });
+});

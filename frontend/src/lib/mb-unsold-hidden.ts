@@ -2,7 +2,7 @@
  * 미분양 수 비공개 표시 글자 (세션 500 — 👤 2026-11-04 결정)
  *
  * 지자체 명단에는 올라 있는데 단지별 미분양 수를 공개하지 않는 단지(2026-09 대구시부터).
- * 판정은 서버 한 곳(`backend/db/mb_query_helpers.py is_unsold_hidden`) — 화면은 응답의
+ * 판정은 서버 한 곳(`backend/db/mb_unsold_view.py`) — 화면은 응답의
  * `unsold_hidden === true` 만 본다. 칸이 없으면(옛 서버) 지금 화면 그대로.
  */
 import type { MbApartment } from "@/types/mibunyang";

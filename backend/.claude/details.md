@@ -20,7 +20,7 @@
 - 같은 Supabase DB 공유 → 기존 `Base`/`SessionLocal`/`get_db()` 그대로 사용
 - `db/mb_models.py`: mibunyang 10개 테이블 ORM (Apartment, UnsoldHistory, MBRegion, MBTrade 등)
 - `db/mb_queries.py`: 읽기 쿼리 + 정렬/검색 헬퍼
-  - `_build_mb_order_clause(sort_by)`: 아파트 동적 정렬 (9개 옵션, nullable 컬럼 NULLS LAST)
+  - `_card_sort_key(sort_by, …)`: 아파트 목록 정렬 (9개 옵션, 빈 값은 맨 뒤 · 파이썬에서 카드로 묶은 뒤)
   - `_build_mb_trade_order_clause(sort_by)`: 실거래 동적 정렬 (5개 옵션, 전 키 NULLS LAST)
   - `_apply_keyword_filter(conditions, keyword)`: 단지명 ILIKE 검색 (%/_ 이스케이프)
 - `routers/mb.py`: `/api/mb/*` 엔드포인트 (인증 없는 공개 API)
@@ -56,8 +56,9 @@ verification_status = "pending"
 ## 미분양 중복 제거
 
 - `extract_base_name()` — 단지명에서 차수 접미사 제거 ("푸르지오(3차)" → "푸르지오")
-- `_deduplicate_apartments()` — (base_name, region, gu) 그룹에서 대표 한 줄만 유지: 실제 자료 출처(청약홈·지자체 명단) 줄 먼저, 그 안에서 마지막 차수
-- `get_apartments_page()` — 목록+total 단일 쿼리 반환 (기존 `get_apartments` + `count_apartments` 통합)
+- 묶음·대표 줄·미분양 수는 미분양아파트 사이트의 VIEW `apartments_flat` 이 정한 값을 읽는다(10분 기억 · 실패하면 마지막 값을 24시간까지) — `db/mb_bundle_units.py`. 줄의 `unsold`·`unsold_source` 로 다시 판정하지 않는다
+- `card_rows()`(`db/mb_unsold_view.py`) — 묶음마다 VIEW 의 `"materialId"` 줄 하나만 카드로. 한 번도 못 읽었으면 `complex_key` 로 묶고 미분양 수는 비운다(`/api/mb/unsold` 는 503)
+- `get_apartments_page()` — 목록+total 반환 (기존 `get_apartments` + `count_apartments` 통합)
 - `apartment_to_dict()` — name 필드에서 차수 접미사 자동 제거
 
 ## 스케줄러 잡 상세 (infra.md 표에서 옮겨 온 원문 — 세션 411)

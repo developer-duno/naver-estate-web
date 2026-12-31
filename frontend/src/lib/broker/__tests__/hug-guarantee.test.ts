@@ -38,15 +38,15 @@ function ok(over: Partial<HugInput> = {}) {
   return r;
 }
 
-describe("상수 — HUG 원문 값(2026-11-17 확인)", () => {
-  it("전세가율 90 · 선순위 60 · 공시 140 · 전환율 6.5% · 상한 수도권 7억 / 그 외 5억 · 출처 2개(https)", () => {
+describe("상수 — HUG 원문 값(2027-01-01 확인)", () => {
+  it("전세가율 90 · 선순위 60 · 공시 140 · 전환율 6.7% · 상한 수도권 7억 / 그 외 5억 · 출처 2개(https)", () => {
     expect(HUG_JEONSE_RATIO_PCT).toBe(90);
     expect(HUG_SENIOR_CAP_PCT).toBe(60);
     expect(HUG_OFFICIAL_PRICE_PCT).toBe(140);
-    expect(HUG_CONVERSION_RATE_PERMILLE).toBe(65);
+    expect(HUG_CONVERSION_RATE_PERMILLE).toBe(67);
     expect(HUG_DEPOSIT_CAP_WON).toEqual({ capital: 700_000_000, other: 500_000_000 });
     expect(HUG_SOURCES).toHaveLength(2);
-    expect(HUG_SOURCES[1].url).toContain("articleId=37801");
+    expect(HUG_SOURCES[1].url).toContain("articleId=38831");
     for (const s of HUG_SOURCES) expect(s.url.startsWith("https://")).toBe(true);
   });
 });
@@ -98,9 +98,9 @@ describe("H4 조건 ① 보증금 + 선순위 ≤ 주택가격 × 90%(실제 보
     expect(over.depositFits).toBe(false);
     expect(over.depositWon - over.limitWon).toBe(18_000_000);
   });
-  it("월세가 있어도 조건 ① 은 실제 보증금으로 본다(환산 보증금 1억 7,230만 원대여도 8,000만 으로 판정)", () => {
+  it("월세가 있어도 조건 ① 은 실제 보증금으로 본다(환산 보증금 1억 6,955만 원대여도 8,000만 으로 판정)", () => {
     const r = ok({ depositWon: 80_000_000, monthlyRentWon: 500_000 });
-    expect(r.convertedDepositWon).toBe(172_307_692);
+    expect(r.convertedDepositWon).toBe(169_552_238);
     expect(r.depositFits).toBe(true);
   });
 });
@@ -120,16 +120,16 @@ describe("H5 조건 ② 선순위 ≤ 주택가격 × 60% · 비율 0.1 단위 �
   });
 });
 
-describe("H6 조건 ③ 보증금 상한(월세는 전월세전환율 6.5% 로 환산)", () => {
-  it("그 외 지역 · 보증금 4억 · 월세 60만 → 환산 510,769,231(넘음이라 올림) / 같은 값 수도권 → 510,769,230 이하", () => {
+describe("H6 조건 ③ 보증금 상한(월세는 전월세전환율 6.7% 로 환산)", () => {
+  it("그 외 지역 · 보증금 4억 · 월세 60만 → 환산 507,462,687(넘음이라 올림) / 같은 값 수도권 → 507,462,686 이하", () => {
     const other = ok({ region: "other", priceWon: 1_000_000_000, depositWon: 400_000_000, monthlyRentWon: 600_000 });
-    expect(other.convertedDepositWon).toBe(510_769_231);
+    expect(other.convertedDepositWon).toBe(507_462_687);
     expect(other.depositCapWon).toBe(500_000_000);
     expect(other.capFits).toBe(false);
     const capital = ok({ region: "capital", priceWon: 1_000_000_000, depositWon: 400_000_000, monthlyRentWon: 600_000 });
     expect(capital.depositCapWon).toBe(700_000_000);
     expect(capital.capFits).toBe(true);
-    expect(capital.convertedDepositWon).toBe(510_769_230);
+    expect(capital.convertedDepositWon).toBe(507_462_686);
   });
   it("수도권 보증금 정확히 7억 → 이하 · 700,000,001 → 넘음 · 월세 0 이면 환산값 없음", () => {
     const eq = ok({ priceWon: 2_000_000_000, depositWon: 700_000_000 });
@@ -137,16 +137,16 @@ describe("H6 조건 ③ 보증금 상한(월세는 전월세전환율 6.5% 로 �
     expect(eq.convertedDepositWon).toBeNull();
     expect(ok({ priceWon: 2_000_000_000, depositWon: 700_000_001 }).capFits).toBe(false);
   });
-  it("상한을 아주 조금 넘으면 환산 보증금은 올림 — 그 외 지역 · 보증금 499,999,816 · 월세 1원 → 500,000,001(넘음)", () => {
-    // 환산 = 499,999,816 + 12 ÷ 0.065 = 500,000,000.61… → 내림이면 「5억 원」인데 넘음으로 보인다(세션 521 검사관 재현)
-    const r = ok({ region: "other", priceWon: 2_000_000_000, depositWon: 499_999_816, monthlyRentWon: 1 });
+  it("상한을 아주 조금 넘으면 환산 보증금은 올림 — 그 외 지역 · 보증금 499,999,821 · 월세 1원 → 500,000,001(넘음)", () => {
+    // 환산 = 499,999,821 + 12 ÷ 0.067 = 500,000,000.10… → 내림이면 「5억 원」인데 넘음으로 보인다(세션 521 검사관 재현)
+    const r = ok({ region: "other", priceWon: 2_000_000_000, depositWon: 499_999_821, monthlyRentWon: 1 });
     expect(r.capFits).toBe(false);
     expect(r.convertedDepositWon).toBe(500_000_001);
     expect(r.convertedDepositWon!).toBeGreaterThan(r.depositCapWon);
   });
-  it("상한 안이면 환산 보증금은 내림 그대로 — 그 외 지역 · 보증금 499,999,815 · 월세 1원 → 499,999,999", () => {
-    // 499,999,815 + 184.61… = 499,999,999.61… → 이하이므로 버림
-    const r = ok({ region: "other", priceWon: 2_000_000_000, depositWon: 499_999_815, monthlyRentWon: 1 });
+  it("상한 안이면 환산 보증금은 내림 그대로 — 그 외 지역 · 보증금 499,999,820 · 월세 1원 → 499,999,999", () => {
+    // 499,999,820 + 179.10… = 499,999,999.10… → 이하이므로 버림
+    const r = ok({ region: "other", priceWon: 2_000_000_000, depositWon: 499_999_820, monthlyRentWon: 1 });
     expect(r.capFits).toBe(true);
     expect(r.convertedDepositWon).toBe(499_999_999);
   });
@@ -199,7 +199,7 @@ describe("H11 적용 기준 줄 · H12 넣지 않은 조건 · H14 링크 판정
   it("적용 기준 줄 = 상수에서 만든 글자", () => {
     expect(hugBasisLine()).toBe(
       "적용 기준: 전세가율 90% · 선순위채권 60% · 보증금 상한 수도권 7억·그 외 5억 · 공시가격 140% · " +
-        "전월세전환율 6.5%(2026. 7. 1. 신청분부터) · HUG 원문 확인 2026. 11. 17.",
+        "전월세전환율 6.7%(2027. 1. 1. 신청분부터) · HUG 원문 확인 2027. 1. 1.",
     );
     expect(hugBasisLine()).toContain(`전세가율 ${HUG_JEONSE_RATIO_PCT}%`);
   });

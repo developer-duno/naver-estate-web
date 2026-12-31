@@ -138,6 +138,12 @@ describe("check-ad-compliance.scan()", () => {
     expect(TARGETS).toContain("src/lib/broker");
   });
 
+  // 세션 600 — 「자료실」 글(src/lib/library/*.ts)도 화면에 그대로 나간다. 진짜 폴더를 훑어 0건인지까지 본다.
+  it("TARGETS 에 src/lib/library 가 들어 있고 지금 글은 0건", async () => {
+    expect(TARGETS).toContain("src/lib/library");
+    expect(await scan(["src/lib/library"])).toEqual([]);
+  });
+
   it(".ts 파일의 위험 단어도 검출 — 자료 파일(upcoming-dates.ts 꼴)", async () => {
     const dir = join(FIXTURE, "src", "lib", "broker");
     await mkdir(dir, { recursive: true });

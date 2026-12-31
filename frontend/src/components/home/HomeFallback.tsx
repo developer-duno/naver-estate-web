@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { ToolCard } from "@/components/HomeToolCards";
 import HomeSections from "./HomeSections";
 import { HomeSearchBoxStatic } from "./HomeSearchBox";
 
@@ -16,11 +17,11 @@ export const HIDE_FALLBACK_SCRIPT =
   `if(p.get("q")||(p.get("sido")&&p.get("sigungu"))){var e=document.getElementById("${HOME_FALLBACK_ID}");if(e)e.style.display="none";}})();`;
 
 /** 홈 Suspense 대기 화면 — 정적 홈 칸(GET 검색창) + 검색 주소면 숨기는 짧은 스크립트 */
-export default function HomeFallback({ news }: { news?: ReactNode }) {
+export default function HomeFallback({ news, libraryCard }: { news?: ReactNode; libraryCard?: ToolCard }) {
   return (
     <>
       <div id={HOME_FALLBACK_ID}>
-        <HomeSections search={<HomeSearchBoxStatic />} interactive={false} news={news} />
+        <HomeSections search={<HomeSearchBoxStatic />} interactive={false} news={news} libraryCard={libraryCard} />
       </div>
       <script>{HIDE_FALLBACK_SCRIPT}</script>
     </>

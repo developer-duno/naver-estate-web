@@ -67,7 +67,7 @@ export default function FloorBuilding({ name, painted, top, known, floor, empty,
       <Frame name={name}>
         <svg
           viewBox={`0 0 ${WIDTH} ${height}`} className="block w-full" role="img" data-testid="consumer-building"
-          aria-label={`${known ? `최고 ${top}층까지 쌓은 건물 그림.` : `${top}층까지 그린 건물 그림. 최고층은 알 수 없어요.`} 최근 2년 중개 거래가 있는 층 ${prices.size}곳. 층과 가격은 아래 표에 있어요.`}
+          aria-label={`${known ? `최고 ${top}층까지 쌓은 건물 그림.` : `${top}층까지 그린 건물 그림. 최고층은 알 수 없어요.`} 최근 2년 중개 거래가 있는 층 ${prices.size}개. 층과 가격은 아래 표에 있어요.`}
         >
           <path d={plate(stage, 1.32, 0)} fill="#d3dbe7" />
           <path d={plate(stage, 1.12, 0)} fill="#bcc7d7" />
@@ -112,16 +112,16 @@ export default function FloorBuilding({ name, painted, top, known, floor, empty,
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5">
-              <i aria-hidden="true" className="h-[11px] w-3.5 rounded-xs" style={{ background: SINGLE_CSS }} />거래 있음
+              <i aria-hidden="true" className="h-[11px] w-3.5 rounded-xs" style={{ background: SINGLE_CSS }} />중개 거래 있음
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <i aria-hidden="true" className="h-[11px] w-3.5 rounded-xs" style={{ background: BLANK_CSS }} />거래 없음
+            <i aria-hidden="true" className="h-[11px] w-3.5 rounded-xs" style={{ background: BLANK_CSS }} />중개 거래 없음
           </span>
         </p>
         <p>건물 모양은 실제가 아니에요. 단지의 모든 동을 한 채로 모아 층만 쌓아 그렸어요.</p>
-        {!known && <p>이 단지의 최고층을 알 수 없어, 거래된 가장 높은 층({top}층)까지만 그렸어요. 이 위로 더 있을 수 있어요.</p>}
-        {max > min && <p>판 때가 달라 층보다 날짜 때문에 값이 다를 수 있어요.</p>}
+        {!known && <p>이 단지의 최고층을 알 수 없어, 거래된 가장 높은 층({top}층)까지만 그렸어요. 이 위로 층이 더 있을 수 있어요.</p>}
+        {max > min && <p>거래한 날짜가 달라, 값 차이는 층보다 날짜 때문일 수 있어요.</p>}
       </div>
     </>
   );

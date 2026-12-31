@@ -59,6 +59,7 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
   const keep = new Set([...here, ...list.filter((t) => t.floor !== floor && nearRow(t))].slice(0, Math.max(TRADES_PREVIEW, here.length)));
   const short = floor != null ? list.filter((t) => keep.has(t)) : list.slice(0, TRADES_PREVIEW);
   const rows = expanded ? list : short;
+  const more = short.length < list.length;
   const below = list.filter((t) => t.floor != null && t.floor < 1).length;
   const near = floor != null ? nearText(paintedTrades(list), floor, top) : null;
   const split = waiting || floor != null;
@@ -69,7 +70,7 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
       {floor != null && (
         <>
           <FloorPicker label={label} floor={floor} top={top} onPick={setPicked} />
-          {picked == null && <p className="no-print break-keep text-xs text-brand-muted">층을 누르거나 숫자를 바꾸면 그 층과 가까운 층 거래를 보여 드려요.</p>}
+          {picked == null && <p className="no-print break-keep text-xs text-brand-muted">그림의 층을 누르거나 층 번호를 바꾸면 그 층과 가까운 층 거래를 보여 드려요.</p>}
         </>
       )}
       {(split || rows.length > 0) && (
@@ -91,9 +92,9 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
               </div>
               <div className="text-[13px] text-brand-navy xl:col-start-2" data-testid="consumer-floor-here">
                 <b className="block text-[15px]">{floor}층 거래 {here.length ? `${here.length}건` : "없음"}</b>
-                {here.length === 0 && <p>최근 2년 동안 이 층의 {area}㎡ 거래가 없어요.</p>}
+                {here.length === 0 && <p>최근 2년 동안 이 층의 전용 {area}㎡ 거래가 없어요.</p>}
                 {here.slice(0, HERE_PREVIEW).map((t, i) => (
-                  <p key={i}>{dateDot(t.date) ?? "날짜 미상"} · {formatKoreanPrice(t.price)}{t.direct && " · 직거래(색·범위에서 뺌)"}</p>
+                  <p key={i}>{dateDot(t.date) ?? "날짜 미상"} · {formatKoreanPrice(t.price)}{t.direct && " · 직거래(색·가격 범위 제외)"}</p>
                 ))}
                 {here.length > HERE_PREVIEW && <p>외 {here.length - HERE_PREVIEW}건은 아래 표에 있어요.</p>}
               </div>
@@ -101,9 +102,9 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
           )}
           {rows.length > 0 && <div className="xl:col-start-2"><TradeTable id={tableId} rows={rows} isNearRow={floor != null ? nearRow : undefined} /></div>}
           {floor != null && below > 0 && (
-            <p className="text-xs text-brand-muted xl:col-span-full xl:row-start-6 xl:mb-0 xl:mt-3">지하층 거래 {below}건은 그림에 없고 표에만 있어요.</p>
+            <p className="text-xs text-brand-muted xl:col-span-full xl:row-start-6 xl:mb-0 xl:mt-3">지하층 거래 {below}건은 {!expanded && more ? "그림에 없어요. 「모두 보기」를 누르면 표에 나와요." : "그림에 없고 표에만 있어요."}</p>
           )}
-          {short.length < list.length && (
+          {more && (
             <button
               type="button"
               aria-expanded={expanded}
@@ -112,7 +113,7 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
               className="no-print flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-line text-sm font-bold text-brand-navy hover:bg-brand-bg xl:col-start-2"
               data-testid="consumer-trades-toggle"
             >
-              {expanded ? (floor != null ? "가까운 층만 보기 ▴" : "접기 ▴") : `${list.length}건 모두 보기 ▾`}
+              {expanded ? "접기 ▴" : `${list.some((t) => t.direct) ? "직거래 포함 " : ""}${list.length}건 모두 보기 ▾`}
             </button>
           )}
         </div>

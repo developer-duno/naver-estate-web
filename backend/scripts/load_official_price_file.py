@@ -8,9 +8,14 @@
     python scripts/load_official_price_file.py <csv> --apply                     # 저장
     python scripts/load_official_price_file.py <csv> [--apply] --delete-uncovered  # 파일로 안 덮이는 그해 옛 줄 목록(--apply 면 지움)
     옵션: --year 2026 (KNOWN_FILES 의 해 · 기본 = 가장 새 해)
-끝 코드: 0 = 됨 · 1 = 파일이 다르거나 저장 실패(전부 되돌림) · 3 = 짝 단지가 지금의 95% 미만이라 안 씀
+끝 코드: 0 = 됨 · 1 = 파일이 다르거나 저장 실패(전부 되돌림) · 3 = 지금 표의 단지 가운데 이번에도 붙은 단지가 95% 미만이라 안 씀
 
---apply 전에: 표 덤프(pg_dump -t complex_official_prices) · 03:50~04:10(표 정리) 피하기 · 저장하는 동안 맥 `run.sh --update` 금지
+운영 순서 (세기만 돌려 숫자를 본 뒤)
+    ① 저장 전에 표를 백업한다: pg_dump -t complex_official_prices (코드를 되돌려도 자료는 백업으로만 돌아온다)
+    ② 「짝이 바뀐 단지」가 있으면 --apply --delete-uncovered 를 한 번에 돌린다(--apply 만 하면 남의 단지 옛 줄이 섞여 보인다)
+    ③ 저장 뒤 화면 저장본 날짜(frontend/src/lib/server/public-summary.ts 의 DATA_EDITION)를 올려 배포한다
+
+--apply 때: 03:50~04:10(표 정리) 피하기 · 저장하는 동안 맥 `run.sh --update` 금지
 (맥 서버는 켜질 때 5분 넘게 running 인 일을 취소로 적는다).
 
 짝짓기는 service_official_price 의 함수를 그대로 부른다 — 이름 1차 → 이름 2차 → 저장 번호.
@@ -25,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-MIN_KEEP_RATIO = 0.95   # 짝 단지가 지금 저장된 단지의 이 비율보다 적으면 쓰지 않는다
+MIN_KEEP_RATIO = 0.95   # 지금 저장된 단지 가운데 이번에도 붙은 단지가 이 비율보다 적으면 쓰지 않는다
 CHUNK = 500             # 한 문장에 담는 줄 수 — 한 줄씩이면 14만 번 왕복한다
 CONFLICT_KEY = ["complex_no", "stdr_year", "prvuse_ar"]
 
@@ -171,9 +176,29 @@ def _save(db, spec, new_rows: dict, picked: dict, delete_ids: list[int]) -> None
                 ComplexOfficialPrice.id.in_(delete_ids[start:start + CHUNK])
             ).delete(synchronize_session=False)
         _complete_job(db, job, len(picked), 0)
-    except BaseException as exc:  # Ctrl+C 로 멈춰도 일감 줄이 running 으로 남지 않게
-        _fail_job(db, job, f"정부 공시가격 파일을 저장하다 멈춤 — 전부 되돌림 ({type(exc).__name__})")
+    except BaseException:  # Ctrl+C 로 멈춰도 일감 줄이 running 으로 남지 않게
+        # 이 글은 관리자 화면·알림에 그대로 나온다 — 영어 오류 이름을 붙이면 「처음 보는 문제」로 바뀐다(이름은 main 이 stderr 에).
+        _fail_job(db, job, "정부 공시가격 파일을 저장하다 멈춤 — 전부 되돌림")
         raise
+
+
+def _changed_links(picked: dict, old_rows: dict, stored_codes: dict[str, str]) -> list[tuple[str, str, str, list]]:
+    """저장된 정부 단지 번호와 이번 번호가 다른 단지 — [(단지번호, 옛 번호, 새 번호, 옛 번호로 적힌 그해 줄)].
+
+    그해 줄에 적힌 번호를 먼저 본다 — stored_codes 는 번호가 섞인 단지(지우기 없이 저장한 뒤)를 뺀다.
+    """
+    by_complex: dict[str, list] = defaultdict(list)
+    for (complex_no, _), row in old_rows.items():
+        if (row.aphus_code or "").strip():
+            by_complex[complex_no].append(row)
+    changed = []
+    for complex_no, (code, _) in sorted(picked.items()):
+        rows = by_complex[complex_no]
+        old = {row.aphus_code.strip() for row in rows} or {stored_codes.get(complex_no, code)}
+        if old - {code}:
+            changed.append((complex_no, "·".join(sorted(old - {code})), code,
+                            [row for row in rows if row.aphus_code.strip() != code]))
+    return changed
 
 
 def run(db, spec, groups: dict, *, apply: bool, delete_uncovered: bool) -> int:
@@ -192,6 +217,7 @@ def run(db, spec, groups: dict, *, apply: bool, delete_uncovered: bool) -> int:
         (row.complex_no, row.prvuse_ar): row
         for row in db.query(
             Price.id, Price.complex_no, Price.prvuse_ar, Price.price_median, Price.ho_count,
+            Price.aphus_code,
         ).filter(Price.stdr_year == spec.year)
     }
 
@@ -222,13 +248,22 @@ def run(db, spec, groups: dict, *, apply: bool, delete_uncovered: bool) -> int:
           f" · 호수만 다른 줄 "
           f"{sum(new_rows[k][0] == old_rows[k].price_median and new_rows[k][1] != old_rows[k].ho_count for k in both):,}"
           f" · 새 줄 {len(new_rows.keys() - old_rows.keys()):,} · 파일로 안 덮이는 옛 줄 {len(uncovered):,}")
+    changed = _changed_links(picked, old_rows, stored_codes)
+    print(f"짝이 바뀐 단지 {len(changed):,}")
+    for complex_no, old_code, new_code, rows in changed:
+        print(f"  짝 바뀜: {complex_no} {names[complex_no]} · {old_code} → {new_code} · {spec.year}년 옛 줄 {len(rows):,}")
+    leftover = sum((row.complex_no, row.prvuse_ar) not in new_rows for *_, rows in changed for row in rows)
+    if leftover:
+        print(f"  이 단지들의 옛 줄 {leftover:,}개는 --delete-uncovered 없이는 남아 남의 단지 값이 섞여 보입니다.")
     if delete_uncovered:
         for row in uncovered:
             print(f"  안 덮임: {row.complex_no} {names.get(row.complex_no, '(대상 밖)')} "
                   f"{row.prvuse_ar}㎡ {row.price_median:,}원")
 
-    if not picked or len(picked) < len(stored_complexes) * MIN_KEEP_RATIO:
-        print(f"멈춤 — 짝 단지가 지금 저장된 단지의 {MIN_KEEP_RATIO:.0%} 에 못 미칩니다. 쓰지 않았습니다.")
+    kept = len(picked.keys() & stored_complexes)   # 짝 수만 세면 다른 단지로 싹 바뀌어도 지나간다
+    if not picked or kept < len(stored_complexes) * MIN_KEEP_RATIO:
+        print(f"멈춤 — 지금 저장된 단지 {len(stored_complexes):,} 가운데 이번에도 붙은 단지가 {kept:,}곳이라 "
+              f"{MIN_KEEP_RATIO:.0%} 에 못 미칩니다. 쓰지 않았습니다.")
         return 3
     if not apply:
         print("세기만 했습니다(쓰기 0). 저장하려면 --apply")
@@ -262,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     except FileCheckError as exc:
         print(f"멈춤 — {exc}")
     except Exception as exc:   # 접속 오류 원문에는 DB 주소가 들어 있을 수 있어 종류 이름만 찍는다
-        print(f"멈춤 — {type(exc).__name__}")
+        print(f"멈춤 — {type(exc).__name__}", file=sys.stderr)
     return 1
 
 
@@ -270,6 +305,7 @@ if __name__ == "__main__":
     from dotenv import load_dotenv
 
     sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     logging.disable(logging.CRITICAL)   # 저장 실패 때 다른 모듈이 접속 오류 원문을 로그로 찍지 않게
     load_dotenv(Path(__file__).resolve().parent.parent / ".env")
     sys.exit(main())

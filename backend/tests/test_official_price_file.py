@@ -187,6 +187,14 @@ def test_stored_code_is_searched_nationwide(db, tmp_path):
     assert _picked(db, tmp_path, _hos(_OTHER_DONG, "7", "옛이름", 10)) == {"100": "7"}
 
 
+def test_myeon_complex_already_found_is_not_looked_up_again(db, tmp_path):
+    """앞 리에서 붙은 단지는 뒤 리의 같은 이름이 덮지 않는다."""
+    _add_complex(db, "100", "가나", 10, dong=_MYEON)
+    earlier_ri = _MYEON[:8] + "98"
+    assert earlier_ri < _RI
+    assert _picked(db, tmp_path, [*_hos(earlier_ri, "7", "가나", 10), *_hos(_RI, "8", "가나", 10)]) == {"100": "7"}
+
+
 @pytest.mark.parametrize("case", ["세대수 문 밖", "파일에 둘", "이미 가져감"])
 def test_nationwide_search_keeps_the_gates(db, tmp_path, case):
     _add_complex(db, "100", "새이름", 10)
@@ -262,21 +270,116 @@ def test_apply_writes_rows_and_closes_job(db, tmp_path, monkeypatch):
     assert job.completed_at is not None
 
 
-@pytest.mark.parametrize("matched, code", [(18, 3), (19, 0)])
-def test_apply_refuses_below_95_percent(db, tmp_path, matched, code):
-    """저장된 20단지 가운데 19곳(95%)이면 쓰고 18곳(90%)이면 안 쓴다."""
+def _name(i: int) -> str:
+    return f"시험단지{chr(ord('가') + i * 28)}"
+
+
+@pytest.mark.parametrize("stored, matched, code", [
+    (20, 18, 3), (20, 19, 0),
+    (79, 75, 3), (80, 76, 0),   # 94.9% · 95.0% — 문 바로 양옆
+])
+def test_apply_refuses_below_95_percent(db, tmp_path, stored, matched, code):
+    """저장된 단지 가운데 95% 이상이 이번에도 붙으면 쓰고, 그보다 적으면 안 쓴다."""
     lines = []
-    for i in range(20):
-        name = f"시험단지{chr(ord('가') + i * 28)}"
-        _add_complex(db, str(100 + i), name, 5)
+    for i in range(stored):
+        _add_complex(db, str(100 + i), _name(i), 5)
         _add_stored(db, str(100 + i), code=str(i))
         if i < matched:
-            lines += _hos(_DONG, str(i), name, 5)
+            lines += _hos(_DONG, str(i), _name(i), 5)
     before = _stored(db)
     assert _run(db, tmp_path, lines, apply=True) == code
     changed = sum(before[key] != value for key, value in _stored(db).items())
     assert changed == (0 if code else matched)
     assert db.query(CrawlJob).count() == (0 if code else 1)
+
+
+def test_95_percent_counts_complexes_stored_for_other_years(db, tmp_path):
+    """바탕은 표 전체의 단지다 — 새 해 파일에는 그해 줄이 아직 없어, 그해만 세면 문이 사라진다.
+
+    2026년 줄이 든 6단지는 다 붙고 2025년 줄만 든 4단지는 하나도 안 붙는다 → 6/10.
+    """
+    lines = []
+    for i in range(10):
+        _add_complex(db, str(100 + i), _name(i), 5)
+        _add_stored(db, str(100 + i), code=str(i), year="2026" if i < 6 else "2025")
+        if i < 6:
+            lines += _hos(_DONG, str(i), _name(i), 5)
+    before = _stored(db)
+    assert _run(db, tmp_path, lines, apply=True) == 3
+    assert _stored(db) == before
+
+
+def test_same_number_of_other_complexes_does_not_pass(db, tmp_path, capsys):
+    """짝 수가 같아도 지금 표의 단지와 하나도 안 겹치면 안 쓰고 안 지운다."""
+    lines = []
+    for i in range(5):
+        _add_complex(db, str(100 + i), _name(i), 5)
+        _add_stored(db, str(100 + i), code=str(i))
+        _add_complex(db, str(200 + i), _name(50 + i), 5)
+        lines += _hos(_DONG, str(50 + i), _name(50 + i), 5)
+    before = _stored(db)
+    assert _run(db, tmp_path, lines, apply=True, delete_uncovered=True) == 3
+    assert _stored(db) == before
+    assert db.query(CrawlJob).count() == 0
+    out = capsys.readouterr().out
+    assert "짝 단지 5 " in out and "지금 저장된 단지 5 가운데 이번에도 붙은 단지가 0곳" in out
+
+
+@pytest.mark.parametrize("name, code", [("가나", 0), ("다라", 3)])
+def test_empty_table_needs_at_least_one_match(db, tmp_path, name, code):
+    _add_complex(db, "100", "가나", 5)
+    assert _run(db, tmp_path, _hos(_DONG, "7", name, 5), apply=True) == code
+    assert len(_stored(db)) == (0 if code else 1)
+
+
+def _codes(db) -> dict:
+    db.expire_all()
+    return {str(r.prvuse_ar): (r.aphus_code, r.aphus_nm) for r in db.query(ComplexOfficialPrice).filter_by(complex_no="100")}
+
+
+def test_changed_link_is_listed_and_overwritten(db, tmp_path, capsys):
+    """저장된 정부 단지 번호(55)와 이번 번호(7)가 다른 단지 — 목록에 찍히고, 덮은 줄의 번호·이름도 새것이 된다.
+
+    옛 줄 3개 가운데 하나(84.99)만 덮인다. 짝이 그대로인 단지(200)는 목록에 없다.
+    """
+    _add_complex(db, "100", "스테이", 5)
+    _add_complex(db, "200", "다라", 4)
+    for area in ("84.99", "33.33", "44.44"):
+        _add_stored(db, "100", area=area, code="55")
+    _add_stored(db, "200", code="8")
+    lines = [*_hos(_DONG, "7", "스테이", 5), *_hos(_DONG, "8", "다라", 4)]
+    old, new = ("55", "옛 이름"), ("7", "스테이")
+    listed = "짝 바뀜: 100 스테이 · 55 → 7 · 2026년 옛 줄 {}"
+    warning = "옛 줄 2개는 --delete-uncovered 없이는 남아"
+
+    assert _run(db, tmp_path, lines) == 0                      # 세기만
+    out = capsys.readouterr().out
+    assert "짝이 바뀐 단지 1\n" in out and listed.format(3) in out and warning in out
+    assert "짝 바뀜: 200" not in out
+    assert _codes(db) == {"84.99": old, "33.33": old, "44.44": old}
+
+    assert _run(db, tmp_path, lines, apply=True) == 0          # 지우기 없이 저장 — 섞인다
+    out = capsys.readouterr().out
+    assert listed.format(3) in out and warning in out
+    assert _codes(db) == {"84.99": new, "33.33": old, "44.44": old}
+
+    assert _run(db, tmp_path, lines, apply=True, delete_uncovered=True) == 0   # 번호가 섞인 채여도 다시 찍힌다
+    assert listed.format(2) in capsys.readouterr().out
+    assert _codes(db) == {"84.99": new}
+
+    assert _run(db, tmp_path, lines) == 0
+    out = capsys.readouterr().out
+    assert "짝이 바뀐 단지 0\n" in out and "없이는 남아" not in out
+
+
+def test_changed_link_from_last_year_is_listed(db, tmp_path, capsys):
+    """새 해 파일이라 그해 줄이 없어도 지난해 번호와 견준다."""
+    _add_complex(db, "100", "스테이", 5)
+    _add_stored(db, "100", code="55", year="2025")
+    assert _run(db, tmp_path, _hos(_DONG, "7", "스테이", 5)) == 0
+    out = capsys.readouterr().out
+    assert "짝 바뀜: 100 스테이 · 55 → 7 · 2026년 옛 줄 0" in out
+    assert "없이는 남아" not in out
 
 
 @pytest.mark.parametrize("apply, delete, deleted", [
@@ -311,7 +414,12 @@ def _break_second_chunk(monkeypatch, error):
 
 
 def test_failure_rolls_back_closes_job_and_hides_address(db, tmp_path, monkeypatch, capsys):
-    """저장 도중 오류 — 앞 묶음까지 되돌리고 일감 줄은 실패로, 화면·기록에는 오류 종류 이름만."""
+    """저장 도중 오류 — 앞 묶음까지 되돌리고 일감 줄은 실패로. 오류 종류 이름은 터미널(stderr)에만.
+
+    일감 줄의 글은 관리자 화면에 우리말 그대로 나와야 한다(영어가 섞이면 「처음 보는 문제」로 바뀐다).
+    """
+    from crawler.plain_words import explain_stored_error
+
     path, spec = _write(tmp_path, _two_complexes_three_rows(db))
     monkeypatch.setitem(opf.KNOWN_FILES, "2026", spec)
     _break_second_chunk(monkeypatch, RuntimeError("postgresql://user:pw@db.example.com/x"))
@@ -322,7 +430,10 @@ def test_failure_rolls_back_closes_job_and_hides_address(db, tmp_path, monkeypat
     assert job.status == "failed" and job.completed_at is not None
     captured = capsys.readouterr()
     text = captured.out + captured.err + job.error_message
-    assert "RuntimeError" in text
+    assert "RuntimeError" in captured.err
+    assert "RuntimeError" not in captured.out
+    assert job.error_message == "정부 공시가격 파일을 저장하다 멈춤 — 전부 되돌림"
+    assert explain_stored_error(job.error_message) == job.error_message
     assert "postgresql" not in text and "db.example.com" not in text
 
 

@@ -61,6 +61,25 @@ describe("PresaleSection 분양가 한 칸 (세션 602 — 미분양아파트와
     expect(rowOf("분양가")).toEqual(["7억 2,300만", "2026. 8. 10. 기준"]);
   });
 
+  it("면적이 0 이면 '전용 0㎡' 라고 적지 않고 면적만 뺀다", () => {
+    render(<PresaleSection apartment={makeApartment({ prices: [makePrice({ area: 0, recorded_at: "2026-08-10" })] })} />);
+    expect(rowOf("분양가")).toEqual(["7억 2,000만", "2026. 8. 10. 기준"]);
+  });
+
+  it("가장 새 줄의 가격이 비어 있으면 옛 줄로 넘어가지 않고 '-' 만 보인다 (미분양 VIEW 와 같게)", () => {
+    render(
+      <PresaleSection
+        apartment={makeApartment({
+          prices: [
+            makePrice({ id: 1, price: 82100, recorded_at: "2026-03-14" }),
+            makePrice({ id: 2, price: undefined, recorded_at: "2026-03-20" }),
+          ],
+        })}
+      />,
+    );
+    expect(rowOf("분양가")).toEqual(["-"]);
+  });
+
   it("가격 줄이 하나도 없으면 다른 칸처럼 '-' 만 보인다", () => {
     render(<PresaleSection apartment={makeApartment({ prices: [] })} />);
     expect(screen.queryByRole("table")).not.toBeInTheDocument();

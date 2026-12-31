@@ -294,16 +294,33 @@ describe("미분양 비교 — 낼 미분양 수가 없는 단지", () => {
     );
   }
 
-  it("한 곳만 수가 있으면 그 줄은 남고 없는 칸은 빈칸, 추이 그래프도 남는다", async () => {
+  it("한 곳만 수가 있으면 그 줄은 남고 없는 칸은 표·카드 모두 '-', 추이 그래프도 남는다", async () => {
     setup(["A1"]);
     const { container } = renderPage("ids=A1,A2");
     expect(await screen.findByTestId("mb-compare-unsold-chart-stub")).toBeInTheDocument();
     const row = Array.from(container.querySelectorAll("tr")).find((tr) => tr.firstElementChild?.textContent === "미분양");
-    expect(Array.from(row?.children ?? []).map((td) => td.textContent)).toEqual(["미분양", "10추가 모집", ""]);
-    // 휴대폰 카드도 같은 규칙
+    expect(Array.from(row?.children ?? []).map((td) => td.textContent)).toEqual(["미분양", "10추가 모집", "-"]);
+    expect(row?.children[2].className).toBe(row?.children[1].className);
+    // 휴대폰 카드도 같은 규칙(👤 2026-12-31 U7)
     const values = screen.getAllByText("미분양", { selector: "dt" }).map((dt) => dt.nextElementSibling?.textContent);
-    expect(values).toEqual(["10추가 모집", ""]);
+    expect(values).toEqual(["10추가 모집", "-"]);
     expect(screen.queryByText("미분양률(%)")).not.toBeInTheDocument();
+  });
+
+  it("비공개 단지는 표·카드 모두 지금처럼 '-'", async () => {
+    vi.mocked(api.getMbApartmentDetail).mockImplementation((id: string) =>
+      Promise.resolve(
+        id === "A1"
+          ? { ...makeApt(id, `단지${id}`), unsold: null, unsold_hidden: true }
+          : { ...makeApt(id, `단지${id}`), unsold: null },
+      ),
+    );
+    const { container } = renderPage("ids=A1,A2");
+    await screen.findAllByText("단지A2");
+    const row = Array.from(container.querySelectorAll("tr")).find((tr) => tr.firstElementChild?.textContent === "미분양");
+    expect(Array.from(row?.children ?? []).map((td) => td.textContent)).toEqual(["미분양", "-", "-"]);
+    const values = screen.getAllByText("미분양", { selector: "dt" }).map((dt) => dt.nextElementSibling?.textContent);
+    expect(values).toEqual(["-", "-"]);
   });
 
   it("모두 없으면 표·카드의 미분양 줄과 추이 칸이 없다", async () => {

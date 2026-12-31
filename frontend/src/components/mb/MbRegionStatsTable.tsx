@@ -127,8 +127,8 @@ export default function MbRegionStatsTable({ regions }: Props) {
               <td className="px-3 py-2 text-gray-600">{r.gu ?? r.region}</td>
               <td className="px-3 py-2 text-right">{r.population?.toLocaleString() ?? "-"}</td>
               <td className="px-3 py-2 text-right hidden sm:table-cell">{r.households?.toLocaleString() ?? "-"}</td>
-              <td className="px-3 py-2 text-right font-medium text-red-600">
-                {r.regional_unsold?.toLocaleString()}
+              <td className={`px-3 py-2 text-right ${r.regional_unsold != null ? "font-medium text-red-600" : ""}`}>
+                {r.regional_unsold?.toLocaleString() ?? "-"}
               </td>
               <td className="px-3 py-2 text-right">
                 {r.pop_growth != null ? `${r.pop_growth > 0 ? "+" : ""}${r.pop_growth.toFixed(2)}%` : "-"}

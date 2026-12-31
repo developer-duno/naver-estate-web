@@ -323,7 +323,7 @@ function CompareContent() {
                 </td>
                 {apartments.map((apt) => (
                   <td key={apt.id} className="px-4 py-2 text-center text-gray-600">
-                    {compareCellText(row, apt)}
+                    {compareCellText(row, apt) || "-"}
                     {row.unsold && <MbUnsoldNote apartment={apt} />}
                   </td>
                 ))}
@@ -348,7 +348,7 @@ function CompareContent() {
                 <Fragment key={ri}>
                   <dt className="text-gray-500 text-xs">{row.label}</dt>
                   <dd className="text-gray-800">
-                    {compareCellText(row, apt)}
+                    {compareCellText(row, apt) || "-"}
                     {row.unsold && <MbUnsoldNote apartment={apt} />}
                   </dd>
                 </Fragment>

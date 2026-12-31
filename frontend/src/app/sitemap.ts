@@ -34,6 +34,7 @@ import { fetchNews } from "@/lib/server/news";
  *   /tools/transfer-tax(2027년 시행 소득세법 반영) = 2026-12-27.
  *   /tools/property-tax(2027년 종합부동산세 안내 상자) = 2026-12-27.
  * 세션 583: /help(지금 있는 화면만으로 새로 씀) · /terms(제2·4조 매물 자료) · /broker(중개사 인증 카드 뺌) · /tools/area-converter(평을 같은 값으로 세는 화면 이름) = 2026-12-27.
+ * 세션 600: /help(「최근 거래」 상자에 층을 쌓은 건물) = 2027-01-01.
  * 세션 600: /library(자료실)와 열린 번호 = lib/library/registry.ts 의 lastmod(이 표에 두지 않는다 · 닫혀 있으면 줄 자체가 없다).
  * /news 는 newsLastModified(), /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
@@ -49,7 +50,7 @@ const STATIC_PAGE_LASTMOD = {
   "/tools/transfer-tax": "2026-12-27",
   "/tools/property-tax": "2026-12-27",
   "/tools/area-converter": "2026-12-27",
-  "/help": "2026-12-27",
+  "/help": "2027-01-01",
   "/terms": "2026-12-27",
   "/privacy": "2026-12-27",
 } as const;

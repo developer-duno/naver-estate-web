@@ -23,7 +23,7 @@ import {
 import { queryKeys } from "@/lib/query-keys";
 import { zoneOfCortar } from "@/lib/loan/regulation-codes";
 import BrandCard from "@/components/brand/BrandCard";
-import AboutSection, { hasAboutCard } from "./AboutSection";
+import AboutSection, { hasAboutCard, kaptTopFloor } from "./AboutSection";
 import ConsumerHeader from "./ConsumerHeader";
 import JeonseSection, { hasJeonseCard } from "./JeonseSection";
 import LoanEstimateSection from "./LoanEstimateSection";
@@ -152,11 +152,18 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
       >
         <ConsumerHeader complex={complex} {...header} />
         <PriceRangeSection
+          name={complex.complex_name}
           areaPrices={areaPrices}
+          tradeAreas={seed?.trade_areas}
           selected={area}
           onSelect={setArea}
           twoYear={twoYear}
           twoYearReady={twoYearReady}
+          trades={history?.trades}
+          tradesLoading={historyQuery.isLoading}
+          highFloor={complex.high_floor}
+          kaptTop={kaptTopFloor(kaptQuery.data)}
+          kaptLoading={kaptQuery.isLoading}
           official={officialQuery.data}
           officetel={officetel}
           onRetry={retryOf(officialQuery, historyQuery)}
@@ -180,6 +187,7 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
           ) : (
             <LoanEstimateSection
               areaPrices={areaPrices}
+              tradeAreas={seed?.trade_areas}
               selected={area}
               onSelect={setArea}
               zone={zone}

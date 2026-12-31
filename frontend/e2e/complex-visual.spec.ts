@@ -18,6 +18,7 @@ test.describe("complex detail visual regression", () => {
     await expect(page.getByText("단지 정보를 불러오는 중...")).toHaveCount(0, { timeout: 10_000 });
     await expect(page.getByTestId("consumer-rents")).toBeVisible(); // 전세 신고(단지 정보)
     await expect(page.getByTestId("consumer-range-bar")).toBeVisible(); // 공개 가격 기록
+    await expect(page.getByTestId("consumer-building")).toBeVisible(); // 층을 쌓은 건물(공개 가격 기록의 거래)
     await expect(page.getByTestId("consumer-region-sentence")).toBeVisible(); // 지역 흐름
     await expect(page.getByTestId("consumer-cost-details")).toBeVisible(); // K-apt
     await expect(page.getByTestId("consumer-neighborhood")).toBeVisible(); // 동네

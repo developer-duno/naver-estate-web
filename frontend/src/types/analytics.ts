@@ -194,6 +194,8 @@ export interface PublicPriceHistory {
   months: PublicPriceMonth[];
   two_year: { min: number; max: number; count: number } | null;
   basis: string | null;
+  /** 그 2년의 거래 하나하나(최신순 · 직거래 포함 · 세션 600) — 칸이 없으면 옛 서버 답이라 「거래 없음」으로 읽지 않는다 */
+  trades?: AreaTrade[];
 }
 
 /** 지역 흐름 한 달 (GET /api/complexes/{no}/region-trend, 세션 482) — 부동산원 시군구 통계 */

@@ -9,14 +9,25 @@ type Floor = number | null | undefined;
 /** 우리 단지 기록의 최고층과 이만큼 넘게 다르면 어느 쪽이 맞는지 몰라 층을 비운다 — 실측(12-27) 견줄 수 있는 9,729곳 가운데 5곳(예: 50층과 5층) */
 const FLOOR_GAP = 2;
 
+/** 두 최고층 기록이 어긋나나 — 「최근 거래」 건물 그림의 꼭대기도 같은 판정을 쓴다(세션 600) */
+export const floorsDisagree = (a: Floor, b: Floor): boolean => !!a && !!b && Math.abs(a - b) > FLOOR_GAP;
+
+/**
+ * 믿을 수 있는 K-apt 최고층(없으면 null) — 건물 그림도 같이 쓴다.
+ * 1층은 안 채운 기본값이다: 실측(12-27) 1층이라 적힌 318곳 가운데 277곳이 우리 자료로는 3층 이상, 39곳은 모름 · 100층 넘게 적힌 곳(4곳)도 잘못 적은 값이다
+ */
+export function kaptTopFloor(kapt: Kapt): number | null {
+  const top = kapt?.top_floor;
+  return top && top > 1 && top <= 100 ? top : null;
+}
+
 /** 새 다섯 칸 — 이 가운데 하나라도 있어야 상자를 그린다(복도는 전부터 있던 칸이라 세지 않는다) */
 function basisFacts(kapt: KaptInfo, highFloor: Floor) {
-  const doubtful = !!highFloor && !!kapt.top_floor && Math.abs(kapt.top_floor - highFloor) > FLOOR_GAP;
+  const top = kaptTopFloor(kapt);
   return {
     builder: kaptFact(kapt.builder),
     heat: kaptFact(kapt.heat_type),
-    // 1층은 안 채운 기본값이다 — 실측(12-27) 1층이라 적힌 318곳 가운데 277곳이 우리 자료로는 3층 이상, 39곳은 모름 · 100층 넘게 적힌 곳(4곳)도 잘못 적은 값이다
-    floor: kapt.top_floor && kapt.top_floor > 1 && kapt.top_floor <= 100 && !doubtful ? `${kapt.top_floor}층` : null,
+    floor: top && !floorsDisagree(top, highFloor) ? `${top}층` : null,
     tel: kapt.office_tel?.trim() ? telText(kapt.office_tel) : null,
     road: kapt.road_address?.trim() ? cityRoadAddress(kapt.road_address) : null,
   };

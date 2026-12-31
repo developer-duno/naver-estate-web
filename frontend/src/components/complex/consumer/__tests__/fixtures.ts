@@ -6,6 +6,7 @@
 import type {
   AreaPrice,
   AreaRent,
+  AreaTrade,
   Complex,
   KaptInfo,
   NeighborhoodInfo,
@@ -67,6 +68,25 @@ export function makeRent(overrides: Partial<AreaRent> = {}): AreaRent {
 
 /** 부동산원 시군구 값 — 카드의 지역 줄 재료 */
 export const REGION = { region_name: "다라구", region_jeonse_ratio: 72.4, region_jeonse_period: "2026.11" };
+
+/**
+ * 59㎡ 2년 거래(세션 600) — 서버처럼 최신순·같은 날은 비싼 것부터. 12건 = 중개 11(지하층 1 포함) + 직거래 1.
+ * 그림에 칠하는 거래 10건, 거래 있는 층 8곳(일부러 서로 다른 수) · 12층이 3건
+ */
+export const FLOOR_TRADES: AreaTrade[] = [
+  { price: 17200, date: "2026-07-20", floor: 12, direct: false },
+  { price: 16900, date: "2026-07-20", floor: 5, direct: false },
+  { price: 14000, date: "2026-06-11", floor: 2, direct: true },
+  { price: 18000, date: "2026-05-30", floor: 12, direct: false },
+  { price: 15700, date: "2026-03-02", floor: 9, direct: false },
+  { price: 16000, date: "2026-01-15", floor: 14, direct: false },
+  { price: 14700, date: "2025-12-08", floor: 12, direct: false },
+  { price: 16500, date: "2025-10-10", floor: 10, direct: false },
+  { price: 17000, date: "2025-08-01", floor: 15, direct: false },
+  { price: 16200, date: "2025-06-01", floor: 11, direct: false },
+  { price: 20000, date: "2025-04-01", floor: 20, direct: false },
+  { price: 15000, date: "2025-03-01", floor: -1, direct: false },
+];
 
 export function makeHistory(area = 59): PublicPriceHistory {
   return {

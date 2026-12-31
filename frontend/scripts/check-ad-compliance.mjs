@@ -2,7 +2,7 @@
 /**
  * 광고법 위험 단어 회귀 가드
  *
- * 검사 대상: blog mdx + app/components tsx·ts + lib/broker(TARGETS)
+ * 검사 대상: blog mdx + app/components tsx·ts + lib/broker·lib/library(TARGETS)
  * 검출 시 exit 1 + 위치·라인·문맥 출력
  *
  * 실행: node scripts/check-ad-compliance.mjs
@@ -11,7 +11,8 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 // src/lib/broker = 「중개 실무」(/broker) 화면에 그대로 나가는 손글씨 자료(세션 511 — upcoming-dates.ts 등 .ts 파일)
-export const TARGETS = ["src/app", "src/components", "src/content/blog", "src/lib/broker"];
+// src/lib/library = 「자료실」(/library) 화면에 그대로 나가는 글(세션 600)
+export const TARGETS = ["src/app", "src/components", "src/content/blog", "src/lib/broker", "src/lib/library"];
 
 const RISKY = [
   "1등",

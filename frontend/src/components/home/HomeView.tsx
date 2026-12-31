@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, type ReactNode } from "react";
+import type { ToolCard } from "@/components/HomeToolCards";
 import SearchExperience from "@/components/search/SearchExperience";
 import HomeSections from "@/components/home/HomeSections";
 import HomeFallback from "@/components/home/HomeFallback";
@@ -17,13 +18,15 @@ import { HomeSearchBox } from "@/components/home/HomeSearchBox";
  * - 바닥의 회색이 바닥글 위 여백(mt-16)까지 이어지게 -mb-16 pb-16.
  * - 세션 582: app/page.tsx 에서 옮겨 왔다 — 새 소식 칸(news)을 서버가 그려 넘겨야 해서 장은 서버 부품이 되고, 화면은 여기 그대로.
  */
-export default function HomeView({ news }: { news?: ReactNode }) {
+export default function HomeView({ news, libraryCard }: { news?: ReactNode; libraryCard?: ToolCard }) {
   return (
     <div className="-mb-16 bg-brand-bg pb-16">
-      <Suspense fallback={<HomeFallback news={news} />}>
+      <Suspense fallback={<HomeFallback news={news} libraryCard={libraryCard} />}>
         <SearchExperience
           className="mx-auto max-w-[1160px] px-4 py-6 sm:px-6"
-          renderEmpty={(api) => <HomeSections search={<HomeSearchBox api={api} />} interactive news={news} />}
+          renderEmpty={(api) => (
+            <HomeSections search={<HomeSearchBox api={api} />} interactive news={news} libraryCard={libraryCard} />
+          )}
         />
       </Suspense>
     </div>

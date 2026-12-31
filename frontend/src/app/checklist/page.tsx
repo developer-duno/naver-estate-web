@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CHECKLISTS, PARTY_TYPES } from "@/lib/broker/checklists";
+import { openLibrary } from "@/lib/library/registry";
 
 /**
  * 계약 체크 목록 모음 장(세션 514) — 세입자·집주인 같은 거래 당사자용 목록을 모은다. 서버 정적 장.
@@ -26,6 +27,8 @@ export const metadata: Metadata = {
 const cardClass = "rounded-xl bg-white p-[18px] sm:rounded-2xl sm:p-6";
 
 export default function ChecklistHubPage() {
+  // 자료실 수첩이 열렸을 때만 목록 위에 카드 하나(세션 600)
+  const visit = openLibrary().find((x) => x.id === "visit");
   return (
     <div className="-mb-16 bg-brand-bg pb-16">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -33,6 +36,20 @@ export default function ChecklistHubPage() {
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-brand-navy">계약 체크 목록</h1>
           <p className="mt-2 text-sm sm:text-base text-brand-muted leading-relaxed">{DESCRIPTION}</p>
         </section>
+
+        {visit && (
+          <section aria-labelledby="library-visit" className={`${cardClass} mb-3 sm:mb-4`}>
+            <h2 id="library-visit" className="text-lg font-black tracking-tight text-brand-navy sm:text-xl">{visit.title}</h2>
+            <p className="mt-2 text-sm text-brand-muted leading-relaxed">{visit.checklistDesc}</p>
+            <Link
+              href={visit.path}
+              aria-label={`${visit.title} 열어 보기`}
+              className="mt-3 inline-flex min-h-11 items-center rounded-lg bg-brand-navy px-5 text-sm font-black text-white"
+            >
+              열어 보기
+            </Link>
+          </section>
+        )}
 
         <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           {PARTY_TYPES.map((t) => {

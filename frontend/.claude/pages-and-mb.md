@@ -34,6 +34,12 @@
 | `/checklist` | `PARTY_TYPES`(audience party) 로 카드 생성 | 계약 체크 목록 모음 장(세션 514) · 서버 정적 · 카드 4장(세션 516: 세입자·집주인·매수인·매도인) · 맨 아래 중개사용 `/broker` 줄(세션 516 — 매매가 생겨 허브로) · 들어오는 문 = 홈 「계산기 모음」 카드(`HomeToolCards`) · `/broker/jeonse` 머리 링크 · 사이트맵·llms.txt (헤더 메뉴 없음) |
 | `/checklist/[type]` | `lib/broker/party-checklists.ts`(세입자 `jeonse-tenant` 15 · 집주인 `jeonse-landlord` 10) + `lib/broker/sale-checklists.ts`(세션 516: 매수인 `sale-buyer` 13 · 매도인 `sale-seller` 9 · 매수인 `sale-buyer.loan-calc` 은 근거 없이 단지 찾기 링크만 — 근거 줄을 그리지 않음 · 대출 비율·금리·상담 문구 0) + `lib/broker/wolse-checklists.ts`(세션 517: 세입자 `wolse-tenant` 19 · 집주인 `wolse-landlord` 12 · 전세와 같은 항목은 글자 그대로 복사하고 시험이 짝을 대조 · 「사는 동안 — 월세」 단계 · 전환 상한은 법 글자 그대로 · 세액공제 항목 숫자 0) · h1 꼴 「… 체크리스트 — ○○용」(세션 516 · 레지스트리는 `checklists.ts` · 조문 주소 = `lib/broker/law-urls.ts`) | `/broker/[type]` 와 같은 꼴(`generateStaticParams` = `PARTY_TYPES` · `dynamicParams = false` · `getChecklist(type, "party")`) · 체크 = 같은 `broker_deals_v1` · 부품 `DealChecklist single`(거래 고르기·새 거래·계약일 없이 비우기만 · 알림 「체크 M개를 지웠습니다.」) |
 
+### 자료실 (/library) — 세션 600, 서버 렌더 정적 장(로그인 없이 · BE 호출 없음) · **지금은 닫힘(404)**
+| 페이지 | 자료 | 비고 |
+|--------|------|------|
+| `/library` | `lib/library/registry.ts`(번호 목록 + 여는 스위치 `LIBRARY_OPEN_COUNT` — 앞에서부터 몇 번까지 열었나) | 0 이면 두 장 모두 404 · 빈 메타 · 홈 8번째 칸·`/checklist` 카드·사이트맵 줄도 없음 · 닫힌 번호의 이름은 `public/`·robots 에도 적지 않는다 |
+| `/library/visit` | `lib/library/visit-note.ts`(앞 6가지 글 + 뒤 20가지는 제목만 — 설명을 레포에 넣지 않는다) + `lib/library/visit-storage.ts`(이 기기 저장 `library_visit_v1` · 열쇠 = 이름표 v01~) + 부품 `components/library/*` | 글 파일 둘은 `server-only` — 브라우저 부품에는 서버 장이 값으로 넘긴다(닫힌 동안 `.next/static` 에 글이 안 남게). 홈 칸도 `app/page.tsx` 가 `homeLibraryCard()` 를 넘긴다 |
+
 ### 부동산 새 소식 (/news) — 세션 582 (#966 서버 · #967 화면)
 | 페이지 | 자료 | 비고 |
 |--------|------|------|

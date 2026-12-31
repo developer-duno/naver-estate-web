@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import HomeToolCards from "@/components/HomeToolCards";
+import HomeToolCards, { type ToolCard } from "@/components/HomeToolCards";
 import HomeLoanPanel from "./HomeLoanPanel";
 import HomeRegionLinks from "./HomeRegionLinks";
 import HomeRegionTrend from "./HomeRegionTrend";
@@ -25,16 +25,19 @@ function TrendPlaceholder() {
  * interactive=false(대기 화면)면 브라우저 저장소·세션·요청을 쓰는 칸(지역 시세 차트)은 자리만 둔다.
  * 즐겨찾기는 세션 509 부터 검색 상자(HomeSearchBox — 대화형 판만) 안에 있다.
  * news = 서버가 그려 넘긴 「부동산 새 소식」 칸(세션 582 · 두 판이 같은 것을 같은 자리에 · 못 받으면 아무것도 안 그림).
+ * libraryCard = 자료실 수첩이 열렸을 때만 서버가 넘기는 「계산기 모음」 끝 칸(세션 600).
  * 머리(HomeHero · h1)도 세션 525 부터 여기 맨 위 — 대기 화면(첫 HTML)에 그대로 들어가고, 검색 결과 화면엔 안 그려진다(h1 하나).
  */
 export default function HomeSections({
   search,
   interactive,
   news,
+  libraryCard,
 }: {
   search: ReactNode;
   interactive: boolean;
   news?: ReactNode;
+  libraryCard?: ToolCard;
 }) {
   return (
     <>
@@ -49,7 +52,7 @@ export default function HomeSections({
         {news}
         <HomeRegionLinks />
         {interactive ? <HomeRegionTrend /> : <TrendPlaceholder />}
-        <HomeToolCards />
+        <HomeToolCards libraryCard={libraryCard} />
         <HomeGuide />
       </div>
     </>

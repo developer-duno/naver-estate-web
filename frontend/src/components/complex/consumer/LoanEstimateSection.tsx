@@ -8,11 +8,13 @@ import { LOAN_RULES_BASIS, isMetroRegion } from "@/lib/loan/loanRules";
 import { metroSidoOf } from "@/lib/loan/regulation-codes";
 import { livingFundCapApplies, secondLienLimit, type LoanMode, type SecondLienResult } from "@/lib/loan/secondLien";
 import LoadRetry from "./LoadRetry";
-import { AreaChips } from "./PriceRangeSection";
-import { hasRange, priceStage, topicParticle } from "./consumer-format";
+import { AreaChips, hasAreaChips } from "./PriceRangeSection";
+import { priceStage, topicParticle } from "./consumer-format";
 
 interface Props {
   areaPrices: AreaPrice[];
+  /** 최근 2년 중개 거래가 있는 면적 — 6개월 범위가 없어도 누를 수 있게(세션 600) */
+  tradeAreas?: number[];
   selected: number | null;
   onSelect: (area: number) => void;
   zone: "overheated" | "normal" | null;
@@ -120,7 +122,7 @@ export function loanHeadline(r: SecondLienResult | null, own: boolean): { label:
  * (조건부 렌더가 아니라서 접어도 입력값이 남고 큰 줄은 지금 입력을 따라간다).
  */
 export default function LoanEstimateSection({
-  areaPrices, selected, onSelect, zone, sido, regionLabel, twoYear, twoYearReady = true, officialManwon, onRetry,
+  areaPrices, tradeAreas, selected, onSelect, zone, sido, regionLabel, twoYear, twoYearReady = true, officialManwon, onRetry,
 }: Props) {
   const uid = useId();
   const [mode, setMode] = useState<LoanMode>("own");
@@ -205,8 +207,8 @@ export default function LoanEstimateSection({
         <Chip on={own} onClick={() => setMode("own")}>이미 가진 집으로</Chip>
         <Chip on={!own} onClick={() => setMode("buy")}>이 집을 사려고</Chip>
       </div>
-      {areaPrices.some(hasRange) && (
-        <AreaChips areaPrices={areaPrices} selected={selected} onSelect={onSelect} label="계산할 면적" />
+      {hasAreaChips(areaPrices, tradeAreas) && (
+        <AreaChips areaPrices={areaPrices} tradeAreas={tradeAreas} selected={selected} onSelect={onSelect} label="계산할 면적" />
       )}
       {stage.kind === "manual" ? (
         <div data-testid="consumer-loan-manual">

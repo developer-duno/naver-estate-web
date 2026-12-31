@@ -11,7 +11,16 @@ const PUBLIC_OK: Record<string, unknown> = {
   "public-price-history": {
     area_m2: 59,
     months: [{ month: "202606", trade_count: 2, price_min: 15700, price_max: 17200, price_median: 16500 }],
-    two_year: { min: 14700, max: 20000, count: 12 },
+    two_year: { min: 14700, max: 20000, count: 5 },
+    // 중개 5건 + 직거래 1건(최신순) — 가장 최근 층 15, 가까운 층(12~16층) 4건. 최고층 자료가 없어 위를 열어 둔 건물이 나온다(세션 600)
+    trades: [
+      { price: 18000, date: "2026-07-21", floor: 15, direct: false },
+      { price: 17200, date: "2026-06-03", floor: 7, direct: false },
+      { price: 15700, date: "2026-05-11", floor: 2, direct: true },
+      { price: 20000, date: "2025-12-02", floor: 13, direct: false },
+      { price: 14700, date: "2025-08-19", floor: 12, direct: false },
+      { price: 16400, date: "2025-03-07", floor: 16, direct: false },
+    ],
     basis: "최근 2년 전용 59㎡ 대 정부 실거래 최저~최고(달마다 직거래 제외) · 국토교통부 실거래",
   },
   "region-trend": {
@@ -90,7 +99,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
       await expect(page.getByTestId("glance-areas")).toHaveCount(0);
       await expect(page.getByTestId("glance-headline")).toContainText("1억 5,700만~1억 8,000만");
       await expect(page.getByText("2년 최저 1억 4,700만")).toBeVisible();
-      await expect(page.getByTestId("consumer-trades").locator("tbody tr")).toHaveCount(3);
+      // 층을 쌓은 건물(세션 600) — 처음 표는 가까운 층 4줄, 「모두 보기」를 누르면 직거래까지 6줄
+      await expect(page.getByTestId("consumer-building")).toBeVisible();
+      await expect(page.getByTestId("consumer-trades").locator("tbody tr")).toHaveCount(4);
+      await page.getByRole("button", { name: /6건 모두 보기/ }).click();
+      await expect(page.getByTestId("consumer-trades").locator("tbody tr")).toHaveCount(6);
       // 지역 페이지가 열린 뒤(3c-1b) — 빵부스러기 시군구·동(이 단지는 동 페이지 없는 동 → 허브#동)·푸터 입구 등 1개 이상
       expect(await page.locator('a[href^="/region"]').count()).toBeGreaterThan(0);
       await expect(page.locator('a[href="/region/30200#3020012300"]').first()).toBeVisible();
@@ -112,6 +125,16 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 720 
         return t.getBoundingClientRect().right - card.getBoundingClientRect().right;
       });
       expect(tableOverflow).toBeLessThanOrEqual(0);
+      // 건물 그림과 그 글자도 카드 안에 있다 — 가장 좁은 휴대폰(320)까지(세션 600)
+      for (const width of viewport.width === 390 ? [390, 320] : [viewport.width]) {
+        await page.setViewportSize({ width, height: viewport.height });
+        const buildingOverflow = await page.getByTestId("consumer-building").evaluate((svg) => {
+          const card = svg.closest('[aria-labelledby="consumer-q1"]') as HTMLElement;
+          const rights = [svg, ...svg.querySelectorAll("text")].map((el) => el.getBoundingClientRect().right);
+          return Math.max(...rights) - card.getBoundingClientRect().right;
+        });
+        expect(buildingOverflow).toBeLessThanOrEqual(0);
+      }
     });
   });
 }

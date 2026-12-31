@@ -80,4 +80,6 @@ export type ClientSeed = Pick<PublicSummary, "basis_ym" | "breadcrumb" | "offici
   complex_no: string;
   /** '한눈에 보기' 큰 줄이 쓰는 면적(최근 2년 중개 거래가 있는 면적) — 6개월 거래가 하나도 없을 때 화면의 처음 면적(B91) */
   trade_area: number | null;
+  /** 최근 2년 중개 거래가 있는 면적 — 6개월 거래가 없어도 면적 단추를 누를 수 있게(세션 600) */
+  trade_areas: number[];
 };

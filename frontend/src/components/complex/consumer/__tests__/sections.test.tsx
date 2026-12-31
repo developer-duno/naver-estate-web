@@ -61,7 +61,7 @@ describe("S0 머리", () => {
 });
 
 describe("S1 최근 거래(옛 얼마짜리 집인가)", () => {
-  const base = { areaPrices: AREAS, selected: 59, onSelect: () => {}, twoYear: { min: 14700, max: 20000 } };
+  const base = { name: "자연", areaPrices: AREAS, selected: 59, onSelect: () => {}, twoYear: { min: 14700, max: 20000 } };
 
   it("면적 칩 · 2년 막대 · 2년 최저/최고만 — 범위 숫자·공시가·관리비는 서버 '한눈에 보기'로 옮겼다(세션 483 PR 3b)", () => {
     const { container } = render(<PriceRangeSection {...base} />);
@@ -89,6 +89,27 @@ describe("S1 최근 거래(옛 얼마짜리 집인가)", () => {
     expect(dim).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /84㎡/ }));
     expect(onSelect).toHaveBeenCalledWith(84);
+  });
+
+  it("2년 중개 거래가 있는 면적은 6개월 범위가 없어도 누를 수 있다 · 없는 면적은 '2년 중개 거래 없음' · 면적표에 없는 면적도 그린다(세션 600)", () => {
+    const onSelect = vi.fn();
+    const { rerender } = render(<PriceRangeSection {...base} onSelect={onSelect} tradeAreas={[59, 84, 42, 101]} />);
+    fireEvent.click(screen.getByRole("button", { name: "42㎡ · 12세대" }));
+    fireEvent.click(screen.getByRole("button", { name: "101㎡" }));
+    expect(onSelect.mock.calls).toEqual([[42], [101]]);
+    rerender(<PriceRangeSection {...base} onSelect={onSelect} tradeAreas={[59, 84]} />);
+    expect(screen.getByRole("button", { name: "42㎡ · 2년 중개 거래 없음" })).toBeDisabled();
+  });
+
+  it("6개월이 하나도 없는 단지도 2년 거래가 있으면 면적 줄이 나온다 · 공시가격은 고른 면적(비율 없이)(세션 600)", () => {
+    const none = AREAS.map((a) => ({ ...a, price_min: null, price_max: null }));
+    const props = { ...base, areaPrices: none, selected: 84, official: OFFICIAL, trades: [{ price: 20000, date: "2025-03-02", floor: 3, direct: false }] };
+    render(<PriceRangeSection {...props} tradeAreas={[84]} />);
+    expect(screen.getByRole("group", { name: "면적 고르기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /59㎡/ })).toBeDisabled();
+    expect(screen.getByTestId("consumer-trade-count").textContent).toBe("전용 84㎡ · 최근 2년 중개 거래 1건");
+    expect(screen.getByTestId("consumer-no-range").textContent).toBe("최근 6개월 중개 거래 없음 · 2년 범위 1억 4,700만~2억");
+    expect(screen.getByTestId("consumer-official-box").textContent).toBe("공시가격 2026 · 전용 84㎡1억 6,000만");
   });
 
   it("거래 목록이 있으면 표 — 직거래는 '직거래'(#773 부터 라이브에 보이던 표 그대로)", () => {

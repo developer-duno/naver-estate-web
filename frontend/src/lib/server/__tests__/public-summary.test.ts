@@ -97,7 +97,7 @@ describe("열쇠", () => {
 
   it("클라이언트 넘김 재료에 열쇠·안 보이는 칸(주차·등급·이웃) 0", () => {
     const seed = clientSeedOf(makeSummary());
-    expect(Object.keys(seed).sort()).toEqual(["basis_ym", "breadcrumb", "complex_no", "official_price", "subway", "trade_area"]);
+    expect(Object.keys(seed).sort()).toEqual(["basis_ym", "breadcrumb", "complex_no", "official_price", "subway", "trade_area", "trade_areas"]);
     // 화면의 처음 면적 = '한눈에 보기' 큰 줄과 같은 면적(B91)
     expect(seed.trade_area).toBe(repAreaRange(makeSummary())!.area_key);
     expect(clientSeedOf(makeSummary({ area_ranges: [] })).trade_area).toBeNull();
@@ -105,6 +105,13 @@ describe("열쇠", () => {
     const others = makeSummary().area_ranges.map((r) => ({ ...r, area_key: 81 })).slice(0, 1);
     expect(clientSeedOf(makeSummary({ rep_area_key: 84, area_ranges: others })).trade_area).toBe(81);
     expect(JSON.stringify(seed)).not.toContain(FAKE_KEY);
+  });
+
+  it("2년 중개 거래가 있는 면적을 모두 넘긴다 — 6개월 거래가 없어도(114㎡) · 2년도 비었거나 0건이면 뺀다(세션 600)", () => {
+    expect(clientSeedOf(makeSummary()).trade_areas).toEqual([59, 84, 114]);
+    const [a, b, c] = makeSummary().area_ranges;
+    const ranges = [a, { ...b, recent24: null }, { ...c, recent24: { ...c.recent24!, count: 0 } }];
+    expect(clientSeedOf(makeSummary({ area_ranges: ranges })).trade_areas).toEqual([59]);
   });
 
   it("넘김 재료는 그린 시각과 무관하게 같다 — ISR 다시 그리기가 같은 결과면 쓰기 요금 0(세션 503)", () => {

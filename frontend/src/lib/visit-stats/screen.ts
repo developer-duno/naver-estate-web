@@ -12,7 +12,7 @@ const PAGE = new RegExp(
     [
       "",
       "search|compare|help|terms|privacy|refund|updates|pricing",
-      "news(?:/[a-z0-9-]+)?|blog(?:/[a-z0-9-]+)?|broker(?:/[a-z0-9-]+)?|checklist(?:/[a-z0-9-]+)?|tools(?:/[a-z0-9-]+)?",
+      "news(?:/[a-z0-9-]+)?|blog(?:/[a-z0-9-]+)?|broker(?:/[a-z0-9-]+)?|checklist(?:/[a-z0-9-]+)?|tools(?:/[a-z0-9-]+)?|library(?:/[a-z0-9-]+)?",
       "complex/\\d{1,8}|region(?:/\\d{5}(?:/\\d{10})?)?|mibunyang(?:/[A-Za-z0-9_-]+)?",
     ].join("|") +
     ")$",

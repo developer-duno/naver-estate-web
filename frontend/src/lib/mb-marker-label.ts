@@ -9,7 +9,7 @@ export type MarkerKind = "presale" | "competition" | "unsold";
 
 /**
  * 호갱노노식 마커 라벨 — 탭별로 가장 의미 있는 수치를 짧게.
- * 실측 채움률(세션 318): unsold 88% / competition_rate 62% / presale_min_price 33% / presale_pp 20%.
+ * 실측 채움률(세션 318): competition_rate 62% / presale_min_price 33% / presale_pp 20%.
  * 채움률이 낮은 분양가 대비 폴백 체인 명시 — 값 없으면 단지명(빈 말풍선 금지).
  *
  * - presale: 분양가(억) → 평당가(N만) → 단지명

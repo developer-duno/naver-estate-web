@@ -54,9 +54,11 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
   const floor = start ? Math.min(top, Math.max(1, picked ?? start.floor)) : null;
 
   const nearRow = (t: AreaTrade) => floor != null && !t.direct && t.floor != null && t.floor >= 1 && isNear(t.floor, floor);
-  const short = (floor != null ? list.filter(nearRow) : list).slice(0, TRADES_PREVIEW);
-  const rows = expanded ? list : short;
   const here = list.filter((t) => t.floor === floor);
+  // 접힌 표 — 고른 층은 직거래까지 모두 넣고(「외 N건은 아래 표에」가 늘 맞게) 남는 자리에 가까운 층 최신 거래. 줄 차례는 최신순 그대로
+  const keep = new Set([...here, ...list.filter((t) => t.floor !== floor && nearRow(t))].slice(0, Math.max(TRADES_PREVIEW, here.length)));
+  const short = floor != null ? list.filter((t) => keep.has(t)) : list.slice(0, TRADES_PREVIEW);
+  const rows = expanded ? list : short;
   const below = list.filter((t) => t.floor != null && t.floor < 1).length;
   const near = floor != null ? nearText(paintedTrades(list), floor, top) : null;
   const split = waiting || floor != null;

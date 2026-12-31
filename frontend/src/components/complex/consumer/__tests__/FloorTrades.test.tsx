@@ -115,6 +115,30 @@ describe("층 바꾸기", () => {
     expect(screen.getByTestId("consumer-floor-here").textContent).toMatch(/^4층 거래 8건.*외 5건은 아래 표에 있어요\.$/);
     expect(screen.getByTestId("consumer-floor-here").querySelectorAll("p")).toHaveLength(4);
   });
+
+  it("「외 N건은 아래 표에」 — 가까운 층에 더 새로운 거래가 많아도 고른 층 줄은 접힌 표에 모두 있다", () => {
+    const at = (floor: number, date: string): AreaTrade => ({ price: 17000, date, floor, direct: false });
+    render(card({ trades: [
+      at(12, "2026-08-01"), at(13, "2026-07-25"), at(13, "2026-07-24"), at(13, "2026-07-23"), at(13, "2026-07-22"), at(13, "2026-07-21"),
+      at(12, "2026-06-03"), at(12, "2026-06-02"), at(12, "2026-06-01"),
+    ] }));
+    expect(screen.getByTestId("consumer-floor-here").textContent).toContain("외 1건은 아래 표에 있어요.");
+    // 고른 층 4줄 + 남는 한 자리에 가까운 층 최신 1줄 · 차례는 최신순
+    expect(rows().map((r) => r.textContent!.replace(" 가까운 층", ""))).toEqual([
+      "2026.08.0112층1억 7,000만중개", "2026.07.2513층1억 7,000만중개", "2026.06.0312층1억 7,000만중개",
+      "2026.06.0212층1억 7,000만중개", "2026.06.0112층1억 7,000만중개",
+    ]);
+    expect(screen.getByTestId("consumer-trades-toggle").textContent).toBe("9건 모두 보기 ▾");
+  });
+
+  it("「외 N건은 아래 표에」 — 남은 한 건이 직거래여도 접힌 표에 「직거래」로 있고, 전부 보이면 단추가 없다", () => {
+    const at = (date: string, direct: boolean): AreaTrade => ({ price: 17000, date, floor: 12, direct });
+    render(card({ trades: [at("2026-08-01", false), at("2026-07-01", false), at("2026-06-01", false), at("2026-05-01", true)] }));
+    expect(screen.getByTestId("consumer-floor-here").textContent).toContain("외 1건은 아래 표에 있어요.");
+    expect(rows()).toHaveLength(4);
+    expect(rows()[3].textContent).toBe("2026.05.0112층1억 7,000만직거래"); // 직거래는 「가까운 층」 표시도 하지 않는다
+    expect(screen.queryByTestId("consumer-trades-toggle")).toBeNull();
+  });
 });
 
 describe("표 펼침", () => {

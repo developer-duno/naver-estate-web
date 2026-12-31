@@ -15,9 +15,10 @@ vi.mock("@/lib/library/registry", async (importOriginal) => {
   const n = () => sw.count ?? real.LIBRARY_OPEN_COUNT;
   return {
     ...real,
-    openLibrary: () => real.openLibrary(n()),
-    isLibraryOpen: (id: string) => real.isLibraryOpen(id, n()),
-    homeLibraryCard: () => real.homeLibraryCard(n()),
+    // 부르는 쪽이 넘긴 값은 그대로 흘려보낸다 — 버리면 「닫혔는데 (1) 을 넣어 여는」 실수를 못 잡는다.
+    openLibrary: (c?: number) => real.openLibrary(c ?? n()),
+    isLibraryOpen: (id: string, c?: number) => real.isLibraryOpen(id, c ?? n()),
+    homeLibraryCard: (c?: number) => real.homeLibraryCard(c ?? n()),
   };
 });
 const nav = vi.hoisted(() => ({

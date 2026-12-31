@@ -3,6 +3,7 @@ import { POSTS } from "./blog/posts";
 import { SITE_URL } from "@/lib/constants";
 import { getPublicUpdates } from "@/lib/api/opinions";
 import { CHECKLISTS, BROKER_TYPES, PARTY_TYPES } from "@/lib/broker/checklists";
+import { openLibrary } from "@/lib/library/registry";
 import { NEWS_DETAILS } from "@/lib/news/details";
 import { fetchNews } from "@/lib/server/news";
 
@@ -33,6 +34,7 @@ import { fetchNews } from "@/lib/server/news";
  *   /tools/transfer-tax(2027년 시행 소득세법 반영) = 2026-12-27.
  *   /tools/property-tax(2027년 종합부동산세 안내 상자) = 2026-12-27.
  * 세션 583: /help(지금 있는 화면만으로 새로 씀) · /terms(제2·4조 매물 자료) · /broker(중개사 인증 카드 뺌) · /tools/area-converter(평을 같은 값으로 세는 화면 이름) = 2026-12-27.
+ * 세션 600: /library(자료실)와 열린 번호 = lib/library/registry.ts 의 lastmod(이 표에 두지 않는다 · 닫혀 있으면 줄 자체가 없다).
  * /news 는 newsLastModified(), /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
@@ -104,6 +106,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     FALLBACK_LASTMOD,
   );
 
+  // 자료실 — 열린 번호만. 첫 화면은 열린 번호 가운데 가장 늦게 바뀐 날(하나도 안 열렸으면 0줄)
+  const libraryPages = openLibrary().map((x) => ({
+    url: `${SITE_URL}${x.path}`,
+    lastModified: new Date(x.lastmod),
+    changeFrequency: "monthly" as const,
+    priority: 0.7,
+  }));
+  const libraryDay = openLibrary().map((x) => x.lastmod).sort().at(-1);
+  if (libraryDay) {
+    libraryPages.unshift({
+      url: `${SITE_URL}/library`,
+      lastModified: new Date(libraryDay),
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
+
   return [
     { url: SITE_URL, lastModified: lastmod("/"), changeFrequency: "weekly", priority: 1.0 },
     // 세션 400: /pricing 은 무료 전환으로 잠긴 페이지라 sitemap 제외 (lib/locked-paths.ts)
@@ -130,6 +149,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.7,
     })),
+    ...libraryPages,
     { url: `${SITE_URL}/tools`, lastModified: lastmod("/tools"), changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/tools/second-mortgage`, lastModified: lastmod("/tools/second-mortgage"), changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE_URL}/tools/brokerage-fee`, lastModified: lastmod("/tools/brokerage-fee"), changeFrequency: "monthly", priority: 0.8 },

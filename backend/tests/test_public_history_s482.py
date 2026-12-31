@@ -9,9 +9,10 @@ from crawler.metrics_helpers import _cutoff_month
 from db.area_price_queries import gov_month_range
 from db.models import Complex, ComplexAreaTradeStat, RegionStats
 from db.price_queries import BASELINE_MONTHS
+from db.public_complex_queries import public_price_history
 
 NO = "S482"
-B1_KEYS = {"area_m2", "months", "two_year", "basis"}
+B1_KEYS = {"area_m2", "months", "two_year", "basis", "trades"}
 B1_MONTH_KEYS = {"month", "trade_count", "price_min", "price_max", "price_median"}
 B2_KEYS = {"region_code", "region_name", "source", "items"}
 
@@ -109,13 +110,109 @@ def test_B1_자료_없는_단지_200_빈_목록_대표면적도_없으면_area_N
     _complex(db, rep=None)
     res = client.get(f"/api/complexes/{NO}/public-price-history")
     assert res.status_code == 200
-    assert res.json() == {"area_m2": None, "months": [], "two_year": None, "basis": None}
+    assert res.json() == {"area_m2": None, "months": [], "two_year": None, "basis": None, "trades": []}
 
 
 def test_B1_없는_단지_404_캐시_헤더_없음(client, db):
     res = client.get("/api/complexes/NOPE482/public-price-history")
     assert res.status_code == 404
     assert "cache-control" not in res.headers
+
+
+# ── B1 거래 하나하나(trades · 세션 600 층 건물) ─────────────────────────────────
+
+
+def _deal(month, day, price, floor=5, direct=False):
+    """저장 꼴 거래 한 건 {"p","d","f","g"}."""
+    return {"p": price, "d": f"{month[:4]}-{month[4:]}-{day:02d}", "f": floor, "g": "직거래" if direct else "중개거래"}
+
+
+def _api(month, day, price, floor=5, direct=False):
+    """_deal 이 응답에 나올 꼴."""
+    return {"price": price, "date": f"{month[:4]}-{month[4:]}-{day:02d}", "floor": floor, "direct": direct}
+
+
+def _deal_month(db, month, deals, **kw):
+    _stat(db, month, prices=[d["p"] for d in deals], trades=deals, **kw)
+
+
+def _history(client, query=""):
+    res = client.get(f"/api/complexes/{NO}/public-price-history{query}")
+    assert res.status_code == 200
+    return res.json()
+
+
+def test_B1_거래목록_여러_달을_합쳐_최신순(client, db):
+    # 달 2개 · 거래 5건 — 두 축이 다른 값. 저장 순서는 일부러 뒤섞는다.
+    later = _month_shift(CUTOFF, 3)
+    _complex(db)
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 3, 15000, 2), _deal(CUTOFF, 21, 15500, 9)])
+    _deal_month(db, later, [_deal(later, 7, 16000, 4), _deal(later, 25, 17000, 12), _deal(later, 7, 16500, -1)])
+    body = _history(client)
+    assert len(body["months"]) == 2
+    assert body["trades"] == [
+        _api(later, 25, 17000, 12), _api(later, 7, 16500, -1), _api(later, 7, 16000, 4),
+        _api(CUTOFF, 21, 15500, 9), _api(CUTOFF, 3, 15000, 2),
+    ]
+
+
+def test_B1_직거래만_있던_달도_거래목록에는_있고_months_에는_없다(client, db):
+    later = _month_shift(CUTOFF, 1)
+    _complex(db)
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 4, 14000, 3, direct=True), _deal(CUTOFF, 9, 14100, 6, direct=True)])
+    _deal_month(db, later, [_deal(later, 2, 18000, 8)])
+    body = _history(client)
+    assert [m["month"] for m in body["months"]] == [later]
+    assert body["two_year"] == {"min": 18000, "max": 18000, "count": 1}
+    assert body["trades"] == [
+        _api(later, 2, 18000, 8), _api(CUTOFF, 9, 14100, 6, direct=True), _api(CUTOFF, 4, 14000, 3, direct=True)]
+
+
+def test_B1_거래목록_25개월_전_달과_다른_면적은_안_섞인다(client, db):
+    _complex(db)
+    _deal_month(db, BEFORE, [_deal(BEFORE, 5, 10000)])
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 5, 15000), _deal(CUTOFF, 6, 15100)])
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 7, 22000)], area=84)
+    # 다른 단지의 같은 달·같은 면적 거래도 안 섞인다(단지 거르기를 빼면 33000 이 끼어든다).
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 8, 33000)], no="S483")
+    assert [t["price"] for t in _history(client)["trades"]] == [15100, 15000]
+    assert [t["price"] for t in _history(client, "?area_m2=84")["trades"]] == [22000]
+
+
+def test_B1_거래목록_깨진_줄은_버린다(client, db):
+    # 한 건이 깨지면 그 거래만, 한 달 칸이 목록이 아니면 그 달만 버린다(500 이 나지 않는다).
+    good = _deal(CUTOFF, 10, 15700, 7)
+    _complex(db)
+    _stat(db, CUTOFF, trades=["글자", None, {"p": None, "d": good["d"]}, {"p": -5}, good])
+    # 숫자 하나가 든 달 — 목록으로 바꾸는 걸음을 빼면 여기서 500 이 난다(dict 는 열쇠 글자만 돌아 못 잡는다).
+    _stat(db, _month_shift(CUTOFF, 1), trades=7)
+    assert _history(client)["trades"] == [_api(CUTOFF, 10, 15700, 7)]
+
+
+def test_B1_거래목록_600건도_안_잘린다(client, db):
+    _complex(db)
+    for i in range(3):
+        month = _month_shift(CUTOFF, i)
+        _deal_month(db, month, [_deal(month, n % 28 + 1, 15000 + n, n % 20 + 1) for n in range(200)])
+    body = _history(client)
+    assert (len(body["trades"]), len(body["months"]), body["two_year"]["count"]) == (600, 3, 600)
+
+
+def test_B1_거래목록은_고를_때만_싣는다(db):
+    _complex(db)
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 5, 15000)])
+    assert set(public_price_history(db, NO, 59)) == B1_KEYS - {"trades"}
+    assert "trades" not in public_price_history(db, NO, None)
+    assert public_price_history(db, NO, None, with_trades=True)["trades"] == []
+
+
+def test_한눈에_보기_응답에는_거래목록이_없다(client, db):
+    _complex(db, no="600")                                        # 이 주소는 숫자 단지 번호만 받는다
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 5, 15000), _deal(CUTOFF, 6, 16000)], no="600")
+    res = client.get("/api/complexes/600/public-summary")
+    assert res.status_code == 200
+    assert res.json()["area_ranges"][0]["recent24"] == {"min": 15000, "max": 16000, "count": 2}   # 거래는 읽었다
+    assert "trades" not in res.text
 
 
 # ── B2 지역 흐름 ─────────────────────────────────────────────────────────────

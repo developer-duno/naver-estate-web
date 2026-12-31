@@ -22,7 +22,7 @@
 - `db/mb_queries.py`: 읽기 쿼리 + 정렬/검색 헬퍼
   - `_card_sort_key(sort_by, …)`: 아파트 목록 정렬 (9개 옵션, 빈 값은 맨 뒤 · 파이썬에서 카드로 묶은 뒤)
   - `_build_mb_trade_order_clause(sort_by)`: 실거래 동적 정렬 (5개 옵션, 전 키 NULLS LAST)
-  - `_apply_keyword_filter(conditions, keyword)`: 단지명 ILIKE 검색 (%/_ 이스케이프)
+  - `_apply_keyword_filter(conditions, keyword, by_bundle)`: 단지명 ILIKE 검색 (%/_ 이스케이프). `/apartments`·`/unsold` 는 `by_bundle=True` — 같은 묶음의 아무 줄 이름에나 맞으면 카드가 나온다
 - `routers/mb.py`: `/api/mb/*` 엔드포인트 (인증 없는 공개 API)
   - `/apartments`: `sort_by` (Literal[9]), `keyword` (min_length=2, max_length=100)
   - `/unsold`: `sort_by` (Literal[9]), `keyword`

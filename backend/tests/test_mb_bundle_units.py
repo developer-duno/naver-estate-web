@@ -243,24 +243,25 @@ def test_view_error_keeps_last_bundle_units(db, pg_on, clock):
     assert mb_bundle_units.get_bundle_units(db, [apt]) == {}
 
 
-def test_view_error_trips_breaker_for_ten_minutes(db, pg_on, sql_log, clock, caplog):
-    """VIEW 조회가 실패하면 10분 동안 표식·VIEW 를 다시 안 묻고 경고도 1줄만, 10분 뒤 다시 시도"""
+def test_first_view_error_trips_breaker_for_thirty_seconds(db, pg_on, sql_log, clock, caplog):
+    """첫 VIEW 조회가 실패하면 30초 동안 표식·VIEW 를 다시 안 묻고 경고도 1줄만, 30초 뒤 VIEW 만 다시 시도"""
     apt = _add_apartment(db)
     _make_runs_table(db, marker=True)  # apartments_flat 없음 → 실패
 
     with caplog.at_level("WARNING", logger="db.mb_bundle_units"):
         assert mb_bundle_units.get_bundle_units(db, [apt]) == {}
         sql_log.clear()
-        clock["t"] += 599
+        clock["t"] += 29
         assert mb_bundle_units.get_bundle_units(db, [apt]) == {}
         assert mb_bundle_units.get_bundle_units(db, [apt]) == {}
     assert _count(sql_log, "collector_runs") == 0
     assert _count(sql_log, "apartments_flat") == 0
     assert sum("미분양 VIEW 조회 실패" in r.getMessage() for r in caplog.records) == 1
 
-    clock["t"] += 2  # 실패 뒤 601초
+    clock["t"] += 2  # 실패 뒤 31초
     assert mb_bundle_units.get_bundle_units(db, [apt]) == {}
     assert _count(sql_log, "apartments_flat") == 1
+    assert _count(sql_log, "collector_runs") == 0
 
 
 def test_view_query_runs_inside_savepoint(db, pg_on, sql_log):

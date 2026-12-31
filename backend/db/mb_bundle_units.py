@@ -7,7 +7,8 @@
 - VIEW 는 CTE·DISTINCT ON 이라 WHERE 가 안으로 안 밀려 매번 전체를 계산한다(통째로 약 0.5초) →
   요청마다 묻지 않고 통째로 한 번 읽어 10분 기억한다. 재확인은 한 요청만 하고 나머지는 직전 것을 쓴다.
 - 실패하면 마지막으로 성공한 사전을 24시간까지 쓴다. 성공한 적이 없거나 24시간을 넘기면 None(강등) —
-  무엇을 비우고 무엇을 503 으로 답할지는 부르는 쪽이 정한다. 다시 묻기와 경고는 10분에 한 번.
+  무엇을 비우고 무엇을 503 으로 답할지는 부르는 쪽이 정한다. 다시 묻기와 경고는 10분에 한 번,
+  성공한 적이 없으면(부팅 직후) 30초에 한 번 — 한 번 삐끗한 것이 10분짜리 빈칸이 되지 않게.
   SAVEPOINT 로 감싸 실패해도 같은 요청의 뒤 조회가 "트랜잭션 중단" 으로 막히지 않는다.
 - 「단지 전체」 세대수(`get_bundle_units`)만 전환 표식을 본다: `collector_runs` 에 kosis-unsold 성공 +
   `KOSIS_BUNDLE_APPLIED` 행 1개. 참·거짓 모두 10분 뒤 다시 확인(되돌리면 글자가 REVERTED 로 바뀐다).
@@ -32,6 +33,8 @@ from db.mb_models import Apartment
 logger = logging.getLogger(__name__)
 
 _REFRESH_SEC = 600
+_FIRST_RETRY_SEC = 30  # 성공한 적이 없을 때 다시 묻는 간격
+_FIRST_WAIT_SEC = 3  # 첫 읽기를 기다려 주는 상한 — DB 연결을 쥔 채 기다리므로 길면 연결 창고가 마른다
 _STALE_SEC = 24 * 3600
 
 
@@ -57,6 +60,9 @@ class Bundle(NamedTuple):
 _EMPTY_STATE = {"bundles": None, "loaded_at": None, "checked_at": None, "applied": False, "marker_at": None}
 _state: dict = dict(_EMPTY_STATE)
 _load_lock = threading.Lock()
+
+# 묶음 사전을 인자로 받는 함수의 기본값 = 「안 받았으니 지금 읽는다」. None 은 강등이라 따로 둔다(내용이 아니라 `is` 로 가린다)
+READ_NOW: dict[str, Bundle] = {}
 
 _MARKER_SQL = text(
     "SELECT 1 FROM collector_runs "
@@ -135,15 +141,23 @@ def _read_bundles(db: Session) -> dict[str, Bundle]:
     return bundles
 
 
-def _is_due(checked_at: Optional[float]) -> bool:
-    return checked_at is None or time.monotonic() - checked_at >= _REFRESH_SEC
+def _is_due(checked_at: Optional[float], interval: int = _REFRESH_SEC) -> bool:
+    return checked_at is None or time.monotonic() - checked_at >= interval
+
+
+def _view_interval() -> int:
+    return _FIRST_RETRY_SEC if _state["loaded_at"] is None else _REFRESH_SEC
+
+
+def _is_view_due() -> bool:
+    return _is_due(_state["checked_at"], _view_interval())
 
 
 def _refresh(db: Session) -> None:
     try:
         bundles = _read_bundles(db)
     except Exception as e:  # noqa: BLE001 — 화면을 죽이지 않는다. 강등은 None 으로 알린다
-        logger.warning("미분양 VIEW 조회 실패 — 마지막 성공 값을 24시간까지 쓰고 10분 뒤 다시 묻습니다: %s", e)
+        logger.warning("미분양 VIEW 조회 실패 — 마지막 성공 값을 24시간까지 쓰고 %d초 뒤 다시 묻습니다: %s", _view_interval(), e)
     else:
         _state["bundles"], _state["loaded_at"] = bundles, time.monotonic()
     _state["checked_at"] = time.monotonic()
@@ -151,10 +165,10 @@ def _refresh(db: Session) -> None:
 
 def current_bundles(db: Session) -> Optional[dict[str, Bundle]]:
     """묶음 열쇠 → Bundle. 읽은 적이 없거나 마지막 성공이 24시간을 넘겼으면 None(강등)."""
-    # 가진 것이 없을 때(부팅 직후)만 먼저 읽는 요청을 기다린다 — 안 기다리면 그 사이 요청이 모두 강등된다
-    if _is_due(_state["checked_at"]) and _load_lock.acquire(blocking=_state["bundles"] is None):
+    # 가진 것이 없을 때(부팅 직후)만 먼저 읽는 요청을 잠깐 기다린다 — 안 기다리면 그 사이 요청이 모두 강등된다
+    if _is_view_due() and _load_lock.acquire(timeout=_FIRST_WAIT_SEC if _state["bundles"] is None else 0):
         try:
-            if _is_due(_state["checked_at"]):
+            if _is_view_due():
                 _refresh(db)
         finally:
             _load_lock.release()
@@ -164,12 +178,17 @@ def current_bundles(db: Session) -> Optional[dict[str, Bundle]]:
     return _state["bundles"]
 
 
+def given_or_current(db: Session, bundles: Optional[dict[str, Bundle]]) -> Optional[dict[str, Bundle]]:
+    """받은 묶음 사전 그대로(강등 None 포함), 안 받았으면(READ_NOW) 지금 것."""
+    return current_bundles(db) if bundles is READ_NOW else bundles
+
+
 def seconds_to_retry() -> int:
     """VIEW 를 다시 묻기까지 남은 초(1 이상) — 503 의 Retry-After 값."""
     checked_at = _state["checked_at"]
     if checked_at is None:
         return 1
-    return max(1, math.ceil(checked_at + _REFRESH_SEC - time.monotonic()))
+    return max(1, math.ceil(checked_at + _view_interval() - time.monotonic()))
 
 
 def _is_marker_applied(db: Session) -> bool:
@@ -186,14 +205,16 @@ def _is_marker_applied(db: Session) -> bool:
     return _state["applied"]
 
 
-def get_bundle_units(db: Session, apartments) -> dict[str, int]:
+def get_bundle_units(
+    db: Session, apartments, bundles: Optional[dict[str, Bundle]] = READ_NOW,
+) -> dict[str, int]:
     """apartment id → 단지 전체 세대수. 묶음 값을 받는 줄만 담는다. 꺼져 있거나 실패하면 빈 사전."""
     if not _is_postgres(db):
         return {}
     apartments = [a for a in apartments if a is not None and a.complex_key]
     if not apartments or not _is_marker_applied(db):
         return {}
-    bundles = current_bundles(db) or {}
+    bundles = given_or_current(db, bundles) or {}
     result: dict[str, int] = {}
     for a in apartments:
         found = bundles.get(a.complex_key)

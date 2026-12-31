@@ -5,7 +5,7 @@ from typing import Literal, Optional
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
-from db.mb_bundle_units import current_bundles
+from db.mb_bundle_units import READ_NOW, Bundle, current_bundles
 from db.mb_models import (
     Apartment,
     ApplyhomeUnitSupply,
@@ -55,14 +55,15 @@ def get_apartments_page(
     page_size: int = 50,
     sort_by: str = "name_asc",
     keyword: Optional[str] = None,
+    bundles: Optional[dict[str, Bundle]] = READ_NOW,
 ) -> tuple[list[Apartment], int]:
     """아파트 목록 + 전체 수 (단지 묶음마다 한 장 + 정렬 + 페이지네이션)"""
     conditions = [Apartment.region == region]
     if gu:
         conditions.append(Apartment.gu == gu)
-    _apply_keyword_filter(conditions, keyword)
+    _apply_keyword_filter(conditions, keyword, by_bundle=True)
 
-    return _paginate_deduped_apartments(db, conditions, sort_by, page, page_size)
+    return _paginate_deduped_apartments(db, conditions, sort_by, page, page_size, bundles=bundles)
 
 
 def get_apartments(
@@ -141,6 +142,7 @@ def get_unsold_by_region(
     keyword: Optional[str] = None,
     page: int = 1,
     page_size: int = 50,
+    bundles: Optional[dict[str, Bundle]] = READ_NOW,
 ) -> tuple[list[Apartment], int]:
     """지역별 미분양 아파트 + 전체 수 (보이는 미분양 수가 있거나 비공개 + 정렬 + 페이지네이션)
 
@@ -152,9 +154,11 @@ def get_unsold_by_region(
     conditions = [Apartment.region == region]
     if gu:
         conditions.append(Apartment.gu == gu)
-    _apply_keyword_filter(conditions, keyword)
+    _apply_keyword_filter(conditions, keyword, by_bundle=True)
 
-    return _paginate_deduped_apartments(db, conditions, sort_by, page, page_size, unsold_only=True)
+    return _paginate_deduped_apartments(
+        db, conditions, sort_by, page, page_size, unsold_only=True, bundles=bundles
+    )
 
 
 # ── 분양 단지 조회 ───────────────────────────────────────────

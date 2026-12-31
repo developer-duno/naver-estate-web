@@ -36,10 +36,14 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-def _apartments_to_dicts(db: Session, items) -> list[dict]:
-    """단지 응답 — 묶음 세대수와 미분양 판정은 한 번에 읽어 실어 준다(N+1 금지, B22)."""
-    bundle_units = mb_queries.get_bundle_units(db, items)
-    unsold_view = mb_queries.unsold_view(db, items)
+def _apartments_to_dicts(db: Session, items, bundles=mb_queries.READ_NOW) -> list[dict]:
+    """단지 응답 — 묶음 세대수와 미분양 판정은 한 번에 읽어 실어 준다(N+1 금지, B22).
+
+    bundles = 목록을 고른 묶음 사전. 그 사이 사전이 새로 읽혀도 고른 판의 값이 나가게 그대로 넘긴다.
+    """
+    bundles = mb_queries.given_or_current(db, bundles)
+    bundle_units = mb_queries.get_bundle_units(db, items, bundles)
+    unsold_view = mb_queries.unsold_view(db, items, bundles)
     return [apartment_to_dict(a, bundle_units, unsold_view) for a in items]
 
 
@@ -77,9 +81,12 @@ def get_apartments(
     db: Session = Depends(get_db),
 ):
     """지역별 아파트 목록 (정렬 + 검색)"""
-    items, total = mb_queries.get_apartments_page(db, region, gu, page, page_size, sort_by, keyword)
+    bundles = mb_queries.current_bundles(db)
+    items, total = mb_queries.get_apartments_page(
+        db, region, gu, page, page_size, sort_by, keyword, bundles=bundles
+    )
     return {
-        "apartments": _apartments_to_dicts(db, items),
+        "apartments": _apartments_to_dicts(db, items, bundles),
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -144,9 +151,10 @@ def get_unsold(
     db: Session = Depends(get_db),
 ):
     """지역별 미분양 아파트 목록 (보이는 미분양 수가 있거나 비공개, 정렬 + 검색 + 페이지네이션)"""
+    bundles = mb_queries.current_bundles(db)
     try:
         items, total = mb_queries.get_unsold_by_region(
-            db, region, gu, sort_by, keyword, page, page_size
+            db, region, gu, sort_by, keyword, page, page_size, bundles=bundles
         )
     except mb_queries.UnsoldViewUnavailable as e:
         raise HTTPException(
@@ -155,7 +163,7 @@ def get_unsold(
             headers={"Retry-After": str(e.retry_after)},
         ) from e
     return {
-        "unsold": _apartments_to_dicts(db, items),
+        "unsold": _apartments_to_dicts(db, items, bundles),
         "total": total,
     }
 

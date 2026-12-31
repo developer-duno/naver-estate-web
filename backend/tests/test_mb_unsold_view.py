@@ -170,11 +170,54 @@ def test_stale_bundles_kept_for_24_hours_then_blank(db, clock, caplog):
 
 
 def test_never_read_is_blank_and_retry_after_counts_down(db, clock):
-    """성공한 적이 없으면 전부 빈칸 — 다시 묻는 때까지 남은 초를 알려 준다"""
+    """성공한 적이 없으면 전부 빈칸 — 다시 묻는 때(30초 뒤)까지 남은 초를 알려 준다"""
     a = _add(db, "A1", source="applyhome", unsold=187)
     assert unsold_view(db, [a]) == {"A1": BLANK}
-    clock["t"] += 100
-    assert UnsoldViewUnavailable().retry_after == 500
+    clock["t"] += 10
+    assert UnsoldViewUnavailable().retry_after == 20
+
+
+@pytest.fixture
+def view_reads(monkeypatch):
+    """VIEW 읽기를 흉내 — answer 가 None 이면 실패. at = 읽은 시각들"""
+    fake = {"answer": None, "at": []}
+
+    def read(_db):
+        fake["at"].append(mb_bundle_units.time.monotonic())
+        if fake["answer"] is None:
+            raise RuntimeError("못 읽음")
+        return fake["answer"]
+
+    monkeypatch.setattr(mb_bundle_units, "_read_bundles", read)
+    return fake
+
+
+def test_first_failure_is_retried_after_30_seconds(db, clock, view_reads):
+    """부팅 직후 첫 읽기가 실패하면 30초 뒤 다시 읽는다 — 29초에는 안 읽는다"""
+    assert mb_bundle_units.current_bundles(db) is None
+    view_reads["answer"] = {"CK": "읽은 값"}
+    clock["t"] = 1029.0
+    assert mb_bundle_units.current_bundles(db) is None
+    clock["t"] = 1031.0
+    assert mb_bundle_units.current_bundles(db) == {"CK": "읽은 값"}
+    assert view_reads["at"] == [1000.0, 1031.0]
+
+
+def test_after_success_interval_stays_ten_minutes(db, clock, view_reads):
+    """한 번 성공한 뒤에는 실패해도 10분 간격 그대로 — 24시간을 넘겨 강등된 뒤에도 같다"""
+    view_reads["answer"] = {"CK": "읽은 값"}
+    mb_bundle_units.current_bundles(db)
+    view_reads["answer"] = None
+    for t in (1031.0, 1599.0, 1600.0, 1631.0, 2199.0, 2200.0):
+        clock["t"] = t
+        assert mb_bundle_units.current_bundles(db) == {"CK": "읽은 값"}
+    assert view_reads["at"] == [1000.0, 1600.0, 2200.0]
+
+    for t in (90000.0, 90031.0, 90599.0, 90600.0):
+        clock["t"] = t
+        assert mb_bundle_units.current_bundles(db) is None
+    assert view_reads["at"][3:] == [90000.0, 90600.0]
+    assert UnsoldViewUnavailable().retry_after == 600
 
 
 def test_failed_view_read_keeps_transaction_usable(db):
@@ -210,6 +253,35 @@ def test_first_read_makes_other_requests_wait(db, monkeypatch):
     second.join(10)
     assert waited
     assert got == {"first": {"CK": "읽은 값"}, "second": {"CK": "읽은 값"}}
+
+
+def test_waiting_for_first_read_has_limit(db, monkeypatch):
+    """첫 읽기가 오래 걸리면 기다리던 요청은 상한(3초)까지만 기다리고 강등으로 답한다 — 연결을 쥔 채 줄 서지 않게"""
+    assert mb_bundle_units._FIRST_WAIT_SEC == 3
+    monkeypatch.setattr(mb_bundle_units, "_FIRST_WAIT_SEC", 0.1)
+    reading, finish, got = threading.Event(), threading.Event(), {}
+
+    def slow_read(_db):
+        reading.set()
+        assert finish.wait(30)
+        return {"CK": "읽은 값"}
+
+    monkeypatch.setattr(mb_bundle_units, "_read_bundles", slow_read)
+
+    def ask(name):
+        got[name] = mb_bundle_units.current_bundles(db)
+
+    threads = [threading.Thread(target=ask, args=(name,)) for name in ("first", "second")]
+    threads[0].start()
+    assert reading.wait(10)
+    threads[1].start()
+    threads[1].join(5)
+    answered_while_reading = dict(got)
+    finish.set()
+    for t in threads:
+        t.join(10)
+    assert answered_while_reading == {"second": None}
+    assert got["first"] == mb_bundle_units.current_bundles(db) == {"CK": "읽은 값"}
 
 
 def test_recheck_does_not_make_other_requests_wait(db, clock, monkeypatch):

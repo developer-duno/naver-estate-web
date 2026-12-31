@@ -4,9 +4,9 @@ import re
 from typing import Optional
 
 from sqlalchemy import and_, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
-from db.mb_bundle_units import current_bundles
+from db.mb_bundle_units import READ_NOW, Bundle, given_or_current
 from db.mb_models import Apartment, MBTrade
 from db.mb_unsold_view import UnsoldView, UnsoldViewUnavailable, card_rows, views_from
 
@@ -38,13 +38,22 @@ def _build_mb_trade_order_clause(sort_by: str):
     return sort_map.get(sort_by, sort_map["deal_month_desc"])
 
 
-def _apply_keyword_filter(conditions: list, keyword: Optional[str]):
-    """키워드 ILIKE 필터 (% _ 이스케이프)"""
+def _apply_keyword_filter(conditions: list, keyword: Optional[str], by_bundle: bool = False):
+    """키워드 ILIKE 필터 (% _ 이스케이프)
+
+    by_bundle=True 면 같은 묶음의 아무 줄 이름에나 맞으면 된다 — 카드로 나가는 줄은 하나뿐이라 그 줄 이름에만 걸면
+    다른 표기(「○○역 △△」 / 「○○역△△」)로는 단지를 못 찾는다. 시도·구 조건은 그대로 카드 줄에 걸린다.
+    """
     if keyword:
         kw = keyword.strip()
         if kw:
             escaped = kw.replace("%", "\\%").replace("_", "\\_")
-            conditions.append(Apartment.name.ilike(f"%{escaped}%"))
+            if by_bundle:
+                row = aliased(Apartment)
+                named = select(func.coalesce(row.complex_key, row.id)).where(row.name.ilike(f"%{escaped}%", escape="\\"))
+                conditions.append(func.coalesce(Apartment.complex_key, Apartment.id).in_(named))
+            else:
+                conditions.append(Apartment.name.ilike(f"%{escaped}%"))
 
 
 # ── 단지 목록 — 카드 묶기 · 정렬 · 쪽 자르기 ─────────────────
@@ -80,6 +89,7 @@ def _paginate_deduped_apartments(
     page: int,
     page_size: int,
     unsold_only: bool = False,
+    bundles: Optional[dict[str, Bundle]] = READ_NOW,
 ) -> tuple[list["Apartment"], int]:
     """conditions 에 맞는 단지를 묶음마다 카드 한 장으로 모아 (그 쪽의 행 목록, 전체 카드 수) 반환.
 
@@ -88,7 +98,7 @@ def _paginate_deduped_apartments(
     unsold_only=True 면 미분양 수가 보이거나 비공개인 카드만 두고 비공개는 어떤 정렬이든 뒤로 —
     VIEW 를 못 읽으면 UnsoldViewUnavailable(빈 목록은 「미분양 없음」으로 읽힌다).
     """
-    bundles = current_bundles(db)
+    bundles = given_or_current(db, bundles)
     if unsold_only and bundles is None:
         raise UnsoldViewUnavailable()
     rows = db.execute(

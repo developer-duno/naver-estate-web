@@ -9,7 +9,7 @@ from typing import NamedTuple, Optional
 
 from sqlalchemy.orm import Session
 
-from db.mb_bundle_units import Bundle, bundle_key, current_bundles, seconds_to_retry
+from db.mb_bundle_units import READ_NOW, Bundle, bundle_key, given_or_current, seconds_to_retry
 
 # 실제 자료 출처 → 수의 종류. 청약홈 수는 「남은 세대」가 아니라 그 공고의 추가 모집 세대수다.
 # 그 밖(kosis = 구 합계를 나눈 추정, hold, 빈칸, 모르는 값)은 실제로 입증되지 않아 가린다(👤 2026-12-31).
@@ -54,9 +54,11 @@ def views_from(bundles: Optional[dict[str, Bundle]], apartments) -> dict[str, Un
     return {a.id: to_view(find_bundle(bundles, a)) for a in apartments}
 
 
-def unsold_view(db: Session, apartments) -> dict[str, UnsoldView]:
+def unsold_view(
+    db: Session, apartments, bundles: Optional[dict[str, Bundle]] = READ_NOW,
+) -> dict[str, UnsoldView]:
     """줄 id → UnsoldView. 받은 줄은 모두 담는다."""
-    return views_from(current_bundles(db), apartments)
+    return views_from(given_or_current(db, bundles), apartments)
 
 
 def card_rows(bundles: Optional[dict[str, Bundle]], rows: list) -> list:

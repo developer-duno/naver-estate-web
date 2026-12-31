@@ -4,6 +4,7 @@
 실행: python -m pytest tests/test_mb_unsold_list.py -q
 """
 
+import threading
 from datetime import date
 
 import pytest
@@ -114,13 +115,89 @@ def test_cards_follow_bundle_not_name(client, db):
 
 
 def test_filter_applies_to_card_row(client, db):
-    """구·검색어 조건은 카드 줄에 건다 — 카드가 아닌 줄만 맞으면 나오지 않는다"""
+    """시도·구 조건은 카드 줄에 건다 — 카드가 아닌 줄만 맞으면 나오지 않는다. 검색어는 묶음의 아무 줄에나 맞으면 된다"""
     _add(db, "A1", "CK", name="한빛마을", gu="북구")
     _add(db, "A2", "CK", name="두빛마을", gu="남구")
     add_bundle(db, "CK", ["A1", "A2"], material="A1")
     assert _get(client, "/api/mb/apartments", keyword="한빛", gu="북구")["total"] == 1
-    assert _get(client, "/api/mb/apartments", keyword="두빛")["total"] == 0
+    assert _get(client, "/api/mb/apartments", keyword="두빛")["total"] == 1
+    assert _get(client, "/api/mb/apartments", keyword="두빛", gu="북구")["total"] == 1
+    assert _get(client, "/api/mb/apartments", keyword="두빛", gu="남구")["total"] == 0
     assert _get(client, "/api/mb/apartments", gu="남구")["total"] == 0
+
+
+# ── 이름 검색 ─────────────────────────────────────────────────
+
+
+def _search(client, keyword, **params):
+    """두 목록의 (카드 id 들, 전체 수)"""
+    got = []
+    for path, key in (("apartments", "apartments"), ("unsold", "unsold")):
+        body = _get(client, f"/api/mb/{path}", keyword=keyword, **params)
+        got.append(([x["id"] for x in body[key]], body["total"]))
+    return got
+
+
+def test_search_matches_any_row_of_bundle(client, db):
+    """어느 구성원 줄의 이름으로 찾아도 카드는 한 장이고 값은 묶음 값 — 두 줄 다 맞아도 겹치지 않는다"""
+    _add(db, "A1", "CK", "kosis", 999, name="가상역 푸른마을")
+    _add(db, "A2", "CK", "applyhome", 999, name="가상역푸른마을", unsold_as_of=date(2026, 9, 22))
+    _add(db, "B1", "CK-B", name="다른마을")
+    add_bundle(db, "CK", ["A2", "A1"], material="A1", source="applyhome", unsold=5)
+    add_bundle(db, "CK-B", ["B1"])
+    for keyword in ("가상역 푸른마을", "가상역푸른마을", "가상역", " 푸른마을 "):
+        assert _search(client, keyword) == [(["A1"], 1)] * 2, keyword
+        for path in ("apartments", "unsold"):
+            row = _get(client, f"/api/mb/{path}", keyword=keyword)[path][0]
+            assert _fields(row) == (5, "recruit", None, False, None)
+    assert _search(client, "가상역푸른 마을") == [([], 0)] * 2  # 띄어쓰기를 지워 견주지는 않는다
+    assert _search(client, "없는마을") == [([], 0)] * 2
+
+
+def test_search_row_without_complex_key(client, db):
+    """묶음 열쇠가 빈 줄은 저 혼자 한 묶음이다 — 이름이 맞는 다른 빈 줄에 딸려 나오지 않는다"""
+    _add(db, "N1", None, name="한빛마을")
+    _add(db, "N2", None, name="두빛마을")
+    add_bundle(db, "N1", ["N1"], source="applyhome", unsold=5)
+    add_bundle(db, "N2", ["N2"], source="applyhome", unsold=5)
+    assert _search(client, "한빛") == [(["N1"], 1)] * 2
+
+
+@pytest.mark.parametrize("keyword, found", [("100%", ["P1"]), ("A_B", ["U1"]), ("%마을", []), ("__", [])])
+def test_search_percent_and_underscore_are_plain_letters(client, db, keyword, found):
+    """% 와 _ 는 아무 글자가 아니라 그 글자 그대로 찾는다"""
+    for id_, name in (("P1", "분양100%단지"), ("P2", "분양1000단지"), ("U1", "A_B마을"), ("U2", "AXB마을")):
+        _add(db, id_, f"CK-{id_}", name=f"카드{id_}")
+        _add(db, f"M{id_}", f"CK-{id_}", name=name)
+        add_bundle(db, f"CK-{id_}", [f"M{id_}", id_], material=id_, source="applyhome", unsold=5)
+    assert _search(client, keyword) == [(found, len(found))] * 2
+
+
+def test_search_page_boundaries(client, db):
+    """검색 결과도 카드 수로 쪽을 자른다 — 겹침·빠짐이 없고 전체 수가 카드 수"""
+    for i in range(5):
+        _add(db, f"C{i}", f"CK{i}", name=f"카드{i}")
+        _add(db, f"M{i}", f"CK{i}", name="가상 푸른마을(1차)")
+        _add(db, f"L{i}", f"CK{i}", name="가상 푸른마을(2차)")
+        add_bundle(db, f"CK{i}", [f"M{i}", f"L{i}", f"C{i}"], material=f"C{i}", source="applyhome", unsold=5)
+    pages = [_search(client, "푸른마을", page=p, page_size=2, sort_by="name_asc") for p in (1, 2, 3, 4)]
+    assert pages == [[(ids, 5)] * 2 for ids in (["C0", "C1"], ["C2", "C3"], ["C4"], [])]
+
+
+def test_search_unsold_only_uses_bundle_value(client, db):
+    """「미분양만」 검색 — 이름이 맞은 줄에 수가 있어도 묶음이 안 보이는 값이면 빠진다"""
+    _add(db, "A1", "CK", "kosis", 999, name="한빛마을")
+    _add(db, "A2", "CK", "applyhome", 999, name="두빛마을")
+    add_bundle(db, "CK", ["A1", "A2"], source="kosis", unsold=40)
+    assert _search(client, "두빛") == [(["A1"], 1), ([], 0)]
+
+
+def test_search_when_view_never_read(client, db):
+    """강등이어도 검색은 묶음 단위 — 표의 열쇠로 묶는다"""
+    _add(db, "A1", "CK", name="한빛마을")
+    _add(db, "A2", "CK", name="두빛마을")
+    body = _get(client, "/api/mb/apartments", keyword="두빛")
+    assert ([x["id"] for x in body["apartments"]], body["total"]) == (["A1"], 1)
 
 
 # ── 정렬 × 쪽 경계 ────────────────────────────────────────────
@@ -232,6 +309,63 @@ def test_failed_view_keeps_last_values_then_degrades(client, db):
     assert len(client.get("/api/mb/unsold/A1/history").json()["items"]) == 1
     _age(24 * 3600)
     _assert_degraded(client)
+
+
+def test_long_first_read_degrades_instead_of_hanging(client, db, monkeypatch):
+    """다른 요청이 첫 읽기를 오래 쥐고 있으면 상한까지만 기다리고 강등으로 답한다"""
+    _listed(db)
+    monkeypatch.setattr(mb_bundle_units, "_FIRST_WAIT_SEC", 0.05)
+    lock = mb_bundle_units._load_lock
+    lock.acquire()
+    late = threading.Timer(10, lock.release)  # 상한이 없으면 여기서 풀려 200 이 나온다(시험이 매달리지 않게)
+    late.start()
+    try:
+        _assert_degraded(client)
+    finally:
+        late.cancel()
+        if lock.locked():
+            lock.release()
+    assert _get(client, "/api/mb/unsold")["total"] == 1
+
+
+# ── 한 요청 = 묶음 사전 한 판 ─────────────────────────────────
+
+
+@pytest.mark.parametrize("path, fetch", [("apartments", "get_apartments_page"), ("unsold", "get_unsold_by_region")])
+@pytest.mark.parametrize("before, after", [
+    ("읽은 값", "빈 사전"),
+    ("강등", "읽은 값"),
+])
+def test_one_request_uses_one_bundle_map(client, db, monkeypatch, path, fetch, before, after):
+    """목록을 고른 뒤 사전이 바뀌어도 응답 칸은 고른 그 판의 값 — 강등으로 고른 목록도 끝까지 강등"""
+    _add(db, "A1", "CK", "govlist", 25)
+    add_bundle(db, "CK", ["A1"], source="govlist", unsold=25, units=1200, listed_as_of=date(2026, 10, 31))
+    monkeypatch.setattr(mb_bundle_units, "_is_postgres", lambda _db: True)
+    monkeypatch.setattr(mb_bundle_units, "_is_marker_applied", lambda _db: True)
+    maps = {"읽은 값": mb_bundle_units.current_bundles(db), "빈 사전": {}}
+    now = mb_bundle_units._state["loaded_at"]
+
+    def put(name):
+        mb_bundle_units._state.update(
+            {"bundles": maps.get(name), "loaded_at": now if name in maps else None, "checked_at": now})
+
+    real = getattr(mb_queries, fetch)
+
+    def fetch_then_swap(*args, **kw):
+        try:
+            return real(*args, **kw)
+        finally:
+            put(after)
+
+    monkeypatch.setattr(mb_queries, fetch, fetch_then_swap)
+    put(before)
+    res = client.get(f"/api/mb/{path}", params={"region": "광주"})
+    if before == "강등" and path == "unsold":
+        assert res.status_code == 503
+        return
+    row = res.json()[path][0]
+    seen = (_fields(row), row["bundle_units"])
+    assert seen == ((BLANK, None) if before == "강등" else ((25, "listed", "2026-10-31", False, "2026-10-31"), 1200))
 
 
 # ── 추이 ──────────────────────────────────────────────────────

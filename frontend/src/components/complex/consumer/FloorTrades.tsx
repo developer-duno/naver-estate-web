@@ -102,7 +102,7 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
           )}
           {rows.length > 0 && <div className="xl:col-start-2"><TradeTable id={tableId} rows={rows} isNearRow={floor != null ? nearRow : undefined} /></div>}
           {floor != null && below > 0 && (
-            <p className="text-xs text-brand-muted xl:col-span-full xl:row-start-6 xl:mb-0 xl:mt-3">지하층 거래 {below}건은 {!expanded && more ? "그림에 없어요. 「모두 보기」를 누르면 표에 나와요." : "그림에 없고 표에만 있어요."}</p>
+            <p className="text-xs text-brand-muted xl:col-span-full xl:row-start-6 xl:mb-0 xl:mt-3">지하층 거래 {below}건은 {!expanded && more ? <>그림에 없어요.<span className="no-print"> 「모두 보기」를 누르면 표에 나와요.</span></> : "그림에 없고 표에만 있어요."}</p>
           )}
           {more && (
             <button

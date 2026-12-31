@@ -1,6 +1,11 @@
 "use client";
 
-import type { AcquisitionHouses, AcquisitionPropertyType } from "@/lib/acquisition-tax";
+import {
+  NATIONAL_HOUSING_AREA_M2,
+  NON_URBAN_EUPMYEON_AREA_M2,
+  type AcquisitionHouses,
+  type AcquisitionPropertyType,
+} from "@/lib/acquisition-tax";
 
 const RADIO_LABEL_CLASS = "flex items-center gap-2 min-h-11 px-3 rounded-md border border-gray-300";
 // 집 수 네 칸 — 390px 이상이면 여백을 줄여 한 줄, 더 좁으면 2+2, 넓은 화면(sm)은 다른 칸과 같은 모양
@@ -15,6 +20,7 @@ interface Props {
   isRegulatedArea: boolean;
   isFirstTime: boolean;
   areaM2: number;
+  isNonUrbanEupMyeon: boolean;
   amountManwon: number;
   firstTimeDisabledReason: string | null;
   onPropertyTypeChange: (v: AcquisitionPropertyType) => void;
@@ -23,17 +29,21 @@ interface Props {
   onIsRegulatedAreaChange: (v: boolean) => void;
   onIsFirstTimeChange: (v: boolean) => void;
   onAreaM2Change: (v: number) => void;
+  onIsNonUrbanEupMyeonChange: (v: boolean) => void;
   onAmountChange: (v: number) => void;
 }
 
 export default function AcquisitionInputs(props: Props) {
   const {
-    propertyType, isCorporation, houses, isRegulatedArea, isFirstTime, areaM2, amountManwon,
+    propertyType, isCorporation, houses, isRegulatedArea, isFirstTime, areaM2, isNonUrbanEupMyeon, amountManwon,
     firstTimeDisabledReason,
     onPropertyTypeChange, onIsCorporationChange, onHousesChange, onIsRegulatedAreaChange,
-    onIsFirstTimeChange, onAreaM2Change, onAmountChange,
+    onIsFirstTimeChange, onAreaM2Change, onIsNonUrbanEupMyeonChange, onAmountChange,
   } = props;
   const regulatedDisabled = isCorporation || houses === 1;
+  // 읍·면 칸은 답이 갈리는 집(주택 · 85 초과~100㎡ 이하)에만 보인다 — 숨은 동안 값은 남지만 계산과 안내에는 영향이 없다
+  const showEupMyeon = propertyType === "house"
+    && areaM2 > NATIONAL_HOUSING_AREA_M2 && areaM2 <= NON_URBAN_EUPMYEON_AREA_M2;
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-5">
@@ -85,6 +95,22 @@ export default function AcquisitionInputs(props: Props) {
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-11"
         />
         <p className="mt-1 text-xs text-gray-500">전용 85㎡ 이하 주택은 농어촌특별세가 붙지 않습니다 (가진 집 수와 관계없이 · 오피스텔·상가 제외)</p>
+        {showEupMyeon && (
+          <div className="mt-1">
+            <label className="flex items-center gap-2 min-h-11">
+              <input
+                type="checkbox"
+                checked={isNonUrbanEupMyeon}
+                onChange={(e) => onIsNonUrbanEupMyeonChange(e.target.checked)}
+                aria-describedby="non-urban-eupmyeon-help"
+              />
+              <span className="text-sm text-gray-700 break-keep">수도권 밖 읍·면이고 도시지역이 아닌 곳의 집이에요</span>
+            </label>
+            <p id="non-urban-eupmyeon-help" className="text-xs text-gray-500 ml-6 mt-0.5 break-keep">
+              이런 곳은 전용 100㎡ 이하까지 농어촌특별세가 붙지 않습니다. 읍·면이라도 주거·상업·공업·녹지지역이면 도시지역이라 85㎡ 기준입니다(토지이음에서 주소로 확인). 잘 모르면 켜지 마세요.
+            </p>
+          </div>
+        )}
       </div>
 
       <fieldset>

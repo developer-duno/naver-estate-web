@@ -1,13 +1,13 @@
 /**
  * 취득세 요율표 + 헬퍼 함수 (지방세법 제11조 + 시행령 + 농특세법, 2026 기준).
  * 표준세율: 1주택 매매. 중과세율: 다주택 조정대상지역.
- * 농특세: 1주택 면적 ≤85m² 비과세. 교육세: 표준 시 baseTax×10%, 중과 시 매매가×4%×10%.
+ * 농특세: 주택 면적 ≤85m² 비과세(수도권 밖 읍·면의 도시지역이 아닌 곳은 ≤100m²). 교육세: 표준 시 baseTax×10%, 중과 시 매매가×4%×10%.
  *
  * 위택스 도메인 검증값 (acquisition-tax.test.ts witax-cases) 으로 박제 정확성 보장.
  */
 
 import type { AcquisitionHouses, AcquisitionInput } from "./acquisition-types";
-import { NATIONAL_HOUSING_AREA_M2 } from "./acquisition-types";
+import { NATIONAL_HOUSING_AREA_M2, NON_URBAN_EUPMYEON_AREA_M2 } from "./acquisition-types";
 
 // 200만원 = 2,000,000원 (생애최초 본세 감면 한도, 지방세특례제한법 제36조의3)
 export const 감면액_원 = 2_000_000;
@@ -53,24 +53,38 @@ export function 중과세율(houses: AcquisitionHouses, isRegulatedArea: boolean
 }
 
 /**
+ * 서민주택 면적 한도(m² · 이하면 농특세 0) — 국민주택규모와 같다 (농특세법 시행령 제4조 제5항 → 주택법 제2조 제6호).
+ * 보통 85, 수도권 밖 읍·면의 도시지역이 아닌 곳은 100. 세율과 안내 글이 이 함수 하나를 같이 쓴다.
+ */
+export function 서민주택_면적한도(isNonUrbanEupMyeon: boolean | undefined): number {
+  return isNonUrbanEupMyeon ? NON_URBAN_EUPMYEON_AREA_M2 : NATIONAL_HOUSING_AREA_M2;
+}
+
+/**
  * 농특세율 (농특세법 제5조 + 농특세법 시행령 제4조).
- * standard 1주택 + 면적 ≤85m²: 0 (비과세). standard 1주택 + 면적 >85m²: 0.2%.
- * multi-house 8%: 0.6%, 12%(법인 주택 포함): 1.0% (단, 면적 ≤85m² 는 중과세율 무관 비과세).
- * officetel: 0.2% 고정.
+ * 한도 = 85m²(읍·면 예외 100m² · 위 서민주택_면적한도).
+ * standard + 면적 ≤한도: 0 (비과세). standard + 면적 >한도: 0.2%.
+ * multi-house 8%: 0.6%, 12%(법인 주택 포함): 1.0% (단, 면적 ≤한도 는 중과세율 무관 비과세).
+ * officetel: 0.2% 고정(면적·지역을 안 본다).
  *
- * 면적 비과세: 국민주택규모(85m²) 이하는 다주택 중과(8%/12%)여도 농특세 0.
+ * 면적 비과세: 국민주택규모(85m² · 읍·면 예외 100m²) 이하는 다주택 중과(8%/12%)여도 농특세 0.
  * 근거 = 위택스 미리계산 실측 2026-12-22: 10억 85m² 이하 3주택 84,000,000 · 4주택 124,000,000(농특세 0).
  */
-export function 농특세율(rate: number, area_m2: number, branch: "standard" | "multi-house" | "officetel"): number {
+export function 농특세율(
+  rate: number,
+  area_m2: number,
+  branch: "standard" | "multi-house" | "officetel",
+  isNonUrbanEupMyeon: boolean | undefined,
+): number {
   if (branch === "officetel") return 0.002;
-  // 국민주택규모(85m²) 이하는 standard·multi-house 공통 비과세 (중과세율 무관)
-  if (area_m2 > 0 && area_m2 <= NATIONAL_HOUSING_AREA_M2) return 0;
+  // 국민주택규모 이하는 standard·multi-house 공통 비과세 (중과세율 무관)
+  if (area_m2 > 0 && area_m2 <= 서민주택_면적한도(isNonUrbanEupMyeon)) return 0;
   if (branch === "multi-house") {
     if (rate >= 0.12) return 0.01;
     if (rate >= 0.08) return 0.006;
     return 0.002;
   }
-  // standard (면적 >85m²)
+  // standard (면적 >한도)
   return 0.002;
 }
 

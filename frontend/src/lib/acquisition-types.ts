@@ -20,12 +20,18 @@ export interface AcquisitionInput {
   isFirstTime: boolean;
   isCorporation?: boolean;        // 법인이 사는 경우(옵션, 없으면 개인) — 주택이면 집 수·지역과 무관하게 12%
   area_m2: number;                // 전용면적 — UI 초기값 84 (가장 흔한 매물)
+  /**
+   * 수도권 밖 + 읍·면 + 도시지역 아님, 셋을 모두 갖춘 곳의 집(옵션, 없으면 아님) — 농특세가 0 인 면적이 100㎡ 까지로 넓어진다.
+   * 근거 = 농어촌특별세법 제4조 제11호 · 같은 법 시행령 제4조 제5항 · 주택법 제2조 제6호.
+   */
+  isNonUrbanEupMyeon?: boolean;
 }
 
 export type AcquisitionNoticeKey =
   | "multi-house-rural"
   | "first-time-base-only"
   | "area-85-exempt"
+  | "area-100-exempt"
   | "first-time-rejected"
   | "corporation-heavy"
   | "corporation-metro"
@@ -60,4 +66,6 @@ export const EMPTY_RESULT: AcquisitionResult = {
 
 // 면적 가드 임계값 — 상수화로 매트릭스/테스트와 일관
 export const NATIONAL_HOUSING_AREA_M2 = 85;
+// 국민주택규모 예외 — 수도권 밖 읍·면의 도시지역이 아닌 곳 (주택법 제2조 제6호)
+export const NON_URBAN_EUPMYEON_AREA_M2 = 100;
 export const DEFAULT_AREA_M2 = 84;

@@ -22,6 +22,7 @@ export default function AcquisitionCalculator() {
   const [isRegulatedArea, setIsRegulatedArea] = useState(false);
   const [isFirstTime, setIsFirstTime] = useState(false);
   const [areaM2, setAreaM2] = useState<number>(DEFAULT_AREA_M2);
+  const [isNonUrbanEupMyeon, setIsNonUrbanEupMyeon] = useState(false);
   const [amountManwon, setAmountManwon] = useState(0);
 
   const amountWon = amountManwon * 10_000;
@@ -61,6 +62,7 @@ export default function AcquisitionCalculator() {
     setIsRegulatedArea(false);
     setIsFirstTime(false);
     setAreaM2(DEFAULT_AREA_M2);
+    setIsNonUrbanEupMyeon(false);
     setAmountManwon(0);
   }, []);
 
@@ -73,9 +75,10 @@ export default function AcquisitionCalculator() {
       isFirstTime: firstTimeDisabledReason ? false : isFirstTime,
       isCorporation,
       area_m2: areaM2,
+      isNonUrbanEupMyeon,
     };
     return calculateAcquisitionTax(input);
-  }, [amountWon, propertyType, houses, isRegulatedArea, isFirstTime, isCorporation, areaM2, firstTimeDisabledReason]);
+  }, [amountWon, propertyType, houses, isRegulatedArea, isFirstTime, isCorporation, areaM2, isNonUrbanEupMyeon, firstTimeDisabledReason]);
 
   return (
     <div className="space-y-4">
@@ -86,6 +89,7 @@ export default function AcquisitionCalculator() {
         isRegulatedArea={isRegulatedArea}
         isFirstTime={isFirstTime}
         areaM2={areaM2}
+        isNonUrbanEupMyeon={isNonUrbanEupMyeon}
         amountManwon={amountManwon}
         firstTimeDisabledReason={firstTimeDisabledReason}
         onPropertyTypeChange={handlePropertyTypeChange}
@@ -94,6 +98,7 @@ export default function AcquisitionCalculator() {
         onIsRegulatedAreaChange={setIsRegulatedArea}
         onIsFirstTimeChange={setIsFirstTime}
         onAreaM2Change={setAreaM2}
+        onIsNonUrbanEupMyeonChange={setIsNonUrbanEupMyeon}
         onAmountChange={setAmountManwon}
       />
       <div className="flex justify-end">

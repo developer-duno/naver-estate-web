@@ -1,7 +1,8 @@
 import type { MbApartment } from "@/types";
 import { buildCompareXlsx, safeCellValue } from "./compare-export";
-import { MB_COMPARE_ROWS, formatCellValue } from "./mb-compare-utils";
+import { compareCellText, compareRowsFor } from "./mb-compare-utils";
 import { today } from "./mb-export";
+import { unsoldNote } from "./mb-unsold-label";
 
 export async function exportMbCompareToXlsx(apartments: MbApartment[]) {
   await buildCompareXlsx({
@@ -11,9 +12,11 @@ export async function exportMbCompareToXlsx(apartments: MbApartment[]) {
       header: safeCellValue(a.name),
       width: 22,
     })),
-    rows: MB_COMPARE_ROWS.map((row) => [
+    rows: compareRowsFor(apartments).map((row) => [
       safeCellValue(row.label),
-      ...apartments.map((a) => safeCellValue(formatCellValue(row.getValue(a)))),
+      ...apartments.map((a) =>
+        safeCellValue([compareCellText(row, a), row.unsold && unsoldNote(a)].filter(Boolean).join(" ")),
+      ),
     ]),
     filename: `미분양비교_${today()}.xlsx`,
   });

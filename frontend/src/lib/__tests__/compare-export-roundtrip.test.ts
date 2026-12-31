@@ -106,19 +106,17 @@ describe("미분양 비교 엑셀 — 실제 파일 왕복", () => {
       gu: "강남구",
       units: 1500,
       unsold: 10,
-      unsold_rate: 2.5,
     } as MbApartment;
     await exportMbCompareToXlsx([apt]);
 
     const ws = await reopenDownloaded("미분양 비교");
     const table = sheetToTable(ws);
-    expect(table.slice(0, 6)).toEqual([
+    expect(table.slice(0, 5)).toEqual([
       ["항목", "미분양단지"],
       ["단지명", "미분양단지"],
       ["지역", "서울 강남구"],
       ["세대수", (1500).toLocaleString()],
       ["미분양", "10"],
-      ["미분양률(%)", "2.5"],
     ]);
     expect(downloadNames[0]).toMatch(/^미분양비교_\d{4}-\d{2}-\d{2}\.xlsx$/);
   });

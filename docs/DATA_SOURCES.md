@@ -56,7 +56,7 @@ articles 약 150만 행 988MB · trades 약 105만 행 · complex_price_history 
 | `collect_childcare` | `api.childcare.go.kr` (CPMS cpmsapi030) | infra |
 | `collect_region_stats` | `www.reb.or.kr/r-one/openapi` (한국부동산원 R-ONE — 시군구 전세가율·시도 전월세전환율, 열쇠 `RONE_API_KEY`) | region_stats (세션 473 — 옛 범죄 점수 잡 `infra.crime_*` 은 삭제, 칸은 남고 값은 비움) |
 | `collect_officetel_presale` · `collect_rental_presale` | `api.odcloud.kr/api/ApplyhomeInfoDetailSvc` (청약홈) | officetel_* · rental_* |
-| `official_price` | `api.vworld.kr/ned/data` (공동주택 공시가격) | complex_official_price |
+| `official_price` (예약 없음 · 해마다 손으로 `scripts/load_official_price_file.py`) | `www.data.go.kr/data/3073746` (국토교통부 공동주택 공시가격 파일) | complex_official_price |
 | `api_version_probe` | data.go.kr 계열 엔드포인트 최소호출(생사 확인) | — (알림만) |
 | `collect_metrics` · `vacuum_maintenance` · `crawler_monitor` · `billing_charge` | **외부 없음**(DB 집계·유지보수·PortOne 결제) | complexes · monitor_alerts 등 |
 

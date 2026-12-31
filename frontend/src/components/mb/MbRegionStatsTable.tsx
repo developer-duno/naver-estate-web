@@ -52,12 +52,12 @@ export default function MbRegionStatsTable({ regions }: Props) {
               )}
             </div>
             {/* 3행: 미분양 강조 + 평균가 */}
-            <div className="flex items-center justify-between text-sm mb-1">
-              <span className="text-gray-500">미분양</span>
-              <span className="font-semibold text-red-600">
-                {r.regional_unsold?.toLocaleString() ?? "-"}
-              </span>
-            </div>
+            {r.regional_unsold != null && (
+              <div className="flex items-center justify-between text-sm mb-1">
+                <span className="text-gray-500">미분양</span>
+                <span className="font-semibold text-red-600">{r.regional_unsold.toLocaleString()}</span>
+              </div>
+            )}
             {/* 4행: 평균가·전세율·공급 */}
             <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-gray-500">
               {r.avg_price != null && (
@@ -127,7 +127,7 @@ export default function MbRegionStatsTable({ regions }: Props) {
               <td className="px-3 py-2 text-gray-600">{r.gu ?? r.region}</td>
               <td className="px-3 py-2 text-right">{r.population?.toLocaleString() ?? "-"}</td>
               <td className="px-3 py-2 text-right hidden sm:table-cell">{r.households?.toLocaleString() ?? "-"}</td>
-              <td className="px-3 py-2 text-right font-medium text-red-600">
+              <td className={`px-3 py-2 text-right ${r.regional_unsold != null ? "font-medium text-red-600" : ""}`}>
                 {r.regional_unsold?.toLocaleString() ?? "-"}
               </td>
               <td className="px-3 py-2 text-right">

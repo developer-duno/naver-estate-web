@@ -44,11 +44,19 @@ describe("markerLabel — competition (분양결과)", () => {
 describe("markerLabel — unsold (미분양)", () => {
   it("미분양 호수가 있으면 미분양N", () => {
     expect(markerLabel(apt({ unsold: 120 }), "unsold")).toBe("미분양120");
+    expect(markerLabel(apt({ unsold: 25, unsold_kind: "listed" }), "unsold")).toBe("미분양25");
+  });
+  it("청약홈 수는 추가 모집N", () => {
+    expect(markerLabel(apt({ unsold: 1187, unsold_kind: "recruit" }), "unsold")).toBe("추가 모집1,187");
+  });
+  it("1세대도 수로 보인다", () => {
+    expect(markerLabel(apt({ unsold: 1, unsold_kind: "listed" }), "unsold")).toBe("미분양1");
   });
   it("미분양 0(완판)은 폴백 — 단지명", () => {
     expect(markerLabel(apt({ unsold: 0 }), "unsold")).toBe("래미안테스트");
   });
   it("미분양 정보 없으면 단지명", () => {
     expect(markerLabel(apt(), "unsold")).toBe("래미안테스트");
+    expect(markerLabel(apt({ unsold: null }), "unsold")).toBe("래미안테스트"); // 추정이라 서버가 비운 단지
   });
 });

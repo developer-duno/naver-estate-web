@@ -23,6 +23,16 @@ describe("HomeToolCards — 계산기 모음 7칸", () => {
     expect(screen.getByRole("link", { name: "계약 체크 목록 — 전세 · 월세 · 매매" })).toHaveAttribute("href", "/checklist");
   });
 
+  // 세션 600 — 자료실 수첩이 열리면 서버 장이 넘기는 칸(닫혀 있으면 안 넘겨 위처럼 7칸)
+  it("자료실 칸을 받으면 맨 끝에 8번째로 그린다", () => {
+    render(<HomeToolCards libraryCard={{ href: "/library/visit", title: "수첩", desc: "견주기" }} />);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(8);
+    expect(links[7]).toHaveAttribute("href", "/library/visit");
+    expect(links[7]).toHaveAccessibleName("수첩 — 견주기");
+    expect(links[7].className).not.toContain("bg-brand-orange");
+  });
+
   it("후순위 대출 한도 칸만 주황 강조", () => {
     render(<HomeToolCards />);
     expect(screen.getByRole("link", { name: /후순위 대출 한도/ }).className).toContain("bg-brand-orange");

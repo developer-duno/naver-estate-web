@@ -3,7 +3,7 @@
  * 실행: npx vitest run src/lib/__tests__/mb-compare-utils.test.ts
  */
 import { describe, it, expect } from "vitest";
-import { formatCellValue, MB_COMPARE_ROWS } from "../mb-compare-utils";
+import { compareCellText, compareRowsFor, formatCellValue, MB_COMPARE_ROWS } from "../mb-compare-utils";
 import * as mbCompareUtils from "../mb-compare-utils";
 import type { MbApartment } from "@/types";
 
@@ -15,7 +15,6 @@ function makeApt(overrides: Partial<MbApartment> = {}): MbApartment {
     gu: "강남구",
     units: 500,
     unsold: 10,
-    unsold_rate: 2.0,
     presale_min_price: 50000,
     presale_max_price: 80000,
     presale_pp: 3000,
@@ -66,12 +65,13 @@ describe("formatCellValue (셀 포맷)", () => {
 });
 
 describe("MB_COMPARE_ROWS (비교 행 정의)", () => {
-  /** 17개 비교 행이 정의됨 — 네이버 주변 중위가·전세가율 2행은 뺐다(세션 471) */
-  it("17개 비교 행이 정의되어 있고 네이버 구 단위 2행이 없다", () => {
-    expect(MB_COMPARE_ROWS).toHaveLength(17);
+  /** 16개 비교 행이 정의됨 — 네이버 주변 중위가·전세가율 2행(세션 471)과 미분양률 1행(세션 596)은 뺐다 */
+  it("16개 비교 행이 정의되어 있고 네이버 구 단위 2행·미분양률이 없다", () => {
+    expect(MB_COMPARE_ROWS).toHaveLength(16);
     const labels = MB_COMPARE_ROWS.map((r) => r.label);
     expect(labels).not.toContain("주변 중위가(만원)");
     expect(labels).not.toContain("전세가율(%)");
+    expect(labels.join()).not.toContain("미분양률");
   });
 
   /** 소음도(dB) 대신 큰 도로 거리 구간 글 — 상세 화면과 같은 basis-text 함수(세션 472) */
@@ -125,5 +125,38 @@ describe("MB_COMPARE_ROWS (비교 행 정의)", () => {
       expect(row).not.toHaveProperty("direction");
     }
     expect(mbCompareUtils).not.toHaveProperty("getBestIndices");
+  });
+});
+
+// 세션 596 — 추정 미분양 수는 서버가 null 로 비운다. 비공개 단지는 지금처럼 "-"
+describe("미분양 줄 — 낼 수가 없을 때", () => {
+  const none = makeApt({ id: "N", unsold: null });
+  const hidden = makeApt({ id: "H", unsold: null, unsold_hidden: true });
+  const real = makeApt({ id: "R", unsold: 1187, unsold_kind: "recruit" });
+  const labels = (apts: MbApartment[]) => compareRowsFor(apts).map((r) => r.label);
+  const texts = (apt: MbApartment) =>
+    MB_COMPARE_ROWS.filter((r) => r.label === "미분양").map((r) => compareCellText(r, apt));
+
+  it("고른 단지 모두 없으면 그 줄만 빠진다", () => {
+    expect(labels([none, { ...none, id: "N2" }])).toEqual(
+      MB_COMPARE_ROWS.map((r) => r.label).filter((l) => l !== "미분양"),
+    );
+  });
+
+  it("한 곳이라도 수가 있거나 비공개면 줄이 남는다", () => {
+    expect(labels([none, real])).toEqual(MB_COMPARE_ROWS.map((r) => r.label));
+    expect(labels([none, hidden])).toEqual(MB_COMPARE_ROWS.map((r) => r.label));
+  });
+
+  it("칸: 없음은 빈칸 · 비공개는 '-' · 수는 숫자", () => {
+    expect(texts(none)).toEqual([""]);
+    expect(texts(hidden)).toEqual(["-"]);
+    expect(texts(real)).toEqual(["1,187"]);
+  });
+
+  it("다른 줄의 빈 값은 '-' 그대로", () => {
+    const apt = makeApt({ discount_pct: undefined });
+    const cells = compareRowsFor([apt]).filter((r) => r.label === "할인율(%)").map((r) => compareCellText(r, apt));
+    expect(cells).toEqual(["-"]);
   });
 });

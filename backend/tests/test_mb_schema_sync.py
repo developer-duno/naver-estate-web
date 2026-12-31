@@ -45,7 +45,8 @@ MODEL_SERIALIZER_PAIRS = [
 ALLOWLIST: dict[str, set[str]] = {
     # latitude/longitude 로 이름 바꿔 노출됨 + created_at 은 생략(updated_at 만 노출, 설계 선택)
     # complex_key 는 묶음 세대수 조회 키로만 쓴다(응답엔 bundle_units 로 나감, B22)
-    "Apartment": {"lat", "lng", "created_at", "complex_key"},
+    # unsold_source 는 줄의 출처 — 응답은 묶음의 출처를 unsold_kind 로 낸다(세션 599, db/mb_unsold_view.py)
+    "Apartment": {"lat", "lng", "created_at", "complex_key", "unsold_source"},
     # apartment_id 는 부모 get_apartment_detail 응답에 이미 있어 부속 dict 엔 생략
     "Infra": {"apartment_id"},
     "School": {"apartment_id"},

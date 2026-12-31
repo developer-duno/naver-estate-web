@@ -171,6 +171,15 @@ test("/checklist · /checklist/jeonse-tenant 200 · h1 · 체크 유지", async 
   await expect(page.getByRole("checkbox", { name })).toBeChecked();
 });
 
+/** 자료실(세션 600) — 아직 닫혀 있다(lib/library/registry.ts LIBRARY_OPEN_COUNT = 0). 여는 PR 에서 200 · h1 · 적은 글 유지로 바꾼다 */
+test("닫힌 자료실 /library · /library/visit 404", async ({ page }) => {
+  await applyPublicMocks(page);
+  for (const path of ["/library", "/library/visit"]) {
+    const res = await page.goto(path);
+    expect(res?.status(), path).toBe(404);
+  }
+});
+
 /** 매매 체크 목록(세션 516) 스모크 — 중개사용 /broker/sale · 매수인용 /checklist/sale-buyer 200 · h1(스크린샷 없음) */
 test("/broker/sale · /checklist/sale-buyer 200 · h1", async ({ page }) => {
   await applyPublicMocks(page);

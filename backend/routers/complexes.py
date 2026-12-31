@@ -516,9 +516,9 @@ def get_public_price_history(
     area_m2: Optional[int] = Query(None, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
-    """면적 하나의 최근 24개월 정부 실거래 최저~최고(달마다 직거래 제외) + 2년 범위 — 무료 공개.
+    """면적 하나의 최근 24개월 정부 실거래 최저~최고(달마다 직거래 제외) + 2년 범위 + 거래 하나하나(trades) — 무료 공개.
 
-    area_m2 가 없으면 그 단지 대표 면적(rep_area_m2), 그것도 없으면 months [].
+    area_m2 가 없으면 그 단지 대표 면적(rep_area_m2), 그것도 없으면 months []·trades [].
     """
     from db.public_complex_queries import public_price_history
 
@@ -527,7 +527,7 @@ def get_public_price_history(
         raise HTTPException(status_code=404, detail="단지를 찾을 수 없습니다")
     area = area_m2 if area_m2 is not None else getattr(cpx, "rep_area_m2", None)
     response.headers["Cache-Control"] = _PUBLIC_CACHE
-    return public_price_history(db, complex_no, area)
+    return public_price_history(db, complex_no, area, with_trades=True)
 
 
 @router.get("/{complex_no}/region-trend")

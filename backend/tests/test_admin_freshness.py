@@ -222,21 +222,22 @@ def test_rental_presale_fresh_green(client, db):
     assert item["status"] == "green", f"1일 전이면 green: {item}"
 
 
-def test_official_price_monthly_meta(client, db):
-    """공시가격은 월간(30일) 주기 — 45일 전(1.5×)이면 아직 green 유지, 100일 전(3.33×)이면 red."""
+@pytest.mark.parametrize("days_ago, status", [(100, "green"), (540, "green"), (555, "yellow"), (1090, "yellow"), (1100, "red")])
+def test_official_price_yearly_meta(client, db, days_ago, status):
+    """공시가격은 해마다 한 번(365일 · 세션 600) — 547일(1.5×)까지 green, 1,095일(3×)까지 yellow, 그 뒤 red."""
     _make_admin(db)
     db.add(ComplexOfficialPrice(
         complex_no="1", stdr_year="2026", prvuse_ar="84.00",
         price_median=500000000, ho_count=10,
-        collected_at=datetime.now(timezone.utc) - timedelta(days=100),
+        collected_at=datetime.now(timezone.utc) - timedelta(days=days_ago),
     ))
     db.commit()
 
     res = client.get("/api/admin/data-freshness", headers=_auth(_token("a1")))
     item = _get_item(res.json()["items"], "official_price")
     assert item["count"] == 1
-    assert item["expected_interval_seconds"] == 86400 * 30, item
-    assert item["status"] == "red", f"100일 전(3.33×)이면 red: {item}"
+    assert item["expected_interval_seconds"] == 86400 * 365, item
+    assert item["status"] == status, item
 
 
 # ── 전수조사로 발견된 사각지대 2종: 매물 상세 보강·응급의료기관 (세션 359) ──

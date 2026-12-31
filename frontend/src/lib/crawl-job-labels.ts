@@ -103,7 +103,7 @@ export const CRAWL_JOB_LABELS: Record<string, { label: string; desc: string }> =
   },
   official_price: {
     label: "정부 공시가격 받기",
-    desc: "V-WORLD에서 법정동별 공동주택 공시가격을 받아 단지·평형별로 저장 (매월 15일, 3~7시간 소요)",
+    desc: "국토교통부가 해마다 내는 공동주택 공시가격 파일을 받아 단지·면적별로 저장 (해마다 10~11월에 한 번, 사람이 실행)",
   },
   billing_charge: {
     label: "구독료 자동 결제",

@@ -133,7 +133,7 @@ FRESHNESS_ITEMS: list[dict] = [
     {
         "key": "official_price",
         "label": "공동주택 공시가격",
-        "expected_interval_seconds": 86400 * 30,  # 월간(매월 15일 06:30)
+        "expected_interval_seconds": 86400 * 365,  # 해마다 한 번(10~11월 정부 파일 · 손으로)
         "scheduler_job_id": "official_price",
         "new_rows_kind": None,  # 전량 upsert
         "new_rows_expected": False,

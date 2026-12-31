@@ -201,7 +201,9 @@ def test_admin_elsewhere_is_what_other_computer_runs(client, db, monkeypatch, al
     if scheduler == "true":
         assert got == set()
         return
-    everything = set(admin_sched.SCHEDULER_JOB_META)
+    # 사람이 손으로 돌리는 일(공시가격 — 세션 600)은 어느 컴퓨터의 예약도 아니다
+    everything = {i for i, meta in admin_sched.SCHEDULER_JOB_META.items() if not meta.get("manual")}
+    assert everything == set(admin_sched.SCHEDULER_JOB_META) - {"official_price"}
     assert got == (everything if naver == "true" else everything - NAVER_15)
     assert not any(j["enabled"] for j in jobs)
     # 따로 꺼 둔 일(결제)은 맥미니가 맡은 일이 아니다

@@ -251,6 +251,48 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
     expect(screen.queryByText(HINT)).toBeNull();
   });
 
+  describe("위에서 눌러 고른 면적(사장님 결정 N24) — 6개월 매매가 없어도 전세 신고가 있으면 따른다", () => {
+    const top = (selected: number | null, chosen: boolean, over: Partial<Complex> = {}) =>
+      render(<JeonseSection complex={makeComplex({ ...REGION, area_rents: RENTS, ...over })} selected={selected} chosen={chosen} />);
+    const shown = () => screen.getByTestId("consumer-jeonse-deposit").textContent;
+
+    it("신규가 더 많은 면적(72)이 있어도 고른 면적(42)을 먼저 — 단추는 겹치지 않는다", () => {
+      top(42, true);
+      expect(shown()).toContain("전용 42㎡ · 최근 6개월 신규 전세 1건");
+      expect(chips()).toEqual(["42㎡ · 신규 1건", "72㎡ · 신규 3건"]);
+      expect(pressed()).toEqual(["42㎡ · 신규 1건"]);
+      expect(screen.queryByText(HINT)).toBeNull();
+      pick("72㎡ · 신규 3건");
+      expect(shown()).toContain("전용 72㎡");
+    });
+
+    it("갱신만 있는 면적(99)도 자료가 있으니 따른다", () => {
+      top(99, true);
+      expect(shown()).toContain("전용 99㎡ · 최근 6개월 신규 전세 0건");
+      expect(chips()).toEqual(["99㎡ · 신규 0건", "72㎡ · 신규 3건", "42㎡ · 신규 1건"]);
+    });
+
+    it("고른 면적에 전세 신고가 없으면 신규가 가장 많은 면적", () => {
+      top(120, true);
+      expect(shown()).toContain("전용 72㎡");
+      expect(chips()).toEqual(["72㎡ · 신규 3건", "42㎡ · 신규 1건"]);
+    });
+
+    it("아무것도 안 골랐으면 지금과 같다 — 고른 면적 없음 · 저절로 고른 대표 면적", () => {
+      const first = top(null, false);
+      expect(shown()).toContain("전용 72㎡");
+      first.unmount();
+      top(42, false, { area_prices: NO_RANGE });
+      expect(pressed()).toEqual(["84㎡ · 신규 9건"]);
+    });
+
+    it("카드를 그릴지도 같은 판정 — 지역 값이 없어도 고른 면적에 갱신이 있으면 그린다", () => {
+      const complex = makeComplex({ area_rents: [makeRent({ ...NO_NEW, deals: [] }), { ...RENEW_ONLY, area_m2: 99 }], region_jeonse_ratio: null });
+      expect(hasJeonseCard(complex, 99, true)).toBe(true);
+      expect(hasJeonseCard(complex, 59, true)).toBe(false);
+    });
+  });
+
   it("매매 범위도 신규도 없으면 신고가 있는 첫 면적", () => {
     view({ area_prices: NO_RANGE, area_rents: [{ ...RENEW_ONLY, area_m2: 99 }] });
     expect(noGroup()).toBe(true);

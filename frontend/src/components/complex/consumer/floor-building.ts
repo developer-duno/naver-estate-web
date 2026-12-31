@@ -54,7 +54,7 @@ export function nearText(painted: FloorTrade[], floor: number, top: number): { h
   const near = painted.filter((t) => isNear(t.floor, floor));
   if (near.length === 0) {
     const nearest = painted.reduce((a, b) => (Math.abs(b.floor - floor) < Math.abs(a.floor - floor) ? b : a));
-    return { head, main: "최근 2년 동안 없음", tail: `거래가 있는 가장 가까운 층은 ${nearest.floor}층이에요.` };
+    return { head, main: "최근 2년 동안 중개 거래 없음", tail: `거래가 있는 가장 가까운 층은 ${nearest.floor}층이에요.` };
   }
   const prices = near.map((t) => t.price);
   return {

@@ -38,25 +38,23 @@ describe("FloorBuilding", () => {
     expect(picture()).toHaveAttribute("viewBox", `0 0 358 ${height}`);
   });
 
-  it("층마다 거래가 있어도 이름표가 겹치지 않고 그림 안에 있다 — 고른 층과 가까운 층은 모두 달린다", () => {
-    for (const known of [true, false]) {
-      for (const top of [3, 25, 26, 35, 84]) {
-        const painted: FloorTrade[] = Array.from({ length: top }, (_, i) => ({ price: 30000 + i * 10, date: "2026-07-02", floor: i + 1, direct: false }));
-        for (const floor of [1, 2, Math.ceil(top / 2), top - 1, top]) {
-          const { unmount } = draw({ top, known, floor, painted });
-          const tags = [...picture().querySelectorAll("[data-tag]")];
-          const ys = tags.map((t) => Number(t.getAttribute("data-y"))).sort((a, b) => a - b);
-          const gaps = ys.slice(1).map((y, i) => y - ys[i]);
-          const height = Number(picture().getAttribute("viewBox")!.split(" ")[3]);
-          const at = `${known} ${top}층 건물 ${floor}층`;
-          expect(Math.min(...gaps), at).toBeGreaterThanOrEqual(TAG_GAP - 0.001);
-          expect(ys[0], at).toBeGreaterThanOrEqual(8);
-          expect(ys[ys.length - 1], at).toBeLessThanOrEqual(height - 8);
-          const shown = new Set(tags.map((t) => Number(t.getAttribute("data-tag"))));
-          for (let n = Math.max(1, floor - 3); n <= Math.min(top, floor + 3); n++) expect(shown.has(n), `${at} · ${n}층`).toBe(true);
-          unmount();
-        }
-      }
+  // 건물을 50번 그려 무겁다 — 한 시험에 몰면 부하 때 시간 한도를 넘어 층수마다 나눈다
+  const FULL = [true, false].flatMap((known) => [3, 25, 26, 35, 84].map((top) => [known, top] as const));
+  it.each(FULL)("층마다 거래가 있어도 이름표가 겹치지 않고 그림 안에 있다 — 고른 층과 가까운 층은 모두 달린다(최고층 앎 %s · %i층)", (known, top) => {
+    const painted: FloorTrade[] = Array.from({ length: top }, (_, i) => ({ price: 30000 + i * 10, date: "2026-07-02", floor: i + 1, direct: false }));
+    for (const floor of [1, 2, Math.ceil(top / 2), top - 1, top]) {
+      const { unmount } = draw({ top, known, floor, painted });
+      const tags = [...picture().querySelectorAll("[data-tag]")];
+      const ys = tags.map((t) => Number(t.getAttribute("data-y"))).sort((a, b) => a - b);
+      const gaps = ys.slice(1).map((y, i) => y - ys[i]);
+      const height = Number(picture().getAttribute("viewBox")!.split(" ")[3]);
+      const at = `${known} ${top}층 건물 ${floor}층`;
+      expect(Math.min(...gaps), at).toBeGreaterThanOrEqual(TAG_GAP - 0.001);
+      expect(ys[0], at).toBeGreaterThanOrEqual(8);
+      expect(ys[ys.length - 1], at).toBeLessThanOrEqual(height - 8);
+      const shown = new Set(tags.map((t) => Number(t.getAttribute("data-tag"))));
+      for (let n = Math.max(1, floor - 3); n <= Math.min(top, floor + 3); n++) expect(shown.has(n), `${at} · ${n}층`).toBe(true);
+      unmount();
     }
   });
 
@@ -103,10 +101,12 @@ describe("FloorBuilding", () => {
   it("값이 하나뿐이면 색 눈금 설명을 숨긴다 · 도식 안내는 늘 있다", () => {
     const one = draw({ painted: paintedTrades(FLOOR_TRADES).slice(0, 1) });
     expect(one.container.textContent).not.toMatch(/쌀수록|판 때가/);
+    expect(one.container.textContent).toContain("거래 있음"); // 주황이 무엇인지
     expect(one.container.textContent).toContain("건물 모양은 실제가 아니에요. 단지의 모든 동을 한 채로 모아 층만 쌓아 그렸어요.");
     one.unmount();
     const many = draw();
     expect(many.container.textContent).toContain("쌀수록 옅게, 비쌀수록 진하게");
+    expect(many.container.textContent).not.toContain("거래 있음");
     expect(many.container.textContent).toContain("판 때가 달라 층보다 날짜 때문에 값이 다를 수 있어요.");
   });
 });

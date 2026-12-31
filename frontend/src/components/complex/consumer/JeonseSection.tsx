@@ -13,11 +13,12 @@ export const RENTS_PREVIEW = 4;
 const RENT_SOURCE = "국토교통부 전월세 실거래가";
 
 /**
- * 카드가 다루는 면적 — 위 「최근 거래」 칩은 매매 범위가 없는 면적을 못 누르므로, 그 면적의 신규 전세는 이 카드 안 단추로 고른다.
- * upper = 위에서 고른 면적(매매 범위가 있을 때만) · options = 단추 후보([upper] + 매매 범위 없는 면적을 신규 많은 순)
+ * 카드가 다루는 면적 — 위에서 고른 면적을 따른다. 6개월 매매 범위가 없는 면적은 손님이 눌러 골랐고(chosen) 전세 신고가 있을 때만 따른다
+ * (사장님 결정 N24 · 세션 600 — 화면이 저절로 고른 대표 면적이면 신규가 가장 많은 면적부터).
+ * upper = 위에서 고른 면적(매매 범위가 있을 때만) · options = 단추 후보([따르는 면적] + 매매 범위 없는 면적을 신규 많은 순)
  * base = 처음 면적(후보 첫째 → 신고가 있는 첫 면적 → 위 선택).
  */
-function rentAreas(complex: Complex, selected: number | null) {
+function rentAreas(complex: Complex, selected: number | null, chosen: boolean) {
   const rents = complex.area_rents ?? [];
   const ranged = new Set((complex.area_prices ?? []).filter(hasRange).map((a) => a.area_m2));
   const upper = selected != null && ranged.has(selected) ? selected : null;
@@ -25,7 +26,9 @@ function rentAreas(complex: Complex, selected: number | null) {
     .filter((r) => r.new_count > 0 && !ranged.has(r.area_m2))
     .sort((a, b) => b.new_count - a.new_count)
     .map((r) => r.area_m2);
-  const options = upper != null ? [upper, ...noSale] : noSale;
+  const reported = chosen && rents.some((r) => r.area_m2 === selected && (r.new_count > 0 || r.deals.length > 0));
+  const follow = upper ?? (reported ? selected : null);
+  const options = follow != null ? [follow, ...noSale.filter((m2) => m2 !== follow)] : noSale;
   const base = options[0] ?? (rents.find((r) => r.deals.length > 0) ?? rents[0])?.area_m2 ?? selected;
   return { upper, options, base };
 }
@@ -39,9 +42,9 @@ function hasRegion(complex: Complex): boolean {
  * 격자 행 수가 카드 유무에 따라 달라 부모(ConsumerComplexView)도 이 판정을 쓴다 — 카드 안에서 고른 면적은 보지 않는다
  * (안에서 면적을 바꿔도 카드가 사라지거나 부모와 판정이 갈리지 않게).
  */
-export function hasJeonseCard(complex: Complex, selected: number | null): boolean {
+export function hasJeonseCard(complex: Complex, selected: number | null, chosen = false): boolean {
   if (complex.area_rents === undefined || isOfficetel(complex)) return false;
-  const { options, base } = rentAreas(complex, selected);
+  const { options, base } = rentAreas(complex, selected, chosen);
   return hasRegion(complex) || complex.area_rents.some(
     (r) => (r.area_m2 === base || options.includes(r.area_m2)) && (r.new_count > 0 || r.deals.length > 0),
   );
@@ -140,11 +143,16 @@ function RentDealTable({ deals }: { deals: RentDeal[] }) {
 
 /**
  * 전세는 얼마인가(세션 581) — 정부 전세 신고 최근 6개월. 위 「최근 거래」 카드에서 고른 면적을 따라 바뀌고,
- * 매매 거래가 없어 위에서 못 누르는 면적은 이 카드 안 단추로 고른다(이 카드만 바뀐다).
+ * 6개월 중개 매매가 없는 다른 면적은 이 카드 안 단추로도 고른다(이 카드만 바뀐다).
  * 보증금 범위·전세가율은 신규 계약만(BE area_rents) · 갱신과 구분 없음은 목록에만 보인다.
  * 신규가 없으면 이 단지 전세가율 없이 시군구 값만 보여 주고 까닭을 적는다(네이버 전세로 메우지 않는다).
  */
-export default function JeonseSection({ complex, selected }: { complex: Complex; selected: number | null }) {
+export default function JeonseSection({ complex, selected, chosen = false }: {
+  complex: Complex;
+  selected: number | null;
+  /** 손님이 눌러 고른 면적인가 — 화면이 처음에 저절로 고른 면적이면 false */
+  chosen?: boolean;
+}) {
   // 카드 안에서 고른 면적 — 위 선택이 바뀌는 순간 지운다(PriceRangeSection seenSelected 와 같은 방식: A→안에서 C→위에서 B→A 면 A)
   const [picked, setPicked] = useState<number | null>(null);
   const [seenSelected, setSeenSelected] = useState(selected);
@@ -152,9 +160,9 @@ export default function JeonseSection({ complex, selected }: { complex: Complex;
     setSeenSelected(selected);
     setPicked(null);
   }
-  if (!hasJeonseCard(complex, selected)) return null;
+  if (!hasJeonseCard(complex, selected, chosen)) return null;
   const rents = complex.area_rents ?? [];
-  const { upper, options, base } = rentAreas(complex, selected);
+  const { upper, options, base } = rentAreas(complex, selected, chosen);
   const area = picked != null && options.includes(picked) ? picked : base;
   const rent = rents.find((r) => r.area_m2 === area);
   const deals = rent?.deals ?? [];

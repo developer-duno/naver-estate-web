@@ -352,6 +352,17 @@ describe("ConsumerComplexView", () => {
       expect(screen.getByRole("textbox", { name: "층 번호" })).toHaveValue("5");
     });
 
+    it("위에서 6개월 거래가 없는 면적을 누르면 전세 카드도 그 면적으로 — 처음에는 저절로 고른 면적을 따르지 않는다(N24)", async () => {
+      withTrades();
+      const none = makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null, trade_count: null, trades: [] }));
+      show(makeComplex({ ...REGION, area_prices: none, area_rents: [makeRent({ area_m2: 59, new_count: 2 }), makeRent({ area_m2: 84, new_count: 9 })] }));
+      const deposit = () => screen.getByTestId("consumer-jeonse-deposit").textContent;
+      expect(deposit()).toContain("전용 84㎡");
+      const upper = within(screen.getByRole("group", { name: "면적 고르기" }));
+      fireEvent.click(upper.getByRole("button", { name: /59㎡/ })); // 이미 골라져 있던 면적을 손님이 눌러도
+      expect(deposit()).toContain("전용 59㎡");
+    });
+
     it("오피스텔은 건물도 빈 자리도 없다", async () => {
       withTrades();
       show(makeComplex({ real_estate_type_name: "오피스텔", high_floor: 22 }));

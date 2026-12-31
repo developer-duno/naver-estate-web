@@ -29,6 +29,10 @@ interface Props {
   waiting?: boolean;
 }
 
+/** 넓은 화면(카드 안쪽이 넉넉한 xl 부터)만 두 칸 — 왼쪽 그림, 오른쪽 거래. DOM 차례는 휴대폰 한 열 그대로(order 로 뒤집지 않는다) */
+const SPLIT = "xl:grid xl:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] xl:grid-rows-[auto_auto_auto_auto_1fr] xl:gap-x-5";
+const LEFT = "space-y-3 xl:col-start-1 xl:row-start-1 xl:row-span-5 xl:mb-0";
+
 /** 「최근 거래」 카드의 층 부분(세션 600) — 층 고르기 · 가까운 층 상자 · 건물 · 누른 층 거래 · 표 */
 export default function FloorTrades({ name, area, trades, recent, highFloor, kaptTop, waiting = false }: Props) {
   // null = 손님이 아직 안 고름(가장 최근 층을 보인다). 고른 층은 면적을 바꿔도 그대로 둔다
@@ -55,46 +59,61 @@ export default function FloorTrades({ name, area, trades, recent, highFloor, kap
   const here = list.filter((t) => t.floor === floor);
   const below = list.filter((t) => t.floor != null && t.floor < 1).length;
   const near = floor != null ? nearText(paintedTrades(list), floor, top) : null;
+  const split = waiting || floor != null;
   const label = start && picked == null ? start.label : FLOOR_LABEL.picked;
 
   return (
     <>
-      {waiting && <BuildingWait name={name} top={top || 15} />}
-      {floor != null && near && (
+      {floor != null && (
         <>
           <FloorPicker label={label} floor={floor} top={top} onPick={setPicked} />
           {picked == null && <p className="no-print break-keep text-xs text-brand-muted">층을 누르거나 숫자를 바꾸면 그 층과 가까운 층 거래를 보여 드려요.</p>}
-          <div className="rounded-[10px] bg-brand-orange-soft p-3 text-xs text-brand-navy" aria-live="polite" data-testid="consumer-near-floors">
-            <span className="block">{near.head}</span>
-            <b className="block text-[15px]">{near.main}</b>
-            <span className="block">{near.tail}</span>
-          </div>
-          <FloorBuilding
-            name={name} painted={paintedTrades(list)} top={top} known={known} floor={floor} empty={here.length === 0} label={label} onPick={setPicked}
-          />
-          <div className="text-[13px] text-brand-navy" data-testid="consumer-floor-here">
-            <b className="block text-[15px]">{floor}층 거래 {here.length ? `${here.length}건` : "없음"}</b>
-            {here.length === 0 && <p>최근 2년 동안 이 층의 {area}㎡ 거래가 없어요.</p>}
-            {here.slice(0, HERE_PREVIEW).map((t, i) => (
-              <p key={i}>{dateDot(t.date) ?? "날짜 미상"} · {formatKoreanPrice(t.price)}{t.direct && " · 직거래(색·범위에서 뺌)"}</p>
-            ))}
-            {here.length > HERE_PREVIEW && <p>외 {here.length - HERE_PREVIEW}건은 아래 표에 있어요.</p>}
-          </div>
         </>
       )}
-      {rows.length > 0 && <TradeTable id={tableId} rows={rows} isNearRow={floor != null ? nearRow : undefined} />}
-      {floor != null && below > 0 && <p className="text-xs text-brand-muted">지하층 거래 {below}건은 그림에 없고 표에만 있어요.</p>}
-      {short.length < list.length && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={rows.length > 0 ? tableId : undefined}
-          onClick={() => setOpenArea(expanded ? null : area)}
-          className="no-print flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-line text-sm font-bold text-brand-navy hover:bg-brand-bg"
-          data-testid="consumer-trades-toggle"
-        >
-          {expanded ? (floor != null ? "가까운 층만 보기 ▴" : "접기 ▴") : `${list.length}건 모두 보기 ▾`}
-        </button>
+      {(split || rows.length > 0) && (
+        <div className={`space-y-3${split ? ` ${SPLIT}` : ""}`} data-testid="consumer-floor-body">
+          {waiting && <div className={LEFT}><BuildingWait name={name} top={top || 15} /></div>}
+          {near && (
+            <div className="rounded-[10px] bg-brand-orange-soft p-3 text-xs text-brand-navy xl:col-start-2" aria-live="polite" data-testid="consumer-near-floors">
+              <span className="block">{near.head}</span>
+              <b className="block text-[15px]">{near.main}</b>
+              <span className="block">{near.tail}</span>
+            </div>
+          )}
+          {floor != null && (
+            <>
+              <div className={LEFT}>
+                <FloorBuilding
+                  name={name} painted={paintedTrades(list)} top={top} known={known} floor={floor} empty={here.length === 0} label={label} onPick={setPicked}
+                />
+              </div>
+              <div className="text-[13px] text-brand-navy xl:col-start-2" data-testid="consumer-floor-here">
+                <b className="block text-[15px]">{floor}층 거래 {here.length ? `${here.length}건` : "없음"}</b>
+                {here.length === 0 && <p>최근 2년 동안 이 층의 {area}㎡ 거래가 없어요.</p>}
+                {here.slice(0, HERE_PREVIEW).map((t, i) => (
+                  <p key={i}>{dateDot(t.date) ?? "날짜 미상"} · {formatKoreanPrice(t.price)}{t.direct && " · 직거래(색·범위에서 뺌)"}</p>
+                ))}
+                {here.length > HERE_PREVIEW && <p>외 {here.length - HERE_PREVIEW}건은 아래 표에 있어요.</p>}
+              </div>
+            </>
+          )}
+          {rows.length > 0 && <div className="xl:col-start-2"><TradeTable id={tableId} rows={rows} isNearRow={floor != null ? nearRow : undefined} /></div>}
+          {floor != null && below > 0 && (
+            <p className="text-xs text-brand-muted xl:col-span-full xl:row-start-6 xl:mb-0 xl:mt-3">지하층 거래 {below}건은 그림에 없고 표에만 있어요.</p>
+          )}
+          {short.length < list.length && (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={rows.length > 0 ? tableId : undefined}
+              onClick={() => setOpenArea(expanded ? null : area)}
+              className="no-print flex min-h-11 w-full items-center justify-center rounded-lg border border-brand-line text-sm font-bold text-brand-navy hover:bg-brand-bg xl:col-start-2"
+              data-testid="consumer-trades-toggle"
+            >
+              {expanded ? (floor != null ? "가까운 층만 보기 ▴" : "접기 ▴") : `${list.length}건 모두 보기 ▾`}
+            </button>
+          )}
+        </div>
       )}
     </>
   );

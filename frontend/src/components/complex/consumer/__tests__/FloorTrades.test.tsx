@@ -94,7 +94,7 @@ describe("층 바꾸기", () => {
   it("가까운 층에 거래가 없으면 상자에 「없음」 · 누른 층 글 · 표는 접힌 채 「모두 보기」만", () => {
     const { container } = render(card());
     typeFloor("1");
-    expect(near()).toBe("가까운 층(1~4층) 거래최근 2년 동안 없음거래가 있는 가장 가까운 층은 5층이에요.");
+    expect(near()).toBe("가까운 층(1~4층) 거래최근 2년 동안 중개 거래 없음거래가 있는 가장 가까운 층은 5층이에요.");
     expect(screen.getByTestId("consumer-floor-here").textContent).toBe("1층 거래 없음최근 2년 동안 이 층의 59㎡ 거래가 없어요.");
     expect(container.textContent).toContain("1층 거래 없음");
     expect(screen.queryByTestId("consumer-trades")).toBeNull();
@@ -169,7 +169,18 @@ describe("그림이 없는 상태", () => {
     noPicture();
     expect(rows()).toHaveLength(1);
     expect(screen.queryByTestId("consumer-trade-count")).toBeNull();
-    expect(container.textContent).not.toMatch(/동안 없음|층 거래 없음|기록 없음/);
+    expect(container.textContent).not.toMatch(/동안 (중개 거래 )?없음|층 거래 없음|기록 없음/);
+    expect(screen.getByTestId("consumer-floor-body").className).not.toContain("grid"); // 그림이 없으면 한 칸
+  });
+
+  it("그림과 거래는 넓은 화면(xl)에서만 두 칸 — 좁은 화면은 한 줄로 쌓는다", () => {
+    render(card());
+    const body = screen.getByTestId("consumer-floor-body");
+    expect(body.className.split(" ").filter((c) => /grid|col|row|gap/.test(c)).every((c) => c.startsWith("xl:"))).toBe(true);
+    expect(body.className).toContain("xl:grid ");
+    // 읽는 차례 = 가까운 층 → 그림 → 누른 층 → 표 → 모두 보기
+    const ids = ["consumer-near-floors", "consumer-building", "consumer-floor-here", "consumer-trades", "consumer-trades-toggle"];
+    expect([...body.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")).filter((id) => ids.includes(id!))).toEqual(ids);
   });
 
   it("받는 중이면 같은 높이의 빈 자리만 — 회색 건물도 「거래 없음」도 그리지 않는다", () => {

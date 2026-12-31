@@ -10,9 +10,10 @@ const TAG_X = WIDTH - 8 - 116;
 /** 이름표 하나 — 자리보다 길면 글자를 줄이고, 알약 배경은 어림한 글자 폭으로 깐다 */
 function Tag({ text, x, y, tone, middle }: { text: string; x: number; y: number; tone: "me" | "near" | "plain" | "bare"; middle?: boolean }) {
   const base = tone === "bare" || middle ? 11 : 12;
-  const size = middle ? base : Math.min(base, (base * (WIDTH - x - 6)) / textWidth(text, base));
-  const wide = textWidth(text, size);
   const pill = tone === "me" || tone === "near";
+  // 배경이 있는 이름표는 배경(양옆 5)까지 쳐서 카드 끝과 8 을 띄운다
+  const size = middle ? base : Math.min(base, (base * (WIDTH - x - (pill ? 13 : 6))) / textWidth(text, base));
+  const wide = textWidth(text, size);
   return (
     <g>
       {pill && (

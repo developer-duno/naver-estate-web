@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  BLANK, BLANK_CSS, plate, RAMP_CSS, rampColor, seam, shades, walls, type Stage,
+  BLANK, BLANK_CSS, plate, RAMP_CSS, rampColor, seam, shades, SINGLE_CSS, walls, type Stage,
 } from "./block-drawing";
 import { bandsOf, isNear, pricesByFloor, ratioOf, type FloorTrade } from "./floor-building";
 import FloorTags, { NAVY, WIDTH } from "./FloorTags";
@@ -19,7 +19,7 @@ const heightOf = (top: number) => Math.round(top * thickness(top) + DEPTH * 2.3 
 /** 그림 상자 — 위에 단지 이름(글자 그대로 · 길면 두 줄). 이름은 화면 제목이 읽어 주므로 여기서는 읽지 않는다 */
 function Frame({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="-mx-4 bg-linear-to-b from-[#e9eff7] to-[#f6f8fb] pt-3 sm:-mx-5">
+    <div className="-mx-4 bg-linear-to-b from-[#e9eff7] to-[#f6f8fb] pt-3 sm:-mx-5 xl:mx-0 xl:rounded-xl">
       <div className="mx-auto max-w-[400px]">
         <p aria-hidden="true" className="break-words px-4 text-[13px] font-bold text-brand-navy" data-testid="consumer-building-name">{name}</p>
         {children}
@@ -106,9 +106,13 @@ export default function FloorBuilding({ name, painted, top, known, floor, empty,
       </Frame>
       <div className="space-y-1.5 break-keep text-xs text-brand-muted">
         <p className="flex flex-wrap gap-x-3.5 gap-y-1">
-          {max > min && (
+          {max > min ? (
             <span className="inline-flex items-center gap-1.5">
               <i aria-hidden="true" className="h-[11px] w-11 rounded-xs" style={{ background: RAMP_CSS }} />쌀수록 옅게, 비쌀수록 진하게
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <i aria-hidden="true" className="h-[11px] w-3.5 rounded-xs" style={{ background: SINGLE_CSS }} />거래 있음
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">

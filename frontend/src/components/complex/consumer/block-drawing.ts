@@ -63,3 +63,5 @@ export const RAMP_CSS = `linear-gradient(90deg, ${RAMP.map(css).join(", ")})`;
 /** 자료가 없는 덩어리 */
 export const BLANK: Rgb = [213, 222, 234];
 export const BLANK_CSS = css(BLANK);
+/** 값이 하나뿐일 때의 층 색(눈금 가운데) */
+export const SINGLE_CSS = css(rampColor(0.5));

@@ -64,17 +64,15 @@ export function formatDateRange(start?: string | null, end?: string | null): str
 }
 
 /**
- * 청약홈 house_ty('051.0000A', '084.9900B') → 표시용 '51㎡A' / '85㎡B'.
- * 정수부 ㎡ + 타입 알파벳 접미사. 파싱 실패 시 원본 반환(정보 손실 방지).
+ * 청약홈 house_ty('084.9800A', '074.9800 ') → 주택형 '84A' / '74'.
+ * 미분양 레포 fundingPlan.ts 의 unitLabel 과 같은 결과 — 소수는 버린다(반올림하면 84형이 85 로 보인다).
+ * 숫자로 시작하지 않으면 원본 그대로(정보 손실 방지).
  */
 export function formatPresaleHouseType(houseTy?: string | null): string {
-  if (!houseTy) return "-";
-  // 051.0000A → 숫자부(051.0000) + 접미(A). 소수점 앞 정수만 반올림 표시.
-  const m = houseTy.match(/^(\d+(?:\.\d+)?)([A-Za-z]*)$/);
-  if (!m) return houseTy;
-  const area = Math.round(Number(m[1]));
-  if (!Number.isFinite(area) || area === 0) return houseTy;
-  return `${area}㎡${m[2] ?? ""}`;
+  const s = (houseTy ?? "").trim();
+  if (!s) return "-";
+  const m = /^0*(\d+)(?:\.\d+)?\s*(.*)$/.exec(s);
+  return m ? `${Number(m[1])}${m[2].trim()}` : s;
 }
 
 /** 입주예정월 'YYYYMM' → 'YYYY.MM' 표시. 실패 시 원본 또는 '-' */

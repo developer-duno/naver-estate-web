@@ -154,6 +154,16 @@ def test_search_matches_any_row_of_bundle(client, db):
     assert _search(client, "없는마을") == [([], 0)] * 2
 
 
+def test_search_matches_member_row_in_other_region(client, db):
+    """이름은 시도가 다른 구성원 줄에서도 찾고, 시도 조건은 카드 줄에만 건다 — 전체 목록·「미분양만」 둘 다"""
+    _add(db, "A1", "CK", name="한빛마을")  # 카드 줄(광주)
+    _add(db, "A2", "CK", name="두빛마을", region="전남", gu="장성군")
+    add_bundle(db, "CK", ["A2", "A1"], material="A1", source="applyhome", unsold=5)
+    assert _search(client, "두빛") == [(["A1"], 1)] * 2
+    for keyword in ("두빛", "한빛"):
+        assert _search(client, keyword, region="전남") == [([], 0)] * 2, keyword
+
+
 def test_search_row_without_complex_key(client, db):
     """묶음 열쇠가 빈 줄은 저 혼자 한 묶음이다 — 이름이 맞는 다른 빈 줄에 딸려 나오지 않는다"""
     _add(db, "N1", None, name="한빛마을")

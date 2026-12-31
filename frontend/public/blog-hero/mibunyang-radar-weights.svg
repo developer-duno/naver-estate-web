@@ -20,7 +20,7 @@
   <text x="120" y="280" font-family="'Noto Serif KR', serif" font-size="96" font-weight="700" fill="#1F2937" letter-spacing="-3">미분양 비교표</text>
   <text x="120" y="400" font-family="'Noto Serif KR', serif" font-size="96" font-weight="700" fill="#1A8A8A" letter-spacing="-3">값과 출처</text>
   <rect x="120" y="430" width="80" height="4" fill="#D4A574"/>
-  <text x="120" y="510" font-family="'Pretendard', sans-serif" font-size="32" font-weight="400" fill="#4B5563">17행을 값 그대로 나란히 · 판정 표시 없이</text>
+  <text x="120" y="510" font-family="'Pretendard', sans-serif" font-size="32" font-weight="400" fill="#4B5563">16행을 값 그대로 나란히 · 판정 표시 없이</text>
   <text x="120" y="555" font-family="'Pretendard', sans-serif" font-size="28" font-weight="300" fill="#6B7280">법정 기준과 자료 출처를 함께 읽는 법</text>
 
   <!-- 좌측 하단 읽는 법 3가지 -->
@@ -44,7 +44,7 @@
     <circle cx="32" cy="30" r="6" fill="#D4A574"/>
     <circle cx="56" cy="30" r="6" fill="#FFFFFF" opacity="0.5"/>
     <circle cx="80" cy="30" r="6" fill="#FFFFFF" opacity="0.5"/>
-    <text x="120" y="38" font-family="'Pretendard', sans-serif" font-size="18" font-weight="600" fill="#FFFFFF">미분양 비교 화면 · 17행 비교표</text>
+    <text x="120" y="38" font-family="'Pretendard', sans-serif" font-size="18" font-weight="600" fill="#FFFFFF">미분양 비교 화면 · 16행 비교표</text>
     <rect x="30" y="90" width="740" height="52" fill="#F3F4F6"/>
     <text x="50" y="123.28" font-family="'Pretendard', sans-serif" font-size="18" font-weight="700" fill="#374151">항목</text>
     <text x="345.0" y="123.28" font-family="'Pretendard', sans-serif" font-size="18" font-weight="700" fill="#1A8A8A" text-anchor="middle">단지 A</text>
@@ -57,10 +57,10 @@
     <text x="685.0" y="175.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">298</text>
     <rect x="30" y="194" width="740" height="52" fill="#F9FAFB"/>
     <line x1="30" y1="194" x2="770" y2="194" stroke="#E5E7EB" stroke-width="1"/>
-    <text x="50" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" font-weight="600" fill="#374151">미분양률(%)</text>
-    <text x="345.0" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">11.6</text>
-    <text x="515.0" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">4.2</text>
-    <text x="685.0" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">18.9</text>
+    <text x="50" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" font-weight="600" fill="#374151">미분양</text>
+    <text x="345.0" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">121</text>
+    <text x="515.0" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">26</text>
+    <text x="685.0" y="227.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">56</text>
     <line x1="30" y1="246" x2="770" y2="246" stroke="#E5E7EB" stroke-width="1"/>
     <text x="50" y="279.28" font-family="'Pretendard', sans-serif" font-size="18" font-weight="600" fill="#374151">분양가 최저(만원)</text>
     <text x="345.0" y="279.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">41,800</text>
@@ -95,7 +95,7 @@
     <text x="515.0" y="539.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">50m 이내</text>
     <text x="685.0" y="539.28" font-family="'Pretendard', sans-serif" font-size="18" fill="#4B5563" text-anchor="middle">200m 넘음</text>
     <line x1="260" y1="90" x2="260" y2="558" stroke="#E5E7EB" stroke-width="1"/>
-    <text x="400" y="590" font-family="'Pretendard', sans-serif" font-size="16" fill="#9CA3AF" text-anchor="middle">··· 9행 더</text>
+    <text x="400" y="590" font-family="'Pretendard', sans-serif" font-size="16" fill="#9CA3AF" text-anchor="middle">··· 8행 더</text>
     <line x1="30" y1="615" x2="770" y2="615" stroke="#E5E7EB" stroke-width="1"/>
     <text x="30" y="648" font-family="'Pretendard', sans-serif" font-size="14" fill="#6B7280">출처: 국토교통부 실거래가 공개시스템 · 국토교통부 미분양주택현황 · K-apt · 에어코리아</text>
     <text x="30" y="672" font-family="'Pretendard', sans-serif" font-size="14" fill="#6B7280">네이버부동산(단지 정보) · 미분양 사업자 자료 / 법령: 국가법령정보센터</text>

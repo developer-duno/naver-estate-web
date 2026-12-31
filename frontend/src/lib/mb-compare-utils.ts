@@ -11,7 +11,7 @@ import { roadDistanceText } from "@/components/mb/basis-text";
 export interface MbCompareRow {
   label: string;
   getValue: (apt: MbApartment) => string | number | null | undefined;
-  /** 미분양 수 — 낼 수가 없으면 "-" 대신 빈칸, 모두 없으면 줄째 숨긴다 (세션 596) */
+  /** 미분양 수 — 낼 수가 없으면 화면(PC 표·휴대폰 카드)은 "-", 엑셀은 빈칸(👤 2026-12-31 U7). 모두 없으면 줄째 숨긴다 (세션 596) */
   unsold?: true;
 }
 

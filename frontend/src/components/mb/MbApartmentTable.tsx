@@ -114,6 +114,9 @@ function MbApartmentTable({ apartments, sort, onSortChange, isInCompare, onCompa
 
   return (
     <>
+      <p className="mb-2 text-xs text-gray-500">
+        미분양 수는 청약홈 공고나 시·도 명단으로 확인된 단지에만 적어요.
+      </p>
       {/* 모바일: 카드뷰 (md 미만) */}
       <div className="md:hidden space-y-2" data-testid="mb-apt-cards">
         {apartments.map((apt) => {

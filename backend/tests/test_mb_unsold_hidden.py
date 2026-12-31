@@ -12,7 +12,7 @@ import pytest
 
 from db import mb_queries
 from db.mb_models import Apartment
-from db.mb_query_helpers import is_unsold_hidden
+from tests.mb_flat_view import add_bundle, add_single
 
 # ── 팩토리 ──────────────────────────────────────────────────
 
@@ -23,6 +23,7 @@ def _add(db, id_, name, region="대구", **kw):
     a = Apartment(**defaults)
     db.add(a)
     db.commit()
+    add_single(db, a)
     return a
 
 
@@ -32,23 +33,25 @@ def _hidden(db, id_, name, **kw):
                 unsold_listed_as_of=date(2026, 9, 30), **kw)
 
 
-# ── 판정 함수 ───────────────────────────────────────────────
+# ── 판정 ────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    "source, unsold, expected",
-    [
-        ("govlist", None, True),   # 명단 + 수 비공개
-        ("govlist", 25, False),    # 명단 + 숫자 공개(대명헤리티지 류)
-        ("govlist", 0, False),     # 0 은 공개된 숫자
-        ("kosis", None, False),    # 다른 출처의 빈 값은 비공개가 아니다
-        ("hold", None, False),
-        ("applyhome", None, False),
-        (None, None, False),
-    ],
-)
-def test_is_unsold_hidden(source, unsold, expected):
-    assert is_unsold_hidden(source, unsold) is expected
+@pytest.mark.parametrize("source, unsold", [
+    ("govlist", None),
+    ("govlist", 25),
+    ("govlist", 0),
+    ("kosis", None),
+    ("hold", None),
+    ("applyhome", None),
+    (None, None),
+])
+@pytest.mark.parametrize("hidden", [True, False])
+def test_hidden_is_view_value(client, db, source, unsold, hidden):
+    """비공개 여부는 줄의 출처·수가 무엇이든 VIEW 가 답한 그대로다"""
+    db.add(Apartment(id="A1", name="단지", region="대구", complex_key="CK", unsold_source=source, unsold=unsold))
+    db.commit()
+    add_bundle(db, "CK", ["A1"], source="govlist", hidden=hidden)
+    assert client.get("/api/mb/apartments/A1").json()["unsold_hidden"] is hidden
 
 
 # ── 지역별 미분양 목록 ──────────────────────────────────────

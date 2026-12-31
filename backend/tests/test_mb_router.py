@@ -5,6 +5,7 @@
 from datetime import date
 
 from db.mb_models import Apartment, MBRegion, MBTrade, UnsoldHistory
+from tests.mb_flat_view import add_single
 
 # ── 팩토리 함수 ──────────────────────────────────────────────
 
@@ -16,6 +17,7 @@ def _add_apartment(db, id_="APT001", name="테스트아파트", region="서울",
     a = Apartment(**defaults)
     db.add(a)
     db.commit()
+    add_single(db, a)
     return a
 
 

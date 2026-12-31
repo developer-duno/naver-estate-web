@@ -5,6 +5,7 @@ from typing import Literal, Optional
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
+from db.mb_bundle_units import READ_NOW, Bundle, current_bundles
 from db.mb_models import (
     Apartment,
     ApplyhomeUnitSupply,
@@ -12,13 +13,8 @@ from db.mb_models import (
     PresaleScheduleOfficial,
     UnsoldHistory,
 )
-from db.mb_query_helpers import (
-    UNSOLD_HIDDEN_SOURCE,
-    _apply_keyword_filter,
-    _paginate_deduped_apartments,
-    unsold_hidden_clause,
-    visible_unsold_expr,
-)
+from db.mb_query_helpers import _apply_keyword_filter, _paginate_deduped_apartments
+from db.mb_unsold_view import find_bundle, to_view
 
 # presale_type 분류 (prod 실측 11종 전수 — 세션 314 워크플로 wf_0ed0ffe6 확증).
 # PRIVATE∪PUBLIC = non-NULL presale_type 728단지 전량 → silent 누락 0.
@@ -59,18 +55,15 @@ def get_apartments_page(
     page_size: int = 50,
     sort_by: str = "name_asc",
     keyword: Optional[str] = None,
+    bundles: Optional[dict[str, Bundle]] = READ_NOW,
 ) -> tuple[list[Apartment], int]:
-    """아파트 목록 + 전체 수 (중복 제거 + 정렬 + 페이지네이션)
-
-    PostgreSQL: SQL CTE + ROW_NUMBER + regexp_replace (인덱스 활용)
-    SQLite: Python fallback (CI 테스트 호환)
-    """
+    """아파트 목록 + 전체 수 (단지 묶음마다 한 장 + 정렬 + 페이지네이션)"""
     conditions = [Apartment.region == region]
     if gu:
         conditions.append(Apartment.gu == gu)
-    _apply_keyword_filter(conditions, keyword)
+    _apply_keyword_filter(conditions, keyword, by_bundle=True)
 
-    return _paginate_deduped_apartments(db, conditions, sort_by, page, page_size)
+    return _paginate_deduped_apartments(db, conditions, sort_by, page, page_size, bundles=bundles)
 
 
 def get_apartments(
@@ -113,21 +106,28 @@ def get_unsold_history(
 ) -> list[UnsoldHistory]:
     """단지별 미분양 추이 (최근 N개월)
 
-    지자체 명단(govlist)이 수(1 이상)를 공개한 단지만 점을 내고 나머지는 빈 목록 — 이력 표에는 출처 칸이 없고
+    지자체 명단(govlist)이 수(1 이상)를 공개한 묶음만 점을 내고 나머지는 빈 목록 — 이력 표에는 출처 칸이 없고
     applyhome 단지에도 옛 추정 점이 남아 있다(추정 수를 빼기로 한 결정 2026-12-31 에 따라 Claude 가 정한 풀이).
+    이력은 줄마다 쌓이므로 묶음 수를 낸 명단 줄이 딱 하나일 때만 그 줄의 것을 낸다 — 둘 이상이면 어느 것인지 모른다.
     """
-    listed = db.scalar(
+    apt = get_apartment_by_id(db, apartment_id)
+    if apt is None:
+        return []
+    bundle = find_bundle(current_bundles(db), apt)
+    if bundle is None or to_view(bundle).kind != "listed":
+        return []
+    listed_ids = db.scalars(
         select(Apartment.id).where(
-            Apartment.id == apartment_id,
-            Apartment.unsold_source == UNSOLD_HIDDEN_SOURCE,
-            visible_unsold_expr().is_not(None),
+            Apartment.id.in_(bundle.members | {bundle.material_id}),
+            Apartment.unsold_source == "govlist",
+            Apartment.unsold == bundle.unsold,
         )
-    )
-    if listed is None:
+    ).all()
+    if len(listed_ids) != 1:
         return []
     stmt = (
         select(UnsoldHistory)
-        .where(UnsoldHistory.apartment_id == apartment_id)
+        .where(UnsoldHistory.apartment_id == listed_ids[0])
         .order_by(UnsoldHistory.base_month.desc())
         .limit(limit)
     )
@@ -142,22 +142,23 @@ def get_unsold_by_region(
     keyword: Optional[str] = None,
     page: int = 1,
     page_size: int = 50,
+    bundles: Optional[dict[str, Bundle]] = READ_NOW,
 ) -> tuple[list[Apartment], int]:
-    """지역별 미분양 아파트 + 전체 수 (보이는 미분양 수가 있거나 비공개, 중복 제거 + 정렬 + 페이지네이션)
+    """지역별 미분양 아파트 + 전체 수 (보이는 미분양 수가 있거나 비공개 + 정렬 + 페이지네이션)
 
-    미분양 수 비공개(지자체 명단에 있으나 단지별 수 미공개 — is_unsold_hidden)도 목록·전체 수에 넣고,
-    어떤 정렬이든 숫자 있는 단지 뒤에 둔다(👤 2026-11-04 결정). 수가 안 보이는
-    단지(visible_unsold — 추정·0)는 목록·전체 수에서 뺀다(👤 2026-12-31 결정).
-    PostgreSQL: SQL CTE + ROW_NUMBER + regexp_replace
-    SQLite: Python fallback (CI 테스트 호환)
-    반환: (페이지 행 목록, 중복 제거 후 전체 수)
+    미분양 수 비공개(지자체 명단에 있으나 단지별 수 미공개)도 목록·전체 수에 넣고, 어떤 정렬이든 숫자 있는
+    단지 뒤에 둔다(👤 2026-11-04 결정). 수가 안 보이는 단지(추정·0)는 뺀다(👤 2026-12-31 결정).
+    판정 = db/mb_unsold_view.py. VIEW 를 못 읽으면 UnsoldViewUnavailable 을 던진다.
+    반환: (페이지 행 목록, 전체 카드 수)
     """
-    conditions = [Apartment.region == region, or_(visible_unsold_expr() > 0, unsold_hidden_clause())]
+    conditions = [Apartment.region == region]
     if gu:
         conditions.append(Apartment.gu == gu)
-    _apply_keyword_filter(conditions, keyword)
+    _apply_keyword_filter(conditions, keyword, by_bundle=True)
 
-    return _paginate_deduped_apartments(db, conditions, sort_by, page, page_size, hidden_last=True)
+    return _paginate_deduped_apartments(
+        db, conditions, sort_by, page, page_size, unsold_only=True, bundles=bundles
+    )
 
 
 # ── 분양 단지 조회 ───────────────────────────────────────────

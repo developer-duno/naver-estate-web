@@ -2,19 +2,19 @@
 
 실제 자료 출처(applyhome·govlist)이고 0 보다 큰 수만 낸다. kosis 는 구 합계를 나눈 추정, hold·빈칸·모르는 값은 입증되지 않은 수다.
 ① 응답의 unsold 는 null, unsold_rate 는 늘 null ② 수의 종류·기준일 칸 ③ 「미분양만」 목록·전체 수에서 빠짐
-④ 정렬은 맨 뒤에 단지명순 ⑤ 추이는 govlist + 수 공개 단지만 ⑥ 같은 이름 묶음의 대표는 실제 자료 출처 먼저.
+④ 정렬은 맨 뒤에 단지명순 ⑤ 추이는 govlist + 수 공개 단지만.
+여기 단지는 모두 혼자인 묶음이다(VIEW 값 = 줄 값). 묶음 값과 줄 값이 다른 경우는 test_mb_unsold_view.py·test_mb_unsold_list.py.
 실행: python -m pytest tests/test_mb_unsold_estimated.py -q
 """
 
-import re
-from datetime import date, datetime
+from datetime import date
 
 import pytest
-from sqlalchemy import event, select
 
 from db import mb_queries
 from db.mb_models import Apartment, UnsoldHistory
-from db.mb_query_helpers import _mb_order_by, unsold_kind, visible_unsold
+from db.mb_unsold_view import unsold_view
+from tests.mb_flat_view import add_single
 
 # ── 팩토리 ──────────────────────────────────────────────────
 
@@ -22,8 +22,11 @@ from db.mb_query_helpers import _mb_order_by, unsold_kind, visible_unsold
 def _add(db, id_, name, source, unsold, rate=None, **kw):
     fields = dict(region="광주", gu="북구", dong="운암동", presale_stage="분양중", presale_type="민간분양")
     fields.update(kw)
-    db.add(Apartment(id=id_, name=name, unsold_source=source, unsold=unsold, unsold_rate=rate, **fields))
+    a = Apartment(id=id_, name=name, unsold_source=source, unsold=unsold, unsold_rate=rate, **fields)
+    db.add(a)
     db.commit()
+    add_single(db, a)
+    return a
 
 
 def _six(db):
@@ -36,7 +39,7 @@ def _six(db):
     _add(db, "Z1", "바영", "applyhome", 0, 0.0, unsold_as_of=date(2026, 7, 3))
 
 
-# ── 판정 함수 ───────────────────────────────────────────────
+# ── 판정 ────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize(
@@ -55,9 +58,9 @@ def _six(db):
         ("새값", 5, None, None),
     ],
 )
-def test_visible_unsold_and_kind(source, unsold, shown, kind):
-    assert visible_unsold(source, unsold) == shown
-    assert unsold_kind(source, unsold) == kind
+def test_visible_unsold_and_kind(db, source, unsold, shown, kind):
+    view = unsold_view(db, [_add(db, "A1", "단지", source, unsold)])["A1"]
+    assert (view.shown, view.kind) == (shown, kind)
 
 
 # ── 응답 칸 ─────────────────────────────────────────────────
@@ -125,26 +128,12 @@ def _eight(db):
 
 
 @pytest.mark.parametrize("sort_by, expected", SORT_CASES)
-def test_python_sort_order(db, sort_by, expected):
-    """파이썬 길(_sort_apartments) — 일반 단지 목록"""
+def test_sort_order(db, sort_by, expected):
+    """일반 단지 목록의 차례"""
     _eight(db)
     rows, total = mb_queries.get_apartments_page(db, region="광주", sort_by=sort_by)
     assert total == 8
     assert [a.id for a in rows] == expected
-
-
-@pytest.mark.parametrize("sort_by, expected", SORT_CASES)
-def test_sql_sort_order(db, sort_by, expected):
-    """SQL 길(_mb_order_by) — 운영이 쓰는 ORDER BY 를 직접 돌려 파이썬 길과 같은 차례인지 본다"""
-    _eight(db)
-    assert list(db.scalars(select(Apartment.id).order_by(*_mb_order_by(sort_by)))) == expected
-
-
-def test_sql_sort_hidden_last(db):
-    """SQL 길의 「미분양만」 — 비공개(H1)는 수가 안 보이는 다른 단지보다도 뒤"""
-    _eight(db)
-    ids = list(db.scalars(select(Apartment.id).order_by(*_mb_order_by("unsold_desc", hidden_last=True))))
-    assert ids == ["Q9", "R1", "G1", "E1", "B1", "Z1", "E0", "H1"]
 
 
 @pytest.mark.parametrize("path", ["/api/mb/apartments", "/api/mb/unsold"])
@@ -154,55 +143,7 @@ def test_old_rate_sort_key_still_answers(client, db, path):
     assert client.get(path, params={"region": "광주", "sort_by": "unsold_rate_desc"}).status_code == 200
 
 
-# ── 같은 이름 묶음의 대표 줄 — 실제 자료 출처 먼저 ───────────────
-
-
-@pytest.fixture(params=["python", "sql"])
-def list_path(request, db, monkeypatch):
-    """목록의 두 길. sql 은 운영(PostgreSQL)이 타는 ROW_NUMBER 길을 SQLite 에서 돌린다 — 없는 함수 하나만 채운다"""
-    if request.param == "python":
-        yield
-        return
-
-    def add_function(raw, _record):
-        raw.create_function("regexp_replace", 3, lambda s, pattern, new: re.sub(pattern, new, s))
-
-    engine = db.get_bind()  # 커밋마다 새 연결이라(NullPool) 연결될 때마다 붙인다
-    event.listen(engine, "connect", add_function)
-    monkeypatch.setattr("db.mb_query_helpers._is_sqlite", lambda _db: False)
-    yield
-    event.remove(engine, "connect", add_function)
-
-
-JAN, SEP = datetime(2026, 1, 1), datetime(2026, 9, 1)
-
-
-@pytest.mark.parametrize(
-    "first, second, in_all, in_unsold",
-    [
-        # (출처, 수, 등록 시각) 둘 → 「미분양 단지」의 대표 · 「미분양만」의 대표
-        (("applyhome", 187, JAN), ("kosis", 40, SEP), "A1", ["A1"]),
-        (("govlist", None, JAN), ("kosis", 40, SEP), "A1", ["A1"]),  # 비공개
-        (("govlist", 25, None), ("hold", None, SEP), "A1", ["A1"]),  # 등록 시각이 빈 실제 줄
-        (("kosis", 40, JAN), ("applyhome", 187, SEP), "A2", ["A2"]),
-        (("applyhome", 187, JAN), ("applyhome", 20, SEP), "A2", ["A2"]),  # 실제 둘이면 새 것
-        (("applyhome", 187, SEP), ("govlist", 20, JAN), "A1", ["A1"]),
-        (("applyhome", 187, SEP), ("applyhome", 20, SEP), "A2", ["A2"]),  # 등록 시각이 같으면 id 가 큰 것
-        (("kosis", 40, JAN), (None, 5, SEP), "A2", []),  # 실제가 없으면 새 것
-        (("kosis", 40, SEP), ("kosis", 5, JAN), "A1", []),
-    ],
-)
-def test_group_representative_prefers_real_source(db, list_path, first, second, in_all, in_unsold):
-    """새 추정 줄이 실제 수·비공개를 가리지 않고, 두 목록의 대표가 갈리지 않는다"""
-    for id_, name, (source, unsold, created) in (("A1", "한빛마을", first), ("A2", "한빛마을(2차)", second)):
-        _add(db, id_, name, source, unsold, created_at=created)
-    rows, total = mb_queries.get_apartments_page(db, region="광주")
-    assert ([a.id for a in rows], total) == ([in_all], 1)
-    rows, total = mb_queries.get_unsold_by_region(db, region="광주")
-    assert ([a.id for a in rows], total) == (in_unsold, len(in_unsold))
-
-
-def test_one_household_stays_in_list_and_history(client, db, list_path):
+def test_one_household_stays_in_list_and_history(client, db):
     """1세대도 미분양이다 — 「미분양만」 목록과 추이에서 빠지지 않는다"""
     _add(db, "A1", "단지", "govlist", 1)
     db.add(UnsoldHistory(apartment_id="A1", base_month="202609", unsold_count=1, recorded_at=date(2026, 10, 1)))

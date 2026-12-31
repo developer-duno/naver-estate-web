@@ -49,16 +49,17 @@ def test_extract_scheduler_job_ids_finds_static_literals():
     """
     ids = extract_scheduler_job_ids(_SCHEDULER_SOURCE)
 
-    # 정적 리터럴은 정확히 27개 — 중복 없이.
+    # 정적 리터럴은 정확히 26개 — 중복 없이.
     # (세션 402: 상세 백필 2회차 + 채움률 감시 신설로 22 → 25. 백필 두 회차는 배치 크기가
     #  달라 별도 잡이고, 루프가 아니라 풀어 쓴 이유는 id 리터럴이 있어야 이 추출기가 잡을
     #  인식하기 때문이다. 세션 422: 관리비 낮 회차 kapt_costs_noon 신설로 25 → 26.
     #  세션 426: 관리비 저녁 회차 kapt_costs_evening 신설로 26 → 27.
     #  세션604: 대기질 실시간 수집 collect_air_quality 폐지로 27 → 26.
-    #  세션 581: 정부 전세 신고 받기 collect_public_rents 신설로 26 → 27.)
+    #  세션 581: 정부 전세 신고 받기 collect_public_rents 신설로 26 → 27.
+    #  세션 600: 정부 공시가격 official_price 를 예약에서 빼고 해마다 손으로 받아 27 → 26.)
     assert len(ids) == len(set(ids)), f"id 중복 발견: {ids}"
-    assert len(ids) == 27, (
-        f"정적 add_job id 리터럴 개수가 27이 아님 (실제 {len(ids)}개): {ids}. "
+    assert len(ids) == 26, (
+        f"정적 add_job id 리터럴 개수가 26이 아님 (실제 {len(ids)}개): {ids}. "
         "scheduler.py 에 잡이 추가/삭제됐으면 이 테스트의 기대값도 함께 갱신할 것."
     )
 
@@ -68,7 +69,7 @@ def test_extract_scheduler_job_ids_finds_static_literals():
         "discover_regions", "crawl_articles", "crawl_details", "collect_prices",
         "backfill_price", "complex_detail_APT", "complex_detail_OPST",
         "collect_public_trades", "collect_public_rents", "collect_officetel_presale", "collect_rental_presale",
-        "official_price", "collect_emergency", "collect_childcare",
+        "collect_emergency", "collect_childcare",
         "collect_region_stats", "crawler_monitor", "collect_metrics", "billing_charge",
         "vacuum_maintenance",
         # K-apt 관리비 연동 (단지 매칭 + 관리비 수집)
@@ -148,8 +149,15 @@ def test_monitoring_exempt_keys_exist_in_scheduler():
 
 
 def test_freshness_items_scheduler_job_ids_exist_in_scheduler():
-    """FRESHNESS_ITEMS 의 scheduler_job_id(None 제외)도 마찬가지로 실존 확인."""
-    job_ids = set(extract_scheduler_job_ids(_SCHEDULER_SOURCE))
+    """FRESHNESS_ITEMS 의 scheduler_job_id(None 제외)도 마찬가지로 실존 확인.
+
+    사람이 돌리는 일(관리자 예약표의 manual — 세션 600 공시가격)은 스케줄러에 없어도 그 id 로 실행 기록을 남긴다.
+    """
+    from routers.admin.scheduler import SCHEDULER_JOB_META
+
+    job_ids = set(extract_scheduler_job_ids(_SCHEDULER_SOURCE)) | {
+        job_id for job_id, meta in SCHEDULER_JOB_META.items() if meta.get("manual")
+    }
     referenced = {
         item["scheduler_job_id"] for item in FRESHNESS_ITEMS if item.get("scheduler_job_id")
     }

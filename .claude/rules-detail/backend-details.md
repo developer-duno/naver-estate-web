@@ -44,7 +44,8 @@
 | `crawler/service_discover.py` | 단지 발견 + 매물 수집 + 상세 보강 |
 | `crawler/service_price.py` | 시세 수집 (배치 + on-demand) |
 | `crawler/service_public.py` | 공공데이터 실거래가 수집 |
-| `crawler/service_official_price.py` | 공동주택 공시가격 수집 (법정동 루프 + 단지 매칭 + 평형별 중위가 + 읍/면 리 확장 패스 + 이름 2차 매칭 패스) |
+| `crawler/official_price_file.py` | 정부 공시가격 파일(공공데이터포털 3073746 CSV) 읽기 — 발표값 대조 + 법정동 > 단지코드별 면적 중위가 (세션 600) |
+| `crawler/service_official_price.py` | 공동주택 공시가격 수집 (예약에서 뺌 · 짝짓기 함수는 파일 길이 그대로 씀) (법정동 루프 + 단지 매칭 + 평형별 중위가 + 읍/면 리 확장 패스 + 이름 2차 매칭 패스) |
 | `crawler/service_kapt.py` | K-apt 관리비 수집(단지 관리비 받기·관리비 단지 연결하기) (단지 매칭 3중 게이트 월1회 + 월별 관리비 공용17/개별5 합산 매일) |
 | `crawler/kapt_api.py` | K-apt 단지·관리비 API 클라이언트 (AptListService4·AptBasisInfoServiceV5·관리비 V3 — 공용 17·개별 5 전부 V3, 개별은 PR #435 로 V2→V3 전환 완료. BasePublicDataAPI 상속) |
 | `crawler/cortar_ri_map.py` | 읍/면→리 코드 정적 dict + expand_to_ri_codes (공시가격 리 단위 확장 전용, PR-E2 세션 373) |
@@ -87,6 +88,7 @@
 | --- | --- |
 | `scripts/verify_alert_wording.py` | 알림 14창구 + 미지 에러 렌더가 쉬운 우리말인지 **실발송 없이** 검사(exit 0/1). 워크트리에선 `DATABASE_URL="sqlite:///:memory:"` 를 앞에 붙인다 — `.claude/rules/infra.md` §텔레그램 알림 문구 |
 | `scripts/gen_restart_schedule_table.py` | `.claude/rules/release.md` §3-0 재시작 금지 시각표를 `scheduler.py`·`monitor.py` 에서 **생성** / `--check`(다르면 diff + exit 1) / `--write`. **잡을 추가·삭제하거나 시각·임계를 바꾸면 `--write ../.claude/rules/release.md` 후 함께 커밋** — `tests/test_restart_schedule_table.py` 가 드리프트를 막는다. 간격 상수는 소스 기본값으로 되돌려 만들므로 `.env` 유무와 무관하게 같은 결과(세션 412 #540) |
+| `scripts/load_official_price_file.py` | 정부 공시가격 파일 → 단지 짝짓기 → 저장. 해마다 한 번 본체에서 손으로(기본 = 세기만, `--apply` 때만 씀 · 세션 600) |
 | `scripts/run_official_price_now.py` | 공동주택 공시가격 수동 재수집 — 3~7시간이라 세션 독립 실행 필수(`backend/.claude/details.md` §release 레거시 재기동 절차의 schtasks 방식) |
 
 ## CI 테스트 인프라

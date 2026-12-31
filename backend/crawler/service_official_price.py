@@ -446,7 +446,7 @@ def _load_stored_aphus_codes(db) -> dict[str, str]:
 
 
 def _link_by_stored_codes(db, targets: list, year: str, grouped_by_name: dict,
-                          claimed: set[str], stored_codes: dict[str, str]):
+                          claimed: set[str], stored_codes: dict[str, str], save=None):
     """이름 1차·2차를 모두 못 붙은 대상을 저장 번호로 잇고 저장한다 — 본루프·재수집·리 확장 공통.
 
     **마지막 수단**이다 — 이름 1차·2차 **뒤**에 부른다. 번호를 2차보다 앞에 두면 지난달 2차로
@@ -462,8 +462,12 @@ def _link_by_stored_codes(db, targets: list, year: str, grouped_by_name: dict,
 
     이은 단지마다 INFO 한 줄을 남긴다 — 회차가 끝나면 어느 단지가 번호로 이어졌는지 로그로 본다.
 
+    save: 저장하는 함수(기본 = _save_matched_areas). 정부 파일 길(scripts/load_official_price_file.py)은
+    모으기만 하는 함수를 넘겨, 다 짝지은 뒤 한꺼번에 저장한다(세션 600).
+
     Returns: (이은 단지 번호들, 저장 행 수, 번호도 안 맞은 대상, 번호는 맞았는데 저장 행 0인 대상)
     """
+    save = save or _save_matched_areas
     held_by: dict[str, int] = {}
     name_keys: dict[str, int] = {}
     for target in targets:
@@ -493,7 +497,7 @@ def _link_by_stored_codes(db, targets: list, year: str, grouped_by_name: dict,
         if group_key and name_keys.get(group_key, 0) - own > 0:
             leftover.append(target)  # 양보 — 이름이 정확히 같은 다른 미매칭 단지가 있다
             continue
-        n_saved = _save_matched_areas(db, target.complex_no, year, aphus_code, group)
+        n_saved = save(db, target.complex_no, year, aphus_code, group)
         if not n_saved:
             unsaved.append(target)
             continue

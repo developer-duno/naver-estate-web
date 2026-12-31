@@ -197,6 +197,9 @@ gh workflow run ci.yml --ref <작업 브랜치> -f update_snapshots=true
 skip 될 수 있다**(소스로 확정). dispatch 직후 run 페이지에 **e2e 5 job(admin/admin-mobile/public/public-visual/public-visual-mobile)이
 실재하는지** 먼저 확인한다 — 없으면 그 run 은 아무것도 재촬영하지 않았다.
 
+**②③④ 를 한 번에** = `node frontend/scripts/snap-pull.mjs fetch <RUN_ID> <빈 폴더>` → 달라진 장을 보고 고른 장만
+`node frontend/scripts/snap-pull.mjs take <폴더> <파일 이름>…`. 아래 손 절차는 도구가 하는 일의 풀이다.
+
 **② artifact 5개 전부 다운로드**
 
 ```bash

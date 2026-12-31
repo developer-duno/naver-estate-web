@@ -173,6 +173,8 @@ def test_B1_거래목록_25개월_전_달과_다른_면적은_안_섞인다(clie
     _deal_month(db, BEFORE, [_deal(BEFORE, 5, 10000)])
     _deal_month(db, CUTOFF, [_deal(CUTOFF, 5, 15000), _deal(CUTOFF, 6, 15100)])
     _deal_month(db, CUTOFF, [_deal(CUTOFF, 7, 22000)], area=84)
+    # 다른 단지의 같은 달·같은 면적 거래도 안 섞인다(단지 거르기를 빼면 33000 이 끼어든다).
+    _deal_month(db, CUTOFF, [_deal(CUTOFF, 8, 33000)], no="S483")
     assert [t["price"] for t in _history(client)["trades"]] == [15100, 15000]
     assert [t["price"] for t in _history(client, "?area_m2=84")["trades"]] == [22000]
 
@@ -182,7 +184,8 @@ def test_B1_거래목록_깨진_줄은_버린다(client, db):
     good = _deal(CUTOFF, 10, 15700, 7)
     _complex(db)
     _stat(db, CUTOFF, trades=["글자", None, {"p": None, "d": good["d"]}, {"p": -5}, good])
-    _stat(db, _month_shift(CUTOFF, 1), trades={"p": 1})
+    # 숫자 하나가 든 달 — 목록으로 바꾸는 걸음을 빼면 여기서 500 이 난다(dict 는 열쇠 글자만 돌아 못 잡는다).
+    _stat(db, _month_shift(CUTOFF, 1), trades=7)
     assert _history(client)["trades"] == [_api(CUTOFF, 10, 15700, 7)]
 
 

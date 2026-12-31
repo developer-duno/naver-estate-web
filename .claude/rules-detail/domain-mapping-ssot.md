@@ -17,7 +17,7 @@
 
 - `CrawlJob.status` (`backend/db/models.py:171`) ↔ `JOB_STATUS_STYLES` (`frontend/src/lib/admin/job-status-styles.ts:38`) — 세션 223 PR #52 답습 패턴이나 양방향 짝꿍 주석 미박힘. 짝꿍 주석 추가가 본행 승격의 전제.
 - `brokerage.ts` `TradeType` — FE 단독, BE 짝꿍 없음 (공인중개사법 시행규칙 계산 전용 도메인이라 BE 영향 없음).
-- `mb-house-type.ts` `HOUSE_TYPE_LABELS` — FE 단독, BE serializer 짝꿍 없음 (raw 노출 방지용 라벨만).
+- (지움 · 세션 602) `mb-house-type.ts` `HOUSE_TYPE_LABELS` — 분양가 표가 「분양가」 한 칸이 되며 없앴다. 그 칸의 줄 고르기 = `frontend/src/lib/mb-sale-price.ts`(FE 단독, BE 짝꿍 없음).
 
 ## 룰 1 사건
 

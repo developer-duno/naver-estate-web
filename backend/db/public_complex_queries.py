@@ -1,7 +1,7 @@
 """소비자 단지 화면(세션 482 PR 1b)의 공개 조회 두 가지 — 네이버 재료 칸 0, 인증 없이 부른다.
 
 - public_price_history: 면적 하나의 최근 24개월 정부 실거래 최저~최고(달마다 직거래 제외 — 그래프 정부 줄과 같은
-  gov_month_range) + 2년 전체 범위.
+  gov_month_range) + 2년 전체 범위 + (부를 때 고르면) 그 24개월의 거래 하나하나.
 - region_trend: 그 단지 시군구의 부동산원 중위 매매가·중위 전세가율 최근 24개월.
 
 이 단지 값의 중위(price_median)는 실어 주기만 하고 화면은 쓰지 않는다(사장님 결정 — 집값을 중위 하나로 보이지 않음).
@@ -15,7 +15,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from crawler.metrics_helpers import _cutoff_month
-from db.area_price_queries import gov_month_range
+from db.area_price_queries import _as_list, api_trades, gov_month_range
 from db.models import ComplexAreaTradeStat, RegionStats
 from db.price_queries import BASELINE_MONTHS
 
@@ -27,13 +27,16 @@ def public_price_basis(area_m2: int | None) -> str | None:
     return f"최근 2년 전용 {area_m2}㎡ 대 정부 실거래 최저~최고(달마다 직거래 제외) · 국토교통부 실거래"
 
 
-def public_price_history(db: Session, complex_no: str, area_m2: int | None) -> dict:
+def public_price_history(db: Session, complex_no: str, area_m2: int | None, with_trades: bool = False) -> dict:
     """{area_m2, months:[{month, trade_count, price_min, price_max, price_median}], two_year, basis}.
 
     area_m2 가 None 이면 months [] · two_year None. 중개거래가 0건인 달(직거래만 있던 달)은 months 에서 뺀다.
+    with_trades 면 trades:[{price, date, floor, direct}] 를 더한다 — 6개월 목록과 같은 api_trades(최신순, 못 읽는 거래 버림),
+    직거래만 있던 달의 거래도 담고 줄 수는 자르지 않는다.
     """
     if area_m2 is None:
-        return {"area_m2": None, "months": [], "two_year": None, "basis": None}
+        empty = {"area_m2": None, "months": [], "two_year": None, "basis": None}
+        return {**empty, "trades": []} if with_trades else empty
     since = _cutoff_month(BASELINE_MONTHS)
     rows = (
         db.query(
@@ -53,7 +56,9 @@ def public_price_history(db: Session, complex_no: str, area_m2: int | None) -> d
         .all()
     )
     months = []
+    raw_trades: list = []
     for month, count, median, low, high, trades in rows:
+        raw_trades.extend(_as_list(trades))  # 아래 continue 앞 — 직거래만 있던 달의 거래도 목록에는 남긴다
         lower, upper, n = gov_month_range(low, high, trades, count)
         if lower is None or upper is None:
             continue
@@ -66,7 +71,10 @@ def public_price_history(db: Session, complex_no: str, area_m2: int | None) -> d
             "max": max(m["price_max"] for m in months),
             "count": sum(m["trade_count"] or 0 for m in months),
         }
-    return {"area_m2": area_m2, "months": months, "two_year": two_year, "basis": public_price_basis(area_m2)}
+    out = {"area_m2": area_m2, "months": months, "two_year": two_year, "basis": public_price_basis(area_m2)}
+    if with_trades:
+        out["trades"] = api_trades(raw_trades)
+    return out
 
 
 def _trend_rows(db: Session, region_code: str, stat_codes: tuple[str, ...], since: str):

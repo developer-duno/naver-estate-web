@@ -259,7 +259,7 @@ describe("/tools/acquisition-tax — 읍·면 100㎡ 칸", () => {
     tick();
     expect(box()).toBeChecked();
     expect(result()).toContain("합계550만원");
-    expect(result()).toContain(NEW_NOTICE);
+    expect(result()).toContain(`${NEW_NOTICE}수도권 밖 읍·면의 도시지역이 아닌 곳은 전용 100㎡ 이하 주택까지 농어촌특별세가 붙지 않습니다.`);
     expect(result()).not.toContain(OLD_NOTICE);
   });
 

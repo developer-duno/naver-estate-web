@@ -96,7 +96,7 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       expect(new Set(times).size).toBeGreaterThan(1);
       // 세션 583: /help·/terms 를 2026-12-27 에 고쳐 홈보다 뒤가 됐다 → 비교 상대를 안 바뀐 /checklist 로
       expect(byPath.get("/")!).toBeGreaterThan(byPath.get("/checklist")!);
-      expect(byPath.get("/help")!).toBe(new Date("2026-12-27").getTime());
+      expect(byPath.get("/help")!).toBe(new Date("2027-01-01").getTime()); // 세션 600: 「최근 거래」 상자에 층을 쌓은 건물
       expect(byPath.get("/privacy")!).toBe(new Date("2026-12-27").getTime()); // 세션 582: 시행일이 되어 개정 예고 문단 삭제
       expect(byPath.get("/terms")!).toBe(new Date("2026-12-27").getTime()); // 세션 583: 제2·4조 매물 자료
       expect(byPath.get("/broker/jeonse")!).toBe(new Date("2026-11-16").getTime());

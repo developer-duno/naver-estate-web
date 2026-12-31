@@ -235,7 +235,7 @@ describe("받아 둔 자료", () => {
 
   it("서버가 준 요약(seed)이 오면 그 값을 쓰고 공시가격·지하철을 다시 부르지 않는다", async () => {
     const seed = {
-      complex_no: "6139", basis_ym: "2026-08", breadcrumb: null, trade_area: null,
+      complex_no: "6139", basis_ym: "2026-08", breadcrumb: null, trade_area: null, trade_areas: [],
       official_price: { year: OFFICIAL.year, items: OFFICIAL.items },
       subway: [{ ...SUBWAY.stations[0], station_name: "요약역" }],
     };

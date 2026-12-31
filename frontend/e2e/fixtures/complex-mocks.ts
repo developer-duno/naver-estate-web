@@ -85,6 +85,17 @@ const HISTORY: PublicPriceHistory = {
     { month: "202607", trade_count: 1, price_min: 128000, price_max: 128000, price_median: 128000 },
   ],
   two_year: { min: 104000, max: 128000, count: 7 },
+  // 층을 쌓은 건물(세션 600) — 위 달별 값과 같은 중개 7건 + 직거래 1건 · 최신순
+  trades: [
+    { price: 128000, date: "2026-07-18", floor: 21, direct: false },
+    { price: 99000, date: "2026-06-30", floor: 2, direct: true },
+    { price: 115000, date: "2026-06-02", floor: 7, direct: false },
+    { price: 119000, date: "2025-12-20", floor: 19, direct: false },
+    { price: 112000, date: "2025-12-04", floor: 7, direct: false },
+    { price: 111000, date: "2025-05-15", floor: 11, direct: false },
+    { price: 109000, date: "2024-11-22", floor: 23, direct: false },
+    { price: 104000, date: "2024-11-03", floor: 3, direct: false },
+  ],
   basis: "최근 2년 전용 84㎡ 대 정부 실거래 최저~최고(달마다 직거래 제외) · 국토교통부 실거래",
 };
 

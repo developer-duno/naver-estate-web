@@ -23,7 +23,7 @@ import {
 import { queryKeys } from "@/lib/query-keys";
 import { zoneOfCortar } from "@/lib/loan/regulation-codes";
 import BrandCard from "@/components/brand/BrandCard";
-import AboutSection, { hasAboutCard } from "./AboutSection";
+import AboutSection, { hasAboutCard, kaptTopFloor } from "./AboutSection";
 import ConsumerHeader from "./ConsumerHeader";
 import JeonseSection, { hasJeonseCard } from "./JeonseSection";
 import LoanEstimateSection from "./LoanEstimateSection";
@@ -91,6 +91,12 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
   // 다른 단지 재료가 섞이지 않게 — 번호가 같을 때만 쓴다
   const seed = rawSeed && rawSeed.complex_no === no ? rawSeed : null;
   const [area, setArea] = useState<number | null>(() => defaultArea(complex, seed?.trade_area ?? null));
+  // 손님이 눌러 고른 면적인가 — 저절로 고른 처음 면적과 가른다(전세 카드가 따를지 정한다)
+  const [chosen, setChosen] = useState(false);
+  const chooseArea = (m2: number) => {
+    setArea(m2);
+    setChosen(true);
+  };
   const areaPrices = complex.area_prices ?? [];
   const selected = areaPrices.find((a) => a.area_m2 === area);
 
@@ -132,7 +138,7 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
   const twoYearReady = area == null || history != null;
 
   // 왼쪽 열 카드 수 = 머리·최근 거래·(전세)·2년·(이 단지는)·주변 — 괄호 친 카드가 있는 만큼 행을 늘린다
-  const rows = LG_ROWS[Number(hasJeonseCard(complex, area)) + Number(hasAboutCard(kaptQuery.data, complex.high_floor))];
+  const rows = LG_ROWS[Number(hasJeonseCard(complex, area, chosen)) + Number(hasAboutCard(kaptQuery.data, complex.high_floor))];
 
   // 대출 판 집값 단계(결정 12) — 6개월 범위가 있으면 다시 시도 단추를 안 둔다
   const stage = priceStage(selected, twoYear);
@@ -152,16 +158,23 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
       >
         <ConsumerHeader complex={complex} {...header} />
         <PriceRangeSection
+          name={complex.complex_name}
           areaPrices={areaPrices}
+          tradeAreas={seed?.trade_areas}
           selected={area}
-          onSelect={setArea}
+          onSelect={chooseArea}
           twoYear={twoYear}
           twoYearReady={twoYearReady}
+          trades={history?.trades}
+          tradesLoading={historyQuery.isLoading}
+          highFloor={complex.high_floor}
+          kaptTop={kaptTopFloor(kaptQuery.data)}
+          kaptLoading={kaptQuery.isLoading}
           official={officialQuery.data}
           officetel={officetel}
           onRetry={retryOf(officialQuery, historyQuery)}
         />
-        <JeonseSection complex={complex} selected={area} />
+        <JeonseSection complex={complex} selected={area} chosen={chosen} />
         <PriceTrendSection
           history={officetel ? null : history}
           trend={trendQuery.data}
@@ -180,8 +193,9 @@ export default function ConsumerComplexView({ complex, endYm, seed: rawSeed, ...
           ) : (
             <LoanEstimateSection
               areaPrices={areaPrices}
+              tradeAreas={seed?.trade_areas}
               selected={area}
-              onSelect={setArea}
+              onSelect={chooseArea}
               zone={zone}
               sido={complex.sido}
               regionLabel={regionLabel}

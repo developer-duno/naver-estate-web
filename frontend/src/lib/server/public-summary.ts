@@ -65,6 +65,7 @@ export function clientSeedOf(s: PublicSummary): ClientSeed {
     official_price: s.official_price,
     subway: s.subway,
     trade_area: repAreaRange(s)?.area_key ?? null,
+    trade_areas: s.area_ranges.filter((r) => (r.recent24?.count ?? 0) > 0).map((r) => r.area_key),
     // ⚠ 그린 시각(Date.now 등)을 넣지 말 것 — ISR 은 다시 그린 결과가 전과 같으면 쓰기 요금이 없는데,
     // 시각 하나로 매번 "바뀐 장"이 돼 단지 1.6만 장이 다시 그릴 때마다 쓰기가 붙었다(세션 503 · Vercel 문서 "Check that you're not using new Date()").
   };

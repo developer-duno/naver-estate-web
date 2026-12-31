@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import ConsumerComplexView, { CONSUMER_SOURCE_LINE, defaultArea } from "../ConsumerComplexView";
-import { ABOUT, END_YM, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
+import { ABOUT, END_YM, FLOOR_TRADES, HOOD, KAPT, OFFICIAL, SUBWAY, REGION, makeComplex, makeHistory, makeRent, makeTrend } from "./fixtures";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/complex/6139" }));
 
@@ -29,6 +29,7 @@ const SEED = {
   official_price: { year: OFFICIAL.year, items: OFFICIAL.items },
   subway: SUBWAY.stations,
   trade_area: null as number | null,
+  trade_areas: [59, 84],
 };
 
 const header = {
@@ -304,5 +305,70 @@ describe("ConsumerComplexView", () => {
     await waitFor(() => expect(api.getPublicPriceHistory).toHaveBeenCalledWith("6139", 84));
     expect(api.getPublicPriceHistory).not.toHaveBeenCalledWith("6139", 59);
     await waitFor(() => expect(screen.getByTestId("consumer-no-range").textContent).toContain("전용 84㎡ · 최근 6개월 중개 거래 없음 · 2년 범위"));
+  });
+
+  describe("층을 쌓은 건물(세션 600)", () => {
+    const show = (complex = makeComplex(), seed = SEED) => render(
+      <TestQueryProvider><ConsumerComplexView complex={complex} seed={seed} endYm={END_YM} {...header} /></TestQueryProvider>,
+    );
+    const withTrades = () => api.getPublicPriceHistory.mockImplementation((_no: string, area: number) =>
+      Promise.resolve({ ...makeHistory(area), trades: area === 59 ? FLOOR_TRADES : FLOOR_TRADES.slice(1, 2) }));
+
+    it("최고층과 단지 이름이 그림까지 간다 — 비면 관리사무소 자료로 채운다", async () => {
+      withTrades();
+      const first = show(makeComplex({ high_floor: 22 }));
+      expect(await screen.findByTestId("consumer-building")).toHaveAccessibleName(/^최고 22층까지/);
+      expect(screen.getByTestId("consumer-building-name").textContent).toBe("자연");
+      first.unmount();
+      api.getComplexKapt.mockResolvedValue({ ...KAPT, top_floor: 24 });
+      show(makeComplex()); // 최고층 칸 없음
+      expect(await screen.findByTestId("consumer-building")).toHaveAccessibleName(/^최고 24층까지/);
+    });
+
+    it("가격 기록을 못 받으면 건물 없이 다시 시도 줄", async () => {
+      api.getPublicPriceHistory.mockRejectedValue(new Error("500"));
+      show(makeComplex({ high_floor: 22 }));
+      await waitFor(() => expect(screen.getAllByTestId("consumer-load-retry").length).toBeGreaterThan(0));
+      expect(screen.queryByTestId("consumer-building")).toBeNull();
+      expect(screen.queryByTestId("consumer-building-wait")).toBeNull();
+    });
+
+    it("옛 서버 답(trades 칸 없음)이면 건물이 없고 「층 거래 없음」도 안 나온다", async () => {
+      const { container } = show(makeComplex({ high_floor: 22 }));
+      await screen.findByTestId("consumer-region-sentence");
+      await screen.findByTestId("consumer-range-bar");
+      expect(screen.queryByTestId("consumer-building")).toBeNull();
+      expect(container.textContent).not.toContain("층 거래 없음");
+    });
+
+    it("대출 판에서도 6개월 거래가 없는 면적을 누를 수 있고 위 카드가 함께 바뀐다", async () => {
+      withTrades();
+      show(makeComplex({ high_floor: 22 }), { ...SEED, trade_areas: [59, 84, 42] });
+      await screen.findByTestId("consumer-building");
+      fireEvent.click(within(screen.getByTestId("consumer-loan")).getByRole("button", { name: /내 조건으로 계산하기/ }));
+      const loan = screen.getByRole("group", { name: "계산할 면적" });
+      fireEvent.click(within(loan).getByRole("button", { name: /42㎡/ }));
+      await waitFor(() => expect(screen.getByTestId("consumer-trade-count").textContent).toBe("전용 42㎡ · 최근 2년 중개 거래 1건"));
+      expect(screen.getByRole("textbox", { name: "층 번호" })).toHaveValue("5");
+    });
+
+    it("위에서 6개월 거래가 없는 면적을 누르면 전세 카드도 그 면적으로 — 처음에는 저절로 고른 면적을 따르지 않는다(N24)", async () => {
+      withTrades();
+      const none = makeComplex().area_prices!.map((a) => ({ ...a, price_min: null, price_max: null, trade_count: null, trades: [] }));
+      show(makeComplex({ ...REGION, area_prices: none, area_rents: [makeRent({ area_m2: 59, new_count: 2 }), makeRent({ area_m2: 84, new_count: 9 })] }));
+      const deposit = () => screen.getByTestId("consumer-jeonse-deposit").textContent;
+      expect(deposit()).toContain("전용 84㎡");
+      const upper = within(screen.getByRole("group", { name: "면적 고르기" }));
+      fireEvent.click(upper.getByRole("button", { name: /59㎡/ })); // 이미 골라져 있던 면적을 손님이 눌러도
+      expect(deposit()).toContain("전용 59㎡");
+    });
+
+    it("오피스텔은 건물도 빈 자리도 없다", async () => {
+      withTrades();
+      show(makeComplex({ real_estate_type_name: "오피스텔", high_floor: 22 }));
+      await screen.findByTestId("consumer-loan-skip");
+      expect(screen.queryByTestId("consumer-building")).toBeNull();
+      expect(screen.queryByTestId("consumer-building-wait")).toBeNull();
+    });
   });
 });

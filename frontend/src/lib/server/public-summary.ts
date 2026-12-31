@@ -24,7 +24,7 @@ export const SUMMARY_REVALIDATE_SEC = 86400;
  * 하루가 지난 뒤 첫 손님도 옛 답을 본다. 전국 자료를 크게 새로 받은 뒤에는 이 날짜를 올려 배포한다 — 2026-12-27 매매를
  * 전국 다시 받은 날, 거래가 있는 단지가 하루 넘게 「최근 2년 정부 실거래 기록 없음」이라 적혔다(세션 583).
  */
-export const DATA_EDITION = "20261228";
+export const DATA_EDITION = "20270101";
 
 function apiBase(): string {
   return process.env.NEXT_PUBLIC_API_URL || "";

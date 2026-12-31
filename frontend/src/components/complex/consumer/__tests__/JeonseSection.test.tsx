@@ -266,6 +266,18 @@ describe("JeonseSection — 매매 거래가 없는 면적", () => {
       expect(shown()).toContain("전용 72㎡");
     });
 
+    // 화면이 저절로 고른 59 를 손님이 위에서 누르면 면적은 그대로이고 chosen 만 true 가 된다 — 카드 안에서 고른 72 를 지워야 한다
+    it("저절로 골라진 면적(59)을 위에서 누르면 카드 안에서 고른 72 를 지우고 59 로 돌아온다", () => {
+      const complex = makeComplex({ ...REGION, area_prices: NO_RANGE, area_rents: [noSale(59, 2), noSale(42, 1), noSale(72, 3), noSale(84, 5)] });
+      const { rerender } = render(<JeonseSection complex={complex} selected={59} chosen={false} />);
+      expect(pressed()).toEqual(["84㎡ · 신규 5건"]);
+      pick("72㎡ · 신규 3건");
+      expect(shown()).toContain("전용 72㎡");
+      rerender(<JeonseSection complex={complex} selected={59} chosen />);
+      expect(shown()).toContain("전용 59㎡ · 최근 6개월 신규 전세 2건");
+      expect(pressed()).toEqual(["59㎡ · 신규 2건"]);
+    });
+
     it("갱신만 있는 면적(99)도 자료가 있으니 따른다", () => {
       top(99, true);
       expect(shown()).toContain("전용 99㎡ · 최근 6개월 신규 전세 0건");

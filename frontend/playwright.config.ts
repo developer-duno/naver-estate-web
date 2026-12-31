@@ -63,7 +63,10 @@ export default defineConfig({
       },
     },
     {
+      // 일꾼 1명 — 둘이면 개발 서버가 다른 일꾼이 처음 여는 길을 컴파일할 때 이미 뜬 화면을 통째로 새로고침해
+      // 덜 그려진 채 찍힌다(단지 화면 정상 높이 3674, 덜 그려지면 1860).
       name: "admin",
+      workers: 1,
       testMatch: /(admin-(dashboard|dashboard-sections|pages)|complex-visual)\.spec\.ts$/,
       dependencies: ["setup"],
       use: {

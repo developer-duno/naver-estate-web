@@ -153,11 +153,13 @@ export default function JeonseSection({ complex, selected, chosen = false }: {
   /** 손님이 눌러 고른 면적인가 — 화면이 처음에 저절로 고른 면적이면 false */
   chosen?: boolean;
 }) {
-  // 카드 안에서 고른 면적 — 위 선택이 바뀌는 순간 지운다(PriceRangeSection seenSelected 와 같은 방식: A→안에서 C→위에서 B→A 면 A)
+  // 카드 안에서 고른 면적 — 위 선택이 바뀌는 순간 지운다(A→안에서 C→위에서 B→A 면 A).
+  // 저절로 골라져 있던 면적을 손님이 위에서 누르면 면적은 그대로이고 chosen 만 바뀐다 — 그때도 지우려고 둘을 함께 견준다
   const [picked, setPicked] = useState<number | null>(null);
-  const [seenSelected, setSeenSelected] = useState(selected);
-  if (seenSelected !== selected) {
-    setSeenSelected(selected);
+  const upperChoice = `${selected}/${chosen}`;
+  const [seenChoice, setSeenChoice] = useState(upperChoice);
+  if (seenChoice !== upperChoice) {
+    setSeenChoice(upperChoice);
     setPicked(null);
   }
   if (!hasJeonseCard(complex, selected, chosen)) return null;

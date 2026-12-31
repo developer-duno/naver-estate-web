@@ -130,6 +130,15 @@ describe("상세 — 숫자 있는 단지", () => {
     expect(screen.getByText("추가 모집 187세대 · 청약홈 2026년 9월 공고")).toBeInTheDocument();
   });
 
+  it("지자체 명단 수인데 추이 점이 없으면 — 응답이 온 뒤 빈 추이 구역이 남지 않는다", async () => {
+    await renderWith(
+      detail({ unsold: 25, unsold_kind: "listed", unsold_as_of: "2026-10-31", unsold_hidden: false }),
+      { apartment_id: "ah-2021910048", items: [] },
+    );
+    await waitFor(() => expect(screen.queryByTestId("mb-unsold-trend")).not.toBeInTheDocument());
+    expect(screen.getByText("미분양 25세대 · 대구시 명단 2026년 10월")).toBeInTheDocument();
+  });
+
   it("지자체 명단 수 — 머리에 '미분양' 한 줄 전체", async () => {
     await renderWith(detail({ unsold: 25, unsold_kind: "listed", unsold_as_of: "2026-10-31", unsold_hidden: false }));
     expect(screen.getByText("미분양 25세대 · 대구시 명단 2026년 10월")).toBeInTheDocument();

@@ -56,7 +56,7 @@ verification_status = "pending"
 ## 미분양 중복 제거
 
 - `extract_base_name()` — 단지명에서 차수 접미사 제거 ("푸르지오(3차)" → "푸르지오")
-- `_deduplicate_apartments()` — (base_name, region, gu) 그룹에서 마지막 차수만 유지
+- `_deduplicate_apartments()` — (base_name, region, gu) 그룹에서 대표 한 줄만 유지: 실제 자료 출처(청약홈·지자체 명단) 줄 먼저, 그 안에서 마지막 차수
 - `get_apartments_page()` — 목록+total 단일 쿼리 반환 (기존 `get_apartments` + `count_apartments` 통합)
 - `apartment_to_dict()` — name 필드에서 차수 접미사 자동 제거
 

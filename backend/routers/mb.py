@@ -176,7 +176,7 @@ def get_region_stats(
     db: Session = Depends(get_db),
 ):
     """지역별 인구/세대/미분양/시세 통계"""
-    # 짝 판정에 시도 전체 줄이 필요해, 시군구로는 거른 뒤에 고른다 (U2)
+    # 짝 판정에 시도 전체 줄이 필요해, 시군구로는 거른 뒤에 고른다 (지역 표의 틀린 줄을 숨기기로 한 결정 2026-12-31)
     rows = clean_region_rows([mb_region_to_dict(r) for r in mb_queries.get_region_stats(db, region)])
     if gu:
         rows = [r for r in rows if r["gu"] == gu]

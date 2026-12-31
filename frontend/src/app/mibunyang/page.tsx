@@ -76,7 +76,9 @@ function MibunyangContent() {
   const gu = searchParams.get("gu") ?? "";
   const tab = (searchParams.get("tab") as TabKey) || "presale";
   const page = Number(searchParams.get("page")) || 1;
-  const sortBy = searchParams.get("sort_by") ?? "";
+  const rawSort = searchParams.get("sort_by") ?? "";
+  // 단지 목록 두 탭에서 고르기에 없는 값(옛 주소의 unsold_rate_desc 등)은 기본 정렬로 — 고르기 글자와 실제 차례를 맞춘다
+  const sortBy = (tab === "apartments" || tab === "unsold") && !MB_APT_SORT_OPTIONS.some((o) => o.v === rawSort) ? "" : rawSort;
   const keyword = searchParams.get("q") ?? "";
   const segRaw = searchParams.get("seg") as PresaleSegment | null;
   const segment: PresaleSegment = segRaw && SEGMENT_KEYS.includes(segRaw) ? segRaw : "private";
@@ -138,13 +140,14 @@ function MibunyangContent() {
         updates.sort_by = undefined;
       } else {
         const validSorts = t === "trades" ? TRADE_SORTS : (t === "apartments" || t === "unsold") ? APT_SORTS : null;
-        if (sortBy && validSorts && !validSorts.includes(sortBy)) {
+        // 주소에 남은 값으로 판정한다 — 거른 sortBy 로 보면 옛 값이 다음 탭까지 따라가 422
+        if (rawSort && validSorts && !validSorts.includes(rawSort)) {
           updates.sort_by = undefined;
         }
       }
       updateParams(updates);
     },
-    [sortBy, updateParams],
+    [rawSort, updateParams],
   );
 
   const handleSegmentChange = useCallback(

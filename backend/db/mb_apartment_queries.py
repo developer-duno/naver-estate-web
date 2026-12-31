@@ -114,7 +114,7 @@ def get_unsold_history(
     """단지별 미분양 추이 (최근 N개월)
 
     지자체 명단(govlist)이 수(1 이상)를 공개한 단지만 점을 내고 나머지는 빈 목록 — 이력 표에는 출처 칸이 없고
-    applyhome 단지에도 옛 추정 점이 남아 있다(👤 2026-12-31 결정 U1).
+    applyhome 단지에도 옛 추정 점이 남아 있다(추정 수를 빼기로 한 결정 2026-12-31 에 따라 Claude 가 정한 풀이).
     """
     listed = db.scalar(
         select(Apartment.id).where(

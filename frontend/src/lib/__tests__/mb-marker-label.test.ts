@@ -49,6 +49,9 @@ describe("markerLabel — unsold (미분양)", () => {
   it("청약홈 수는 추가 모집N", () => {
     expect(markerLabel(apt({ unsold: 1187, unsold_kind: "recruit" }), "unsold")).toBe("추가 모집1,187");
   });
+  it("1세대도 수로 보인다", () => {
+    expect(markerLabel(apt({ unsold: 1, unsold_kind: "listed" }), "unsold")).toBe("미분양1");
+  });
   it("미분양 0(완판)은 폴백 — 단지명", () => {
     expect(markerLabel(apt({ unsold: 0 }), "unsold")).toBe("래미안테스트");
   });

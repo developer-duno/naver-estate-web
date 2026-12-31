@@ -61,20 +61,19 @@ def extract_base_name(name: str) -> str:
 
 
 def _deduplicate_apartments(apartments: list["Apartment"]) -> list["Apartment"]:
-    """(base_name, region, gu) 그룹에서 마지막 차수만 유지 (created_at DESC, id DESC)"""
+    """(base_name, region, gu) 그룹에서 대표 한 줄만 유지 — 실제 자료 출처(UNSOLD_KINDS) 먼저, 그 안에서 마지막 차수
+
+    새 추정 줄이 대표가 되면 실제 수·비공개가 목록에서 사라진다. (_paginate_deduped_apartments 의 rn 짝꿍)
+    """
+    def rank(a):
+        return (a.unsold_source in UNSOLD_KINDS, a.created_at or datetime.min, a.id)
+
     best: dict[tuple[str, str, Optional[str]], "Apartment"] = {}
-    _min_dt = datetime.min
     for apt in apartments:
         key = (extract_base_name(apt.name), apt.region, apt.gu)
         existing = best.get(key)
-        if existing is None:
+        if existing is None or rank(apt) > rank(existing):
             best[key] = apt
-        else:
-            if (apt.created_at or _min_dt, apt.id) > (
-                existing.created_at or _min_dt,
-                existing.id,
-            ):
-                best[key] = apt
     return list(best.values())
 
 
@@ -205,7 +204,12 @@ def _paginate_deduped_apartments(
     base_name_expr = func.regexp_replace(Apartment.name, r"\s*\([^)]*\)\s*$", "")
     rn = func.row_number().over(
         partition_by=[base_name_expr, Apartment.region, Apartment.gu],
-        order_by=[Apartment.created_at.desc().nullslast(), Apartment.id.desc()],
+        order_by=[
+            # 실제 자료 출처 먼저 (_deduplicate_apartments 의 rank 짝꿍)
+            case((Apartment.unsold_source.in_(tuple(UNSOLD_KINDS)), 0), else_=1).asc(),
+            Apartment.created_at.desc().nullslast(),
+            Apartment.id.desc(),
+        ],
     ).label("rn")
 
     subq = (

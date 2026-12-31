@@ -62,7 +62,7 @@ export default function MbSelectedCard({
             <MbBundleUnitsTag apartment={apt} />
           </span>
         )}
-        {apt.unsold != null && <span className="text-red-600">{unsoldLine(apt)}</span>}
+        {apt.unsold != null && apt.unsold > 0 && <span className="text-red-600">{unsoldLine(apt)}</span>}
         {apt.unsold == null && isUnsoldHidden(apt) && (
           <span className="text-gray-400">미분양 비공개</span>
         )}

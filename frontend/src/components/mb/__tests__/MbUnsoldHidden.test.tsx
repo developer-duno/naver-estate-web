@@ -119,9 +119,15 @@ describe("MbSelectedCard — 미분양", () => {
     expect(screen.queryByText(/미분양/)).not.toBeInTheDocument();
   });
 
+  it("옛 서버가 0 을 보내도 '미분양 0세대' 가 없다", () => {
+    render(<MbSelectedCard apt={makeApt({ unsold: 0 })} />);
+    expect(screen.queryByText(/미분양/)).not.toBeInTheDocument();
+  });
+
   it.each([
     [RECRUIT, "추가 모집 1,187세대 · 청약홈 2026년 9월 공고"],
     [LISTED, "미분양 25세대 · 대구시 명단 2026년 10월"],
+    [{ ...LISTED, unsold: 1 }, "미분양 1세대 · 대구시 명단 2026년 10월"],
   ])("숫자면 이름·출처·달을 한 줄로 (%#)", (apt, text) => {
     render(<MbSelectedCard apt={makeApt(apt)} />);
     expect(screen.getByText(text)).toBeInTheDocument();

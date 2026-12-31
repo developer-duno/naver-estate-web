@@ -1,4 +1,4 @@
-"""지역 통계 응답의 틀린 줄 거르기 시험 (세션 596 · 👤 2026-12-31 결정 U2)
+"""지역 통계 응답의 틀린 줄 거르기 시험 (세션 596 · 지역 표의 틀린 줄을 숨기기로 한 결정 2026-12-31)
 
 값은 운영 실측(2026-12-31 경기)에서 가져왔다: 옛 이름 줄 14,394 · 수원시와 네 구 14.
 실행: python -m pytest tests/test_mb_region_rows.py -q
@@ -50,6 +50,14 @@ def test_district_without_city_row_keeps_value():
     """시 줄이 없으면 구 줄의 값을 비우지 않는다 · 광역시의 구는 이 규칙과 무관"""
     rows = [_row("수원시 권선구", 363510, 168366, 14), _row("강남구", 550000, 230000, 3)]
     assert _shown(rows) == [("수원시 권선구", 14), ("강남구", 3)]
+
+
+def test_district_keeps_value_when_city_has_none():
+    """시 줄은 있는데 수가 빈칸이면 구 줄의 값을 비우지 않는다(둘 다 사라지지 않게) · 시 줄의 0 은 수가 있는 것"""
+    rows = [_row("창원시", 990000, 440000, None), _row("창원시 성산구", 250000, 100000, 33)]
+    assert _shown(rows) == [("창원시", None), ("창원시 성산구", 33)]
+    rows[0]["regional_unsold"] = 0
+    assert _shown(rows) == [("창원시", 0), ("창원시 성산구", None)]
 
 
 def test_regions_api_applies_rule_before_gu_filter(client, db):

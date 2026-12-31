@@ -45,6 +45,7 @@ def _apartments_to_dicts(db: Session, items) -> list[dict]:
 # ── 아파트 단지 ──────────────────────────────────────────────
 
 
+# unsold_rate_desc 는 화면에서 뺐다(👤 2026-12-31) — 옛 주소·옛 화면이 422 를 받지 않게 값만 두고 단지명순으로 답한다
 MbAptSortBy = Literal[
     "name_asc", "unsold_desc", "unsold_asc", "unsold_rate_desc",
     "units_desc", "price_asc", "price_desc", "pp_asc", "pp_desc",
@@ -141,7 +142,7 @@ def get_unsold(
     keyword: Optional[str] = Query(None, min_length=2, max_length=100),
     db: Session = Depends(get_db),
 ):
-    """지역별 미분양 아파트 목록 (unsold > 0, 정렬 + 검색 + 페이지네이션)"""
+    """지역별 미분양 아파트 목록 (보이는 미분양 수가 있거나 비공개, 정렬 + 검색 + 페이지네이션)"""
     items, total = mb_queries.get_unsold_by_region(
         db, region, gu, sort_by, keyword, page, page_size
     )

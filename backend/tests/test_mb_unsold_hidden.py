@@ -70,8 +70,8 @@ def test_unsold_by_region_includes_hidden_in_list_and_total(db):
 def test_unsold_by_region_hidden_sorted_after_numbers(db, sort_by):
     """어느 정렬이든 비공개 단지는 숫자 있는 단지 뒤 — 이름순에서 비공개가 앞 글자여도 뒤"""
     _hidden(db, "H1", "가가비공개")  # 이름순이면 맨 앞이 될 이름
-    _add(db, "N1", "나단지", unsold=5, unsold_rate=10.0, unsold_source="applyhome")
-    _add(db, "N2", "다단지", unsold=50, unsold_rate=None, unsold_source="applyhome")  # 미분양률 빈 숫자 단지
+    _add(db, "N1", "나단지", unsold=5, unsold_source="applyhome")
+    _add(db, "N2", "다단지", unsold=50, unsold_source="applyhome")
     _hidden(db, "H2", "라비공개")
 
     rows, total = mb_queries.get_unsold_by_region(db, region="대구", sort_by=sort_by)

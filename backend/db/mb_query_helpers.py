@@ -25,25 +25,27 @@ def unsold_hidden_clause():
     return and_(Apartment.unsold_source == UNSOLD_HIDDEN_SOURCE, Apartment.unsold.is_(None))
 
 
-# ── 실제 미분양 수 판정 (👤 2026-12-31 결정 U1 — 추정 수는 화면·응답에 내지 않는다) ─────
+# ── 보이는 미분양 수 판정 (👤 2026-12-31 결정 — 추정 수와 0 은 화면·응답에 내지 않는다) ─────
 
-# 청약홈 · 지자체 명단. 그 밖(kosis = 구 합계를 나눈 추정, hold, 빈칸, 모르는 값)은 실제로 입증되지 않아 가린다.
-UNSOLD_REAL_SOURCES = ("applyhome", "govlist")
-
-
-def is_unsold_real(unsold_source: Optional[str]) -> bool:
-    """단지별 미분양 수·미분양률이 실제 자료에서 온 값인가."""
-    return unsold_source in UNSOLD_REAL_SOURCES
+# 실제 자료 출처 → 수의 종류. 청약홈 수는 「남은 세대」가 아니라 그 공고의 추가 모집 세대수다.
+# 그 밖(kosis = 구 합계를 나눈 추정, hold, 빈칸, 모르는 값)은 실제로 입증되지 않아 가린다.
+UNSOLD_KINDS = {"applyhome": "recruit", "govlist": "listed"}
 
 
-def visible_unsold(unsold_source: Optional[str], value):
-    """보여도 되는 미분양 값(수·률) — 실제 자료 출처가 아니면 None."""
-    return value if is_unsold_real(unsold_source) else None
+def visible_unsold(unsold_source: Optional[str], unsold: Optional[int]) -> Optional[int]:
+    """보여도 되는 미분양 수 — 실제 자료 출처이고 0 보다 클 때만, 아니면 None."""
+    return unsold if unsold_source in UNSOLD_KINDS and unsold is not None and unsold > 0 else None
 
 
-def visible_unsold_expr(column):
-    """visible_unsold 의 SQL 짝꿍 (조건·정렬에 쓴다). 출처 NULL 은 IN 이 참이 아니라 else 로 간다."""
-    return case((Apartment.unsold_source.in_(UNSOLD_REAL_SOURCES), column), else_=None)
+def visible_unsold_expr():
+    """visible_unsold 의 SQL 짝꿍 (조건·정렬에 쓴다). 출처나 수가 NULL 이면 조건이 참이 아니라 else 로 간다."""
+    shown = and_(Apartment.unsold_source.in_(tuple(UNSOLD_KINDS)), Apartment.unsold > 0)
+    return case((shown, Apartment.unsold), else_=None)
+
+
+def unsold_kind(unsold_source: Optional[str], unsold: Optional[int]) -> Optional[str]:
+    """보이는 수의 종류 — recruit(청약홈 추가 모집) · listed(지자체 명단), 보이는 수가 없으면 None."""
+    return None if visible_unsold(unsold_source, unsold) is None else UNSOLD_KINDS[unsold_source]
 
 
 # ── 중복 제거 헬퍼 ──────────────────────────────────────────
@@ -81,17 +83,16 @@ def _sort_apartments(apartments: list["Apartment"], sort_by: str) -> list["Apart
 
     NULL 마스킹은 SQL 경로의 NULLS LAST 와 parity — asc 는 inf, desc 는 0 으로
     빈 값 행이 항상 맨 뒤. (_build_mb_order_clause 짝꿍)
-    미분양 셋은 가린 값도 빈 값으로 치고(visible_unsold), 실제 0 보다 뒤에 오게 desc 는 -1.
+    미분양 둘은 수가 안 보이는 단지(visible_unsold)를 맨 뒤에 단지명순으로, 끝 기준은 id (_mb_order_by 짝꿍).
     """
-    def unsold_key(a, value, empty):
-        shown = visible_unsold(a.unsold_source, value)
-        return empty if shown is None else shown
+    def unsold_key(a, sign):
+        shown = visible_unsold(a.unsold_source, a.unsold)
+        return (1, 0, a.name or "", a.id) if shown is None else (0, sign * shown, "", a.id)
 
     sort_config: dict[str, tuple] = {
         "name_asc": (lambda a: (a.name or ""), False),
-        "unsold_desc": (lambda a: unsold_key(a, a.unsold, -1), True),
-        "unsold_asc": (lambda a: unsold_key(a, a.unsold, float("inf")), False),
-        "unsold_rate_desc": (lambda a: unsold_key(a, a.unsold_rate, -1), True),
+        "unsold_desc": (lambda a: unsold_key(a, -1), False),
+        "unsold_asc": (lambda a: unsold_key(a, 1), False),
         "units_desc": (lambda a: (a.units or 0), True),
         "price_asc": (lambda a: (a.presale_min_price or float("inf")), False),
         "price_desc": (lambda a: (a.presale_min_price or 0), True),
@@ -117,9 +118,8 @@ def _build_mb_order_clause(sort_by: str):
     """
     sort_map = {
         "name_asc": Apartment.name.asc(),
-        "unsold_desc": visible_unsold_expr(Apartment.unsold).desc().nullslast(),
-        "unsold_asc": visible_unsold_expr(Apartment.unsold).asc().nullslast(),
-        "unsold_rate_desc": visible_unsold_expr(Apartment.unsold_rate).desc().nullslast(),
+        "unsold_desc": visible_unsold_expr().desc().nullslast(),
+        "unsold_asc": visible_unsold_expr().asc().nullslast(),
         "units_desc": Apartment.units.desc().nullslast(),
         "price_asc": Apartment.presale_min_price.asc().nullslast(),
         "price_desc": Apartment.presale_min_price.desc().nullslast(),
@@ -132,6 +132,20 @@ def _build_mb_order_clause(sort_by: str):
         "pp_desc": func.nullif(Apartment.presale_pp, 0).desc().nullslast(),
     }
     return sort_map.get(sort_by, Apartment.name.asc())
+
+
+def _mb_order_by(sort_by: str, hidden_last: bool = False) -> list:
+    """아파트 목록 ORDER BY 전체 — (비공개 뒤로) · 정렬 키 · (미분양 정렬만) 수가 안 보이는 단지끼리 단지명순 · id.
+
+    끝의 id 는 동률 무리가 쪽 경계에 걸려도 OFFSET 중복·누락이 없게 하는 기준 (세션 500 검사관 🟠)
+    """
+    order = [_build_mb_order_clause(sort_by)]
+    if hidden_last:
+        order.insert(0, case((unsold_hidden_clause(), 1), else_=0).asc())
+    if sort_by in ("unsold_desc", "unsold_asc"):
+        order.append(case((visible_unsold_expr().is_(None), Apartment.name), else_=None).asc())
+    order.append(Apartment.id.asc())
+    return order
 
 
 def _build_mb_trade_order_clause(sort_by: str):
@@ -205,16 +219,11 @@ def _paginate_deduped_apartments(
     total = db.execute(count_stmt).scalar() or 0
 
     # 페이지 데이터
-    order = [_build_mb_order_clause(sort_by)]
-    if hidden_last:
-        order.insert(0, case((unsold_hidden_clause(), 1), else_=0).asc())
-    # 동률 끝 기준 — 비공개 무리(unsold 전부 NULL)가 쪽 경계에 걸려도 OFFSET 중복·누락이 없게 (세션 500 검사관 🟠)
-    order.append(Apartment.id.asc())
     stmt = (
         select(Apartment)
         .join(subq, Apartment.id == subq.c.id)
         .where(subq.c.rn == 1)
-        .order_by(*order)
+        .order_by(*_mb_order_by(sort_by, hidden_last))
         .offset((page - 1) * page_size)
         .limit(page_size)
     )

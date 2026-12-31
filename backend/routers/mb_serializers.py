@@ -1,7 +1,7 @@
 """mibunyang ORM → dict 직렬화 (10개 모델)"""
 
 from db.mb_queries import extract_base_name
-from db.mb_query_helpers import is_unsold_hidden, visible_unsold
+from db.mb_query_helpers import is_unsold_hidden, unsold_kind, visible_unsold
 
 
 def apartment_to_dict(a, bundle_units: dict[str, int] | None = None) -> dict:
@@ -10,6 +10,7 @@ def apartment_to_dict(a, bundle_units: dict[str, int] | None = None) -> dict:
     bundle_units = `mb_queries.get_bundle_units` 결과(apartment id → 단지 전체 세대수). 묶음 값
     전환 표식 전이거나 묶음 값을 안 받는 줄이면 `bundle_units` 는 null — 화면은 `bundle_units ?? units` (B22).
     """
+    kind = unsold_kind(a.unsold_source, a.unsold)
     return {
         "id": a.id,
         "name": extract_base_name(a.name),
@@ -22,9 +23,13 @@ def apartment_to_dict(a, bundle_units: dict[str, int] | None = None) -> dict:
         "builder": a.builder,
         "units": a.units,
         "bundle_units": (bundle_units or {}).get(str(a.id)),
-        # 실제 자료 출처가 아닌 수(구 합계를 나눈 추정 등)는 내지 않는다 — null (👤 2026-12-31)
+        # 실제 자료 출처가 아닌 수(구 합계를 나눈 추정 등)와 0 은 내지 않는다 — null (👤 2026-12-31)
         "unsold": visible_unsold(a.unsold_source, a.unsold),
-        "unsold_rate": visible_unsold(a.unsold_source, a.unsold_rate),
+        # 수의 종류(recruit = 청약홈 추가 모집 · listed = 지자체 명단)와 기준일 — FE 는 이 두 칸으로 글자를 정한다
+        "unsold_kind": kind,
+        "unsold_as_of": a.unsold_as_of.isoformat() if kind and a.unsold_as_of else None,
+        # 미분양률은 내지 않는다(👤 2026-12-31). 칸은 화면과 서버의 배포 때가 달라 남긴다
+        "unsold_rate": None,
         # 미분양 수 비공개(지자체 명단에 있으나 단지별 수 미공개) — 판정은 서버 한 곳, FE 는 이 칸만 본다
         "unsold_hidden": is_unsold_hidden(a.unsold_source, a.unsold),
         "unsold_listed_as_of": a.unsold_listed_as_of.isoformat() if a.unsold_listed_as_of else None,

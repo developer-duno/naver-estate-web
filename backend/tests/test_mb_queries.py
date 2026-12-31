@@ -405,7 +405,7 @@ def test_get_apartments_page_returns_items_and_total(db):
 def test_build_mb_order_clause_nullslast():
     """nullable 정렬 컬럼 전부 NULLS LAST — PG 기본(DESC 시 NULLS FIRST)의 빈 값 상단 노출 차단"""
     nullable_keys = [
-        "unsold_desc", "unsold_asc", "unsold_rate_desc", "units_desc",
+        "unsold_desc", "unsold_asc", "units_desc",
         "price_asc", "price_desc", "pp_asc", "pp_desc",
     ]
     for key in nullable_keys:

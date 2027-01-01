@@ -11,6 +11,7 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import BlogIndexPage from "../blog/page";
 import { POSTS, getPostBySlug } from "../blog/posts";
+import { getHeroAsset } from "@/lib/blog-hero";
 
 describe("/blog 목록 페이지", () => {
   it("Hero 제목과 25편 카드가 모두 렌더된다", () => {
@@ -171,11 +172,21 @@ describe("blog/posts 메타데이터", () => {
     expect(post?.draft).toBeUndefined();
     expect(post?.slug).toBe("first-home-acquisition-tax-2027");
     expect(post?.title).toContain("생애최초 취득세 감면");
+    expect(post?.title).toContain("40세 미만 300만원");
     expect(post?.description).toMatch(/2027년 1월 1일 시행된 개정/);
     expect(post?.description).toMatch(/40세 미만은 300만원/);
     expect(post?.description).toMatch(/오피스텔/);
     expect(post?.category).toBe("세금");
     expect(post?.date).toBe("2027-01-01");
+    expect(getHeroAsset(post!)).toBe("/blog-hero/first-home-acquisition-tax-2027.svg");
+  });
+
+  // 5억원 · 84㎡ · 40세 미만의 합계 — 글의 계산 예와 표지 그림이 같은 금액을 말한다
+  it("first-home-acquisition-tax-2027 — 글과 표지의 계산 예가 220만원이다", () => {
+    const mdx = readFileSync(resolve(__dirname, "../../content/blog/first-home-acquisition-tax-2027.mdx"), "utf-8");
+    const cover = readFileSync(resolve(__dirname, "../../../public/blog-hero/first-home-acquisition-tax-2027.svg"), "utf-8");
+    expect(mdx).toContain("**220만원**");
+    expect(cover).toContain("220만원");
   });
 
   it("transfer-tax-guide 메타 — 출시 톤, /tools/transfer-tax 안내 키워드", () => {

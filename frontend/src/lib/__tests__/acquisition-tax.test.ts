@@ -125,7 +125,7 @@ describe("calculateAcquisitionTax — 위택스 5 케이스 (도메인 정확성
  * 위택스 미리계산에는 생애최초 칸이 없어 설계 때 손으로 셈한 표를 옮겼다. 4번만 공식 숫자다(감사원 감심2025-1844).
  * 85㎡ 초과 주택과 오피스텔의 지방교육세·농특세는 감면 전 기준 그대로 — 공식 답을 확인하면 그 줄의 값이 바뀐다.
  */
-describe("calculateAcquisitionTax — 생애최초 손 계산 44줄 (2027 개정)", () => {
+describe("calculateAcquisitionTax — 생애최초 손 계산 46줄 (2027 개정)", () => {
   // [이름, 입력, 감면 전 취득세, 감면액, 지방교육세, 농특세, 합계, 꼬리표]
   it.each([
     ["1 주택 5억·84㎡·40세 미만", { amountWon: 500_000_000, firstHome: "under40" }, 5_000_000, 3_000_000, 200_000, 0, 2_200_000, true],
@@ -172,6 +172,9 @@ describe("calculateAcquisitionTax — 생애최초 손 계산 44줄 (2027 개정
     ["42 주택 5억·84㎡·2주택 조정", { amountWon: 500_000_000, houses: 2, isRegulatedArea: true }, 40_000_000, 0, 2_000_000, 0, 42_000_000, false],
     ["43 주택 5억·84㎡·법인·40세 미만을 넣음", { amountWon: 500_000_000, isCorporation: true, firstHome: "under40" }, 60_000_000, 0, 2_000_000, 0, 62_000_000, false],
     ["44 주택 13억·110㎡·3주택 비조정·40세 미만을 넣음", { amountWon: 1_300_000_000, area_m2: 110, houses: 3, firstHome: "under40" }, 104_000_000, 0, 5_200_000, 7_800_000, 117_000_000, false],
+    // 설계서 표 뒤에 더한 두 줄 — 교육세 원 단위 버림(564,566.5원) · 12억 경계의 1원 위
+    ["45 주택 6억 5,005만·84㎡·40세 미만", { amountWon: 650_050_000, firstHome: "under40" }, 8_645_665, 3_000_000, 564_566, 0, 6_210_231, true],
+    ["46 오피스텔 12억 1원·84㎡·40세 미만", { amountWon: 1_200_000_001, propertyType: "officetel", firstHome: "under40" }, 48_000_000, 0, 4_800_000, 2_400_000, 55_200_000, false],
   ] as [string, Partial<AcquisitionInput>, number, number, number, number, number, boolean][])(
     "%s", (_name, over, baseTax, exemption, educationTax, ruralTax, total, usesAmendedRule) => {
       const r = calculateAcquisitionTax({ ...baseInput, ...over });

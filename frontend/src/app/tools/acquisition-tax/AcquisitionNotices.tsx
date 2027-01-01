@@ -6,7 +6,7 @@ import type { AcquisitionNoticeKey } from "@/lib/acquisition-tax";
 
 type AcquisitionNoticeTone = "info" | "warn";
 
-const CLAWBACK = "산 날부터 3년 안에 팔거나, 증여하거나, 세를 주는 것처럼 다른 용도로 쓰면 감면받은 취득세를 다시 냅니다(배우자에게 지분을 넘기는 것은 제외).";
+const CLAWBACK = "산 날부터 3년 안에 팔거나, 증여하거나, 세를 주는 것처럼 다른 용도로 쓰면 감면받은 취득세를 다시 냅니다(배우자에게 지분을 넘기는 것은 제외). 세입자가 살고 있는 집을 산 경우에는 3년을 세는 날이 다를 수 있습니다.";
 
 /** 본문의 {gap} 은 그릴 때 감면액의 20%(감면분 농어촌특별세가 붙을 때의 금액)로 바꾼다 */
 const NOTICE_MESSAGES: Record<AcquisitionNoticeKey, { title: string; body: string; tone: AcquisitionNoticeTone }> = {

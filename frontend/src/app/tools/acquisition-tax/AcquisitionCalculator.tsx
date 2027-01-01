@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   calculateAcquisitionTax,
   DEFAULT_AREA_M2,
@@ -31,6 +31,8 @@ export default function AcquisitionCalculator({ lawPhase }: { lawPhase: LawChang
   const [houses, setHouses] = useState<AcquisitionHouses>(1);
   const [isRegulatedArea, setIsRegulatedArea] = useState(false);
   const [firstHome, setFirstHome] = useState<FirstHomeChoice>("none");
+  // 300만원 체크를 「작은 집」일 때 켰나 — 켤 때마다 새로 적고, 켜져 있는 동안만 쓴다
+  const checkedOnSmall = useRef(false);
   const [areaM2, setAreaM2] = useState<number>(DEFAULT_AREA_M2);
   const [isNonUrbanEupMyeon, setIsNonUrbanEupMyeon] = useState(false);
   const [amountManwon, setAmountManwon] = useState(0);
@@ -66,11 +68,17 @@ export default function AcquisitionCalculator({ lawPhase }: { lawPhase: LawChang
     if (next === "commercial") setFirstHome("none");
   };
 
-  // 작은 집이라 켠 300만원 체크가 값·면적을 키운 뒤 「인구감소지역」 체크로 남지 않게 푼다
+  const handleFirstHomeChange = (next: FirstHomeChoice) => {
+    if (next === "over40-300") checkedOnSmall.current = smallHome;
+    setFirstHome(next);
+  };
+
+  // 작은 집이라 켠 300만원 체크가 값·면적을 키운 뒤 「인구감소지역」 체크로 남지 않게 푼다.
+  // 인구감소지역이라 켠 체크는 두고, 숫자를 고쳐 치는 도중(빈 칸·「9」)에 잠깐 작은 집이 돼도 풀지 않는다
   const handleSizeChange = (nextManwon: number, nextArea: number) => {
     setAmountManwon(nextManwon);
     setAreaM2(nextArea);
-    if (smallHome && !canBeSmallHome(nextManwon, nextArea)) setFirstHome((prev) => (prev === "over40-300" ? "over40" : prev));
+    if (checkedOnSmall.current && smallHome && !canBeSmallHome(nextManwon, nextArea)) setFirstHome((prev) => (prev === "over40-300" ? "over40" : prev));
   };
 
   // 전체 초기화 — 모든 입력을 마운트 초기값으로 복원 (areaM2 는 DEFAULT_AREA_M2=84, 0 금지)
@@ -117,7 +125,7 @@ export default function AcquisitionCalculator({ lawPhase }: { lawPhase: LawChang
         onIsCorporationChange={handleIsCorporationChange}
         onHousesChange={handleHousesChange}
         onIsRegulatedAreaChange={setIsRegulatedArea}
-        onFirstHomeChange={setFirstHome}
+        onFirstHomeChange={handleFirstHomeChange}
         onAreaM2Change={(v) => handleSizeChange(amountManwon, v)}
         onIsNonUrbanEupMyeonChange={setIsNonUrbanEupMyeon}
         onAmountChange={(v) => handleSizeChange(v, areaM2)}

@@ -63,8 +63,9 @@ describe("보유세 「바뀐 티」 띠", () => {
     const points = [...band.querySelectorAll("li")].map((li) => li.textContent ?? "");
     expect(points).toHaveLength(5);
     expect(points[0]).toMatch(/인구감소지역.*2029년 12월 31일까지 사면.*전에는 2026년 12월 31일까지/);
-    expect(points[1]).toMatch(/수도권 밖 준공 후 미분양.*2027년 12월 31일까지입니다.*전에는 2026년 12월 31일까지/);
-    expect(points[2]).toMatch(/공시가격이 낮은 지방 집은 2027년 종합부동산세부터 따로 신청하지 않아도/);
+    expect(points[1]).toMatch(/수도권 밖 준공 후 미분양.*2027년 12월 31일까지 사면.*전에는 2026년 12월 31일까지/);
+    expect(points[2]).toMatch(/공시가격 4억원 이하 지방 저가주택 한 채는 2027년 종합부동산세부터 따로 신청하지 않아도/);
+    expect(points[2]).toContain("광역시의 구, 세종시의 동, 수도권 대부분은 지방 저가주택이 아닙니다");
     expect(points[3]).toMatch(/재산세 특례세율은 2029년까지/);
     expect(points[4]).toBe("바뀐 것은 안내 글이고, 세금 계산은 2026년 기준 그대로입니다.");
     expect(points.filter((p) => p.includes("신청하지 않아도"))).toHaveLength(1);
@@ -76,7 +77,11 @@ describe("보유세 「바뀐 티」 띠", () => {
     expect(property.changes).toBe(changeLog);
     expect(changeLog).toHaveLength(2);
     expect(changeLog[0].text).toMatch(/인구감소지역 집은 2029년 12월 31일까지.*미분양 집은 2027년 12월 31일까지.*특례세율은 2029년까지/);
+    expect(changeLog[0].text).toContain("안내 글만 바뀌었고 계산은 그대로입니다.");
+    expect(changeLog[0].text).toContain("공시가격 4억원 이하 지방 저가주택 한 채는 2027년 종합부동산세부터");
     expect(changeLog[1].text).toContain("인구감소관심지역");
+    expect(changeLog[1].text).toContain("2026년 1월 1일 이후 산 인구감소지역 집");
+    expect(GUIDE).toContain("1세대1주택 재산세 특례세율은 지방세법이 따로 바뀌어 2029년까지 이어집니다.");
     expect(GUIDE).toContain(`바뀐 기록 · ${formatKoreanDate(propertyTax2027.appliedDate)}: 인구감소지역 집(2029년 12월 31일까지)과 준공 후 미분양 집(2027년 12월 31일까지)`);
   });
 
@@ -103,6 +108,12 @@ describe("5종 특례주택 신청 글", () => {
     expect(text).not.toMatch(/매년 9\.16~9\.30 (신청 \(별지 제24호|까지 「1세대 1주택자 판단)/);
   });
 
+  it.each(places)("%s — ③ 지방저가주택은 한 채 · 광역시는 군 · 세종은 읍·면만", (_name, read) => {
+    const three = read().split("③ 지방저가주택")[1].split("④ 인구감소지역주택")[0];
+    expect(three).toContain("공시가 ≤4억 한 채");
+    expect(three).toContain("광역시는 군, 세종은 읍·면만");
+  });
+
   it.each(places)("%s — ④ 가액 조건(9억 · 4억)은 지금 시행령 그대로", (_name, read) => {
     const four = read().split("④ 인구감소지역주택")[1].split("⑤ 준공후미분양주택")[0];
     expect(four).toContain("≤9억(2025.8.13 이전 취득·수도권은 ≤4억)");
@@ -127,7 +138,12 @@ describe("세율용 집 수에서 빠지는 인구감소지역 집", () => {
     const text = read();
     expect(text).toContain("2026년 1월 1일 이후 산 인구감소지역 집(수도권 밖 9억원, 수도권 접경지역 4억원 이하)");
     expect(text).toContain("수도권 밖 인구감소관심지역 집(4억원 이하)도 신청하면 집 수에서 빠집니다.");
+    expect(text).toContain("금액은 살 때의 기준시가(집과 딸린 땅)와 과세기준일의 공시가격이 모두 그 이하여야 합니다.");
     expect(text).toContain("광역시는 군만 되고, 먼저 가진 집과 다른 시·군·구여야 합니다. 이 계산기에는 아직 넣는 칸이 없습니다.");
+  });
+
+  it("블로그 줄은 1주택 공제가 아니라 세율을 정할 때의 집 수라고 먼저 밝힌다", () => {
+    expect(GUIDE).toContain("아직 넣는 칸이 없는 집(종합부동산세 세율을 정할 때의 집 수) — 2026년 1월 1일 이후 산");
   });
 
   it("입력 칸은 4종 그대로", () => {

@@ -13,7 +13,7 @@ import BlogIndexPage from "../blog/page";
 import { POSTS, getPostBySlug } from "../blog/posts";
 
 describe("/blog 목록 페이지", () => {
-  it("Hero 제목과 24편 카드가 모두 렌더된다", () => {
+  it("Hero 제목과 25편 카드가 모두 렌더된다", () => {
     const { container } = render(<BlogIndexPage />);
     expect(screen.getByRole("heading", { name: /부동산 인사이트/, level: 1 })).toBeInTheDocument();
     // 모든 글 제목이 카드에 표시
@@ -75,10 +75,10 @@ describe("내린 글 3편", () => {
 });
 
 describe("blog/posts 메타데이터", () => {
-  it("POSTS — slug 가 모두 unique 하고 발행 글 24편 (전체)", () => {
-    expect(POSTS.length).toBe(24);
+  it("POSTS — slug 가 모두 unique 하고 발행 글 25편 (전체)", () => {
+    expect(POSTS.length).toBe(25);
     const slugs = POSTS.map((p) => p.slug);
-    expect(new Set(slugs).size).toBe(24);
+    expect(new Set(slugs).size).toBe(25);
     const publishedSlugs = POSTS.filter((p) => !p.draft).map((p) => p.slug).sort();
     expect(publishedSlugs).toEqual([
       "acquisition-tax-tool-guide",
@@ -87,6 +87,7 @@ describe("blog/posts 메타데이터", () => {
       "buy-timing-signals",
       "compare-workflow",
       "complex-price-analysis",
+      "first-home-acquisition-tax-2027",
       "hold-period-special-guide",
       "illegal-loan-filter",
       "jeonse-ratio",
@@ -162,6 +163,19 @@ describe("blog/posts 메타데이터", () => {
     expect(post?.title).toContain("보유기간");
     expect(post?.description).toMatch(/재개발|배우자 상속|장기보유세액공제|9.16/);
     expect(post?.category).toBe("세금");
+  });
+
+  it("first-home-acquisition-tax-2027 메타 — 세금 카테고리, 2027 개정·40세 미만·오피스텔 키워드", () => {
+    const post = getPostBySlug("first-home-acquisition-tax-2027");
+    expect(post).toBeDefined();
+    expect(post?.draft).toBeUndefined();
+    expect(post?.slug).toBe("first-home-acquisition-tax-2027");
+    expect(post?.title).toContain("생애최초 취득세 감면");
+    expect(post?.description).toMatch(/2027년 1월 1일 시행된 개정/);
+    expect(post?.description).toMatch(/40세 미만은 300만원/);
+    expect(post?.description).toMatch(/오피스텔/);
+    expect(post?.category).toBe("세금");
+    expect(post?.date).toBe("2027-01-01");
   });
 
   it("transfer-tax-guide 메타 — 출시 톤, /tools/transfer-tax 안내 키워드", () => {

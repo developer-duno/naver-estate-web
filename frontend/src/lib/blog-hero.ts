@@ -7,6 +7,7 @@ const SLUG_ASSET: Record<string, string> = {
   "property-tax-tool-guide": "/blog-hero/property-tax-tool-guide.svg",
   "acquisition-tax-tool-guide": "/blog-hero/acquisition-tax-tool-guide.svg",
   "transfer-tax-tool-guide": "/blog-hero/transfer-tax-tool-guide.svg",
+  "first-home-acquisition-tax-2027": "/blog-hero/first-home-acquisition-tax-2027.svg",
   "compare-workflow": "/blog-hero/compare-workflow.svg",
   "mibunyang-radar-weights": "/blog-hero/mibunyang-radar-weights.svg",
   "mibunyang-for-agents": "/blog-hero/mibunyang-for-agents.svg",

@@ -41,13 +41,13 @@ describe("홈페이지 대표 주소", () => {
     expect(SITE_URL).toBe("https://preview.example.com");
   });
 
-  it("llms.txt 설명과 블로그 그림 6장의 주소 글자가 「그집얼마.com」 이다", () => {
+  it("llms.txt 설명과 블로그 그림 7장의 주소 글자가 「그집얼마.com」 이다", () => {
     expect(read("public/llms.txt")).toContain("그집얼마(그집얼마.com)는");
     // 그림마다 「주소 · 분류」 한 줄이 있다 — 주소 꼴 글자를 전부 모아 본다
     const hosts = files
       .filter((f) => f.startsWith("public/blog-hero/") && f.endsWith(".svg"))
       .flatMap((f) => [...read(f).matchAll(/^\s*(\S+\.[a-z]+) · /gm)].map((m) => m[1]));
-    expect(hosts).toEqual(Array(6).fill("그집얼마.com"));
+    expect(hosts).toEqual(Array(7).fill("그집얼마.com"));
   });
 
   it("손님 화면 글·공개 파일에 옛 홈페이지 주소가 없다", () => {

@@ -4,11 +4,14 @@
  * (실앱은 Providers.tsx 의 QueryClientProvider 아래에서 렌더된다).
  * 실행: npx vitest run src/app/__tests__/property-tax.test.tsx
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import PropertyTaxToolPage from "../tools/property-tax/page";
 import PropertyTaxAdvancedFields from "../tools/property-tax/PropertyTaxAdvancedFields";
+import PropertyTaxNotices from "../tools/property-tax/PropertyTaxNotices";
 import { calculatePropertyTax } from "@/lib/property-tax";
 import { TestQueryProvider } from "@/test-setup";
 
@@ -401,5 +404,25 @@ describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
   it("부부 특례 체크 글 — 「세액공제 최대 80%」", () => {
     render(<PropertyTaxAdvancedFields {...baseProps} />);
     expect(screen.getByText(/1인 합산 12억 공제 \+ 세액공제 최대 80%/)).toBeInTheDocument();
+  });
+});
+
+// 세션 603: 특례주택 취득 기한(조세특례제한법 2027-01-01 시행 판) — ④ 제71조의2 = 2029.12.31 · ⑤ 제98조의9 = 2027.12.31
+// 같은 기한이 입력 칸 설명 · 결과 안내 · 블로그 표 세 곳에 따로 적혀 있어 셋을 함께 붙잡는다
+describe("5종 특례주택 취득 기한 글", () => {
+  const textOf = (ui: ReactElement) => render(ui).container.textContent ?? "";
+  const places: [string, () => string][] = [
+    ["입력 칸 설명", () => textOf(<TestQueryProvider><PropertyTaxToolPage /></TestQueryProvider>)],
+    ["결과 안내", () => textOf(<PropertyTaxNotices notes={["special-houses-applied"]} />)],
+    ["블로그 표", () => readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8").replaceAll("**", "")],
+  ];
+
+  it.each(places)("%s — ④ 2029.12.31 · ⑤ 2027.12.31 · 옛 기한 없음", (_name, read) => {
+    const text = read();
+    const four = text.split("④ 인구감소지역주택")[1].split("⑤ 준공후미분양주택")[0];
+    const five = text.split("⑤ 준공후미분양주택")[1].split("시·군·구청장 확인")[0];
+    expect(four).toContain("2024.1.4~2029.12.31 취득(2027.1.1 시행 개정으로 3년 연장)");
+    expect(five).toContain("2024.1.10~2027.12.31 취득(2027.1.1 시행 개정으로 1년 연장)");
+    expect(four + five).not.toMatch(/2026\.12\.31|2024~2026/);
   });
 });

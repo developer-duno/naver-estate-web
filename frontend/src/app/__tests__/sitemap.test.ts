@@ -105,8 +105,8 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       expect(byPath.get("/checklist")!).toBe(new Date("2026-11-17").getTime());
       expect(byPath.get("/broker")!).toBe(new Date("2026-12-27").getTime());
       expect(byPath.get("/broker/jeonse-guarantee")!).toBe(new Date("2027-01-01").getTime());
-      // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)은 2026-11-20 그대로
-      expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
+      // 세션 604 — 계산기 모음(계산기 · 자료실 · 집값 찾기를 한 화면으로) 2027-01-02
+      expect(byPath.get("/tools")!).toBe(new Date("2027-01-02").getTime());
       // 세션 570 — 계산기 6장 아래 「이렇게 계산해요」 글을 더한 날 2026-12-22(양도세·보유세는 세션 582 에, 평 변환은 583 에 다시 바뀜)(옛 날짜: 후순위·취득 11-20 · 양도 12-19 · 중개·평 06-09)
       for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee"]) {
         expect(byPath.get(p)).toBe(new Date("2026-12-22").getTime());

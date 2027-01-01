@@ -39,6 +39,7 @@ import { fetchNews } from "@/lib/server/news";
  * 세션 601: /broker/jeonse-guarantee(HUG 전월세전환율 6.5% → 6.7% · 2027-01-01 신청분부터) = 2027-01-01.
  * 세션 603: /tools/acquisition-tax(2027년 시행 생애최초 취득세 감면 반영) = 2027-01-01 · tools/acquisition-tax/law-changes.ts 의 고친 날과 같은 날.
  * 세션 604: /tools/property-tax(2027년 시행 특례주택 기한·신청 글 · 바뀐 티) = 2027-01-02 · tools/property-tax/law-changes.ts 의 고친 날과 같은 날.
+ *   /tools(계산기 · 자료실 · 집값 찾기를 한 화면으로) = 2027-01-02.
  * /news 는 newsLastModified(), /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
@@ -46,7 +47,7 @@ const STATIC_PAGE_LASTMOD = {
   "/broker": "2026-12-27",
   "/broker/jeonse-guarantee": "2027-01-01",
   "/checklist": "2026-11-17",
-  "/tools": "2026-11-20",
+  "/tools": "2027-01-02",
   "/tools/second-mortgage": "2026-12-22",
   "/tools/brokerage-fee": "2026-12-22",
   "/tools/acquisition-tax": "2027-01-01",

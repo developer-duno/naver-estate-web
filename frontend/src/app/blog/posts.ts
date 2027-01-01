@@ -5,7 +5,7 @@ export type { BlogPost, BlogCategory } from "@/types/blog";
 export const POSTS: BlogPost[] = [
   {
     slug: "first-home-acquisition-tax-2027",
-    title: "2027년 개정 생애최초 취득세 감면: 40세 미만 300만원, 오피스텔도 됩니다",
+    title: "2027년 개정 생애최초 취득세 감면: 40세 미만 300만원, 오피스텔 포함",
     description:
       "2027년 1월 1일 시행된 개정을 반영했습니다. 생애최초 취득세 감면 한도가 40세 미만은 300만원으로 오르고 오피스텔도 대상이 됩니다. 내가 대상인지, 얼마가 줄어드는지, 언제 도로 내는지 정리했습니다.",
     date: "2027-01-01",

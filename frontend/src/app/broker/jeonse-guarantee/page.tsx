@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import HugLimitCalculator from "@/components/broker/HugLimitCalculator";
+import { todayKST } from "@/lib/broker/deadlines";
+import { HUG_RATE_CHANGE } from "@/lib/broker/hug-guarantee";
+import { lawChangePhase } from "@/lib/law-change";
+
+// 전월세전환율 꼬리표는 그해가 지나면 내려간다 — 한 시간마다 다시 그린다
+export const revalidate = 3600;
 
 /**
  * 전세보증 한도(세션 520 · B37 PR 5) — 서버 정적 장 + 클라이언트 계산기(components/broker/HugLimitCalculator).
@@ -24,6 +30,7 @@ export const metadata: Metadata = {
 };
 
 export default function JeonseGuaranteePage() {
+  const rateTag = lawChangePhase(HUG_RATE_CHANGE, todayKST(new Date())) === "off" ? null : HUG_RATE_CHANGE.tagLabel;
   return (
     <div className="-mb-16 bg-brand-bg pb-16">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -37,7 +44,7 @@ export default function JeonseGuaranteePage() {
           </p>
         </section>
 
-        <HugLimitCalculator />
+        <HugLimitCalculator rateTag={rateTag} />
       </div>
     </div>
   );

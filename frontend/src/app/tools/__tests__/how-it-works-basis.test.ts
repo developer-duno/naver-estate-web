@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { calculateAcquisitionTax, type AcquisitionInput } from "@/lib/acquisition-tax";
-import { 감면액_원 } from "@/lib/acquisition-brackets";
+import { 감면액_300_원, 감면액_원 } from "@/lib/acquisition-brackets";
 import { calculateTransferTax, EXEMPTION_END_DATE, type TransferInput } from "@/lib/transfer-tax";
 import {
   BASIC_DEDUCTION, HEAVY_RATE_2_HOUSES, HEAVY_RATE_3_HOUSES, HIGH_VALUE_THRESHOLD, PROGRESSIVE_BRACKETS,
@@ -34,7 +34,7 @@ const span = (low: number, high: number, digits = 2) => `${(low * 100).toFixed(d
 
 describe("취득세 「계산 기준」", () => {
   const at = (over: Partial<AcquisitionInput>) => calculateAcquisitionTax({
-    amountWon: 1_000_000_000, propertyType: "house", houses: 1, isRegulatedArea: false, isFirstTime: false, area_m2: 110, ...over,
+    amountWon: 1_000_000_000, propertyType: "house", houses: 1, isRegulatedArea: false, firstHome: "none", area_m2: 110, ...over,
   });
   const rate = (over: Partial<AcquisitionInput>) => pct(at(over).appliedRate);
 
@@ -62,10 +62,11 @@ describe("취득세 「계산 기준」", () => {
   it("농어촌특별세·지방교육세 비율", () => {
     const rural = (over: Partial<AcquisitionInput>) => pct(at(over).ruralTax / 1_000_000_000).replace(/^1%$/, "1.0%");
     expect(percentTokens([line(acquisition.basis, "농어촌특별세는 전용")])).toEqual([
-      rural({}), rate({ houses: 3 }), rural({ houses: 3 }), rate({ houses: 4 }), rural({ houses: 4 }), rural({ propertyType: "officetel-commercial" }),
+      rural({}), rate({ houses: 3 }), rural({ houses: 3 }), rate({ houses: 4 }), rural({ houses: 4 }), rural({ propertyType: "officetel" }),
     ]);
     const std = at({});
-    const officetel = at({ propertyType: "officetel-commercial" });
+    const officetel = at({ propertyType: "officetel" });
+    expect(at({ propertyType: "commercial" })).toEqual(officetel);
     expect(percentTokens([line(acquisition.basis, "지방교육세는 표준세율이면")])).toEqual([
       pct(std.educationTax / std.baseTax), pct(at({ isCorporation: true }).educationTax / 1_000_000_000),
       pct(officetel.appliedRate), pct(officetel.educationTax / officetel.baseTax), pct(officetel.effectiveRate),
@@ -74,25 +75,43 @@ describe("취득세 「계산 기준」", () => {
 
   it("생애최초 — 계산기가 쓰는 한도와 12억원 경계", () => {
     const s = line(acquisition.basis, "생애최초 감면은");
-    const firstTime = at({ isFirstTime: true });
-    expect(firstTime.exemption).toBe(감면액_원);
-    expect(s).toContain(`보통 ${wonExact(firstTime.exemption)}까지`);
-    expect(s).toContain(`계산기는 ${wonExact(감면액_원)}으로 셉니다`);
-    expect(moneyTokens([s])[0]).toBe("12억원");
-    expect(at({ isFirstTime: true, amountWon: 1_200_000_000 }).exemption).toBe(감면액_원);
-    expect(at({ isFirstTime: true, amountWon: 1_200_010_000 }).exemption).toBe(0);
+    expect(moneyTokens([s])).toEqual(["12억원", wonExact(감면액_원)]);
+    expect(at({ firstHome: "over40" }).exemption).toBe(감면액_원);
+    for (const propertyType of ["house", "officetel"] as const) {
+      expect(at({ propertyType, firstHome: "over40", amountWon: 1_200_000_000 }).exemption).toBe(감면액_원);
+      expect(at({ propertyType, firstHome: "over40", amountWon: 1_200_010_000 }).exemption).toBe(0);
+    }
+  });
+
+  it("생애최초 — 40세 미만과 작은 빌라·인구감소지역은 300만원, 오피스텔은 4%", () => {
+    const s = line(acquisition.basis, "잔금일에 40세 미만이면");
+    const limit = wonExact(at({ firstHome: "under40" }).exemption);
+    expect(limit).toBe(wonExact(감면액_300_원));
+    expect(at({ firstHome: "over40-300" }).exemption).toBe(감면액_300_원);
+    expect(moneyTokens([s])).toEqual([limit, "3억원", "6억원", limit]);
+    expect(percentTokens([s])).toEqual([rate({ propertyType: "officetel", firstHome: "under40" })]);
+  });
+
+  it("생애최초 — 전용 85㎡ 이하(읍·면 100㎡ 이하) 집의 지방교육세는 감면 뒤 취득세의 10%", () => {
+    const s = line(acquisition.basis, "생애최초 감면을 받는 전용");
+    for (const over of [{ area_m2: 85 }, { area_m2: 100, isNonUrbanEupMyeon: true }]) {
+      const r = at({ firstHome: "under40", ...over });
+      expect(percentTokens([s])).toEqual([pct(r.educationTax / (r.baseTax - r.exemption))]);
+    }
   });
 
   it("문답 「감면이 안 보여요」 — 금액 경계와 꼽은 까닭마다 계산 함수의 감면이 0", () => {
     const { a } = acquisition.faq.filter((f) => f.q.includes("감면이 안 보여요"))[0];
     expect(moneyTokens([a])).toEqual([wonExact(1_200_000_000)]);
-    const exemption = (over: Partial<AcquisitionInput>) => at({ isFirstTime: true, ...over }).exemption;
+    const exemption = (over: Partial<AcquisitionInput>) => at({ firstHome: "over40", ...over }).exemption;
     expect(exemption({ amountWon: 1_200_000_000 })).toBe(감면액_원);
     expect(exemption({ amountWon: 1_200_010_000 })).toBe(0);
-    for (const [word, over] of [["2주택 이상", { houses: 2 }], ["법인", { isCorporation: true }], ["오피스텔·상가", { propertyType: "officetel-commercial" }]] as [string, Partial<AcquisitionInput>][]) {
+    for (const [word, over] of [["2주택 이상", { houses: 2 }], ["법인", { isCorporation: true }], ["상가", { propertyType: "commercial" }]] as [string, Partial<AcquisitionInput>][]) {
       expect(a).toContain(word);
       expect(exemption(over), word).toBe(0);
     }
+    expect(a).not.toContain("오피스텔"); // 2027년부터 오피스텔은 감면이 된다
+    expect(exemption({ propertyType: "officetel" })).toBe(감면액_원);
   });
 });
 

@@ -37,6 +37,7 @@ import { fetchNews } from "@/lib/server/news";
  * 세션 600: /help(「최근 거래」 상자에 층을 쌓은 건물) = 2027-01-01.
  * 세션 600: /library(자료실)와 열린 번호 = lib/library/registry.ts 의 lastmod(이 표에 두지 않는다 · 닫혀 있으면 줄 자체가 없다).
  * 세션 601: /broker/jeonse-guarantee(HUG 전월세전환율 6.5% → 6.7% · 2027-01-01 신청분부터) = 2027-01-01.
+ * 세션 603: /tools/acquisition-tax(2027년 시행 생애최초 취득세 감면 반영) = 2027-01-01 · tools/acquisition-tax/law-changes.ts 의 고친 날과 같은 날.
  * /news 는 newsLastModified(), /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
@@ -47,7 +48,7 @@ const STATIC_PAGE_LASTMOD = {
   "/tools": "2026-11-20",
   "/tools/second-mortgage": "2026-12-22",
   "/tools/brokerage-fee": "2026-12-22",
-  "/tools/acquisition-tax": "2026-12-22",
+  "/tools/acquisition-tax": "2027-01-01",
   "/tools/transfer-tax": "2026-12-27",
   "/tools/property-tax": "2026-12-27",
   "/tools/area-converter": "2026-12-27",

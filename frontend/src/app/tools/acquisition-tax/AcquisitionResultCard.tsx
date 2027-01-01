@@ -2,14 +2,19 @@
 
 import type { AcquisitionResult } from "@/lib/acquisition-tax";
 import { fmt, pct } from "@/lib/acquisition-format";
+import type { LawChangePhase } from "@/lib/law-change";
+import { LawChangeTag } from "@/components/tools/LawChangeNote";
 import AcquisitionNotices from "./AcquisitionNotices";
 import CopyButton from "@/components/CopyButton";
 
 interface Props {
   result: AcquisitionResult;
+  /** 개정으로 달라진 감면액 옆에 붙는 꼬리표 글자 (없으면 안 그린다) */
+  lawTag: string | null;
+  lawPhase: LawChangePhase;
 }
 
-export default function AcquisitionResultCard({ result }: Props) {
+export default function AcquisitionResultCard({ result, lawTag, lawPhase }: Props) {
   if (result.branch === "empty") {
     return (
       <section
@@ -22,14 +27,16 @@ export default function AcquisitionResultCard({ result }: Props) {
     );
   }
 
-  const { baseTax, exemption, ruralTax, educationTax, total, effectiveRate, notes } = result;
+  const { baseTax, exemption, ruralTax, educationTax, total, effectiveRate, usesAmendedRule } = result;
   const baseTaxAfter = baseTax - exemption;
+  // 2026년 잔금분 안내는 그 신고가 끝날 무렵(큰 띠 단계)까지만 보인다
+  const notes = lawPhase === "big" ? result.notes : result.notes.filter((key) => key !== "first-time-2026");
 
   return (
     <section role="status" aria-live="polite" className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-4">
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Row label="본세 (감면 후)" value={fmt(baseTaxAfter)} />
-        <Row label="감면액" value={exemption > 0 ? `−${fmt(exemption)}` : "−"} />
+        <Row label="감면액" value={exemption > 0 ? `−${fmt(exemption)}` : "−"} tag={usesAmendedRule ? lawTag : null} />
         <Row label="농어촌특별세" value={fmt(ruralTax)} />
         <Row label="지방교육세" value={fmt(educationTax)} />
       </dl>
@@ -45,15 +52,18 @@ export default function AcquisitionResultCard({ result }: Props) {
         />
       </div>
 
-      <AcquisitionNotices notes={notes} />
+      <AcquisitionNotices notes={notes} exemption={exemption} />
     </section>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, tag }: { label: string; value: string; tag?: string | null }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <dt className="text-xs text-gray-500">{label}</dt>
+      <dt className="flex flex-wrap items-center gap-1 text-xs text-gray-500">
+        {label}
+        {tag && <LawChangeTag label={tag} />}
+      </dt>
       <dd className="text-sm font-semibold text-gray-900">{value}</dd>
     </div>
   );

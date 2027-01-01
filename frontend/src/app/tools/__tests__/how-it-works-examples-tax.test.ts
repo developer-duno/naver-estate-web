@@ -18,7 +18,7 @@ import { moneyTokens, percentTokens, wonExact, pct } from "./example-tokens";
 describe("취득세 예시 — 7억원 · 1주택 · 전용 84㎡", () => {
   const amountWon = 700_000_000;
   const r = calculateAcquisitionTax({
-    amountWon, propertyType: "house", houses: 1, isRegulatedArea: false, isFirstTime: false, area_m2: 84,
+    amountWon, propertyType: "house", houses: 1, isRegulatedArea: false, firstHome: "none", area_m2: 84,
   });
 
   it("금액이 결과 카드 값(만원 반올림)과 같다 — 합계 1,286만원", () => {

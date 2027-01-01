@@ -7,7 +7,14 @@
  * EMPTY_RESULT 12줄 + 타입 5종으로 본체 100줄 위협 → 별도 파일 분리.
  */
 
-export type AcquisitionPropertyType = "house" | "officetel-commercial";
+/** commercial = 상가와 그 밖의 건물 — 오피스텔과 세율은 같지만 생애최초 감면 대상이 아니다 */
+export type AcquisitionPropertyType = "house" | "officetel" | "commercial";
+
+/**
+ * 생애최초 감면에서 고른 것 — under40 = 잔금일에 40세 미만(300만원), over40 = 40세 이상(200만원),
+ * over40-300 = 40세 이상이지만 작은 빌라·오피스텔이나 인구감소지역이라 300만원.
+ */
+export type FirstHomeChoice = "none" | "under40" | "over40" | "over40-300";
 
 /** 이번에 사는 집까지 넣은 집 수 — 4 = 4주택 이상 */
 export type AcquisitionHouses = 1 | 2 | 3 | 4;
@@ -17,7 +24,7 @@ export interface AcquisitionInput {
   propertyType: AcquisitionPropertyType;
   houses: AcquisitionHouses;
   isRegulatedArea: boolean;
-  isFirstTime: boolean;
+  firstHome: FirstHomeChoice;
   isCorporation?: boolean;        // 법인이 사는 경우(옵션, 없으면 개인) — 주택이면 집 수·지역과 무관하게 12%
   area_m2: number;                // 전용면적 — UI 초기값 84 (가장 흔한 매물)
   /**
@@ -29,7 +36,10 @@ export interface AcquisitionInput {
 
 export type AcquisitionNoticeKey =
   | "multi-house-rural"
-  | "first-time-base-only"
+  | "first-time-applied"
+  | "first-time-over85"
+  | "first-time-officetel"
+  | "first-time-2026"
   | "area-85-exempt"
   | "area-100-exempt"
   | "first-time-rejected"
@@ -47,6 +57,8 @@ export interface AcquisitionResult {
   appliedRate: number;
   branch: "standard" | "multi-house" | "corporation" | "first-time" | "officetel" | "first-time-rejected" | "empty";
   area_m2: number;
+  /** 2027-01-01 개정으로 감면액이 달라진 결과인가 — 화면의 「2027년 개정」 꼬리표가 본다 */
+  usesAmendedRule: boolean;
   notes: AcquisitionNoticeKey[];
 }
 
@@ -61,6 +73,7 @@ export const EMPTY_RESULT: AcquisitionResult = {
   appliedRate: 0,
   branch: "empty",
   area_m2: 0,
+  usesAmendedRule: false,
   notes: ["disclaimer"],
 };
 

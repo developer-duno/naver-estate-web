@@ -1,3 +1,13 @@
+import { formatKoreanDate } from "@/lib/law-change";
+
+/** 「바뀐 기록」 한 줄 — 그 계산기의 법 개정 반영과 계산 고침 이력 */
+export interface ChangeLogEntry {
+  /** 고쳐 올린 날 (YYYY-MM-DD) */
+  date: string;
+  kind: "법 개정 반영" | "계산 고침";
+  text: string;
+}
+
 /** 「이렇게 계산해요」 글 한 장 몫 — 장마다 자기 폴더의 how-it-works.ts 에 둔다 */
 export interface HowItWorksContent {
   /** 「계산 기준」 목록 — 한 줄이 한 항목 */
@@ -8,6 +18,8 @@ export interface HowItWorksContent {
   table?: { title: string; head: string[]; rows: string[][] };
   /** 「자주 묻는 것」 질문과 답 */
   faq: { q: string; a: string }[];
+  /** 「바뀐 기록」 — 없으면 제목도 안 그린다 */
+  changes?: ChangeLogEntry[];
 }
 
 const H3_CLASS = "mt-[18px] mb-2 text-[15px] font-bold text-brand-navy";
@@ -33,7 +45,7 @@ export function keepNumbers(text: string) {
  * - 구조화 데이터(FAQPage)는 넣지 않는다(그룹 SEO 공책 결정).
  */
 export default function HowItWorks({ content }: { content: HowItWorksContent }) {
-  const { basis, example, table, faq } = content;
+  const { basis, example, table, faq, changes } = content;
   return (
     <section
       aria-labelledby="how-it-works-title"
@@ -99,6 +111,20 @@ export default function HowItWorks({ content }: { content: HowItWorksContent }) 
           </div>
         ))}
       </dl>
+
+      {changes && changes.length > 0 && (
+        <>
+          <h3 className={H3_CLASS}>바뀐 기록</h3>
+          <ul className="list-disc pl-[18px]">
+            {changes.map(({ date, kind, text }) => (
+              <li key={text} className={`mb-1.5 ${TEXT_CLASS}`}>
+                {`${formatKoreanDate(date)} · ${kind} — `}
+                {keepNumbers(text)}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }

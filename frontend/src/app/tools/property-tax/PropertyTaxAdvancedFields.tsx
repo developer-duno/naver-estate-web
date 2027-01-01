@@ -219,7 +219,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
               ? "같은 세대가 함께 가진 집은 이 특례 대상이 아닙니다"
               : specialHousesDisabled
                 ? "1주택 + 1세대1주택자 자격 충족 + 비법인 시만 활성화 (PDF #12 거주자 1주택 전제)"
-                : "5종 중 본인 케이스 1~2개만 입력 가능 (모르면 비움 → 미적용). 신청 시 12억 공제 + 세액공제 최대 80% (안분). 매년 9.16~9.30 신청 (별지 제24호 서식). 자격 본인 책임."}
+                : "5종 중 본인 케이스 1~2개만 입력 가능 (모르면 비움 → 미적용). 신청 시 12억 공제 + 세액공제 최대 80% (안분). 2026년까지는 다섯 가지 모두 9월 16~30일에 신청해야 합니다. 2027년 종합부동산세부터 지방저가주택은 신청하지 않아도 되고, 나머지는 그대로 신청합니다. 신청서는 별지 제24호 서식. 자격 본인 책임."}
           </p>
           <details className="rounded border border-gray-200 px-2 py-1.5 text-xs bg-white">
             <summary className="cursor-pointer text-gray-700">5종 자격 안내 펼치기 (PDF #12 본문)</summary>

@@ -3,8 +3,13 @@ import Link from "next/link";
 import PropertyTaxCalculator from "./PropertyTaxCalculator";
 import PropertyTax2027Note from "./PropertyTax2027Note";
 import HowItWorks from "@/components/tools/HowItWorks";
+import LawChangeNote from "@/components/tools/LawChangeNote";
+import { todayKST } from "@/lib/broker/deadlines";
+import { lawChangePhase } from "@/lib/law-change";
 import { howItWorks } from "./how-it-works";
+import { propertyTax2027 } from "./law-changes";
 
+// 개정 알림 띠는 날짜가 지나면 줄고 내려간다 — 한 시간마다 다시 그린다
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
@@ -23,6 +28,7 @@ export const metadata: Metadata = {
 };
 
 export default function PropertyTaxToolPage() {
+  const lawPhase = lawChangePhase(propertyTax2027, todayKST(new Date()));
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
       <section className="text-center mb-8 sm:mb-12">
@@ -33,6 +39,7 @@ export default function PropertyTaxToolPage() {
           지방세법 §111 + 종부세법 §8/§9 + 시행령 기준
           <br className="hidden sm:inline" /> 1년 보유세를 즉시 계산합니다.
         </p>
+        <LawChangeNote change={propertyTax2027} phase={lawPhase} />
         <div className="mt-4 p-3 sm:p-4 bg-amber-50 border border-amber-200 rounded-lg text-left text-xs sm:text-sm text-amber-900">
           <strong>적용범위:</strong> 1세대1주택·일반·다주택(2/3주택+) 모두 지원. 국세청 PDF 16개 출처 — 산식 추정 0건 박제.
         </div>

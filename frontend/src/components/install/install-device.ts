@@ -8,9 +8,15 @@ function isIos(): boolean {
   return /iPhone|iPod|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
+/** 큰 안드로이드 태블릿의 크롬은 PC 용 글자(X11; Linux)를 보낸다 — 손가락 수로 가른다(손가락 화면이 달린 리눅스 PC 도 여기에 든다) */
+function isAndroid(): boolean {
+  const ua = navigator.userAgent;
+  return /Android/.test(ua) || (/X11; Linux/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
 /** 휴대폰·태블릿 */
 export function isHandheld(): boolean {
-  return isIos() || /Android/.test(navigator.userAgent);
+  return isIos() || isAndroid();
 }
 
 /** 바탕화면 아이콘으로 연 화면 */

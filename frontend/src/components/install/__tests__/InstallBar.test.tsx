@@ -42,6 +42,10 @@ const MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15";
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
 
+const TABLET = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+const CHROMEBOOK =
+  "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+
 const ALREADY = "이미 두셨다면 바탕화면의 「그집얼마」 아이콘을 눌러 주세요.";
 const bar = () => screen.queryByRole("region", { name: "바탕화면에 두기" });
 const pressPlace = () => fireEvent.click(screen.getByRole("button", { name: "두기" }));
@@ -100,6 +104,9 @@ describe("보이는 곳", () => {
     ["안드로이드", ANDROID, 5, true],
     ["아이폰", IPHONE, 5, true],
     ["아이패드(맥이라 적음)", MAC, 5, true],
+    ["큰 안드로이드 태블릿(리눅스 PC 라 적음)", TABLET, 5, true],
+    ["리눅스 PC", TABLET, 0, false],
+    ["크롬북(손가락 화면이어도)", CHROMEBOOK, 10, false],
     ["맥", MAC, 0, false],
     ["윈도우(손가락 화면이어도)", WINDOWS, 10, false],
   ])("%s", (_, ua, touch, shown) => {
@@ -126,6 +133,36 @@ describe("보이는 곳", () => {
   });
 });
 
+describe("띠 높이(--install-bar-h) — globals.css 가 이 값만큼 바닥글·의견 단추를 올린다", () => {
+  const height = () => document.documentElement.style.getPropertyValue("--install-bar-h");
+
+  it("뜰 때와 크기가 바뀔 때 재고, 사라지면 지운다", () => {
+    let px = 63;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => px);
+    let resized = () => {};
+    const observe = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe = observe;
+        disconnect() {}
+      },
+    );
+    const { rerender } = render(<InstallBar />);
+    expect(height()).toBe("63px");
+    expect(observe).toHaveBeenCalledWith(bar());
+    px = 0; // 방문 통계 띠가 떠서 비킬 때
+    resized();
+    expect(height()).toBe("0px");
+    nav.pathname = "/";
+    rerender(<InstallBar />);
+    expect(height()).toBe("");
+  });
+});
+
 describe("설치 신호가 있을 때", () => {
   it.each(["먼저", "나중에"])("신호가 띠보다 %s 와도 휴대폰 창을 띄우고 안내 창은 안 연다", async (when) => {
     let prompt: ReturnType<typeof vi.fn>;
@@ -149,6 +186,26 @@ describe("설치 신호가 있을 때", () => {
     await act(async () => pressPlace());
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(signal().event.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    ["바로 온 취소 — 창이 안 뜬 것이라 방법을 알려 준다", "dismissed", 499, true],
+    ["늦게 온 취소 — 사람이 창을 보고 취소한 것이라 그대로 둔다", "dismissed", 500, false],
+    ["바로 온 승낙", "accepted", 0, false],
+  ])("%s", async (_, outcome, took, guided) => {
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const { prompt } = signal(
+      vi.fn().mockImplementation(async () => {
+        now += took;
+        return { outcome };
+      }),
+    );
+    render(<InstallBar />);
+    await act(async () => pressPlace());
+    await act(async () => {}); // 안내 창은 늦게 불러오는 부품이라 한 번 더 기다린다
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog") !== null).toBe(guided);
   });
 
   it("한 번 쓴 신호는 다시 쓰지 않고, 창을 못 띄우면 방법을 알려 준다", async () => {
@@ -223,7 +280,7 @@ describe("신호가 없을 때 여는 안내", () => {
     const dialog = await open(IPHONE);
     expect(dialog).toHaveAccessibleName("바탕화면에 두는 방법");
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "공유 단추를 누르세요. 네모에서 화살표가 올라가는 그림입니다.",
+      "공유 단추를 누르세요. 네모에서 화살표가 올라가는 그림입니다. 안 보이면 점 세 개(…)나 줄 세 개 단추를 누른 뒤 「공유」를 누르세요.",
       "「홈 화면에 추가」를 누르세요.",
       "오른쪽 위 「추가」를 누르세요.",
     ]);
@@ -232,6 +289,44 @@ describe("신호가 없을 때 여는 안내", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(screen.getByRole("button", { name: "두기" })).toHaveFocus());
+  });
+
+  it("연 채로 다른 화면에 갔다 돌아와도 창이 저절로 열리지 않는다", async () => {
+    device(IPHONE);
+    const { rerender } = render(<InstallBar />);
+    await act(async () => pressPlace());
+    await screen.findByRole("dialog");
+    nav.pathname = "/";
+    rerender(<InstallBar />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    nav.pathname = "/tools";
+    rerender(<InstallBar />);
+    expect(bar()).not.toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("띠가 있는 다른 화면으로 가도 창이 닫힌다", async () => {
+    device(IPHONE);
+    const { rerender } = render(<InstallBar />);
+    await act(async () => pressPlace());
+    await screen.findByRole("dialog");
+    nav.pathname = "/tools/property-tax";
+    rerender(<InstallBar />);
+    expect(bar()).not.toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("연 채로 띠가 사라졌다 다시 나와도 창이 저절로 열리지 않는다", async () => {
+    await open(ANDROID);
+    installed();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    signal();
+    expect(bar()).not.toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("큰 안드로이드 태블릿 — 안드로이드 안내를 연다", async () => {
+    expect(await open(TABLET)).toHaveTextContent("브라우저 메뉴에서 「홈 화면에 추가」를 눌러 주세요");
   });
 
   it("그 밖의 안드로이드 — 메뉴를 알려 준다", async () => {

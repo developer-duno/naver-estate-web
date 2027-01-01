@@ -40,6 +40,9 @@ export default function InstallBar() {
     };
   }, [show]);
 
+  // 연 채로 다른 화면에 가거나 띠가 사라지면 닫는다 — 안 그러면 돌아왔을 때 누르지 않은 창이 저절로 열린다
+  useEffect(() => () => setOpen(false), [show, pathname]);
+
   if (!show) return null;
 
   const place = async () => {

@@ -1,7 +1,7 @@
 import { isHandheld, isStandalone } from "./install-device";
 
 interface InstallPromptEvent extends Event {
-  prompt: () => Promise<unknown>;
+  prompt: () => Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
 declare global {
@@ -41,14 +41,18 @@ export function canPlaceIcon(): boolean {
   return isHandheld() && !isStandalone() && !placed;
 }
 
+/** 이보다 빨리 온 「취소」는 사람이 누른 것이 아니다 — 크롬이 창을 안 보이고 0.1초 만에 dismissed 로 답하는 것을 쟀다(세션 604) */
+const NO_WINDOW_MS = 500;
+
 /** 휴대폰의 설치 창을 띄운다 — 신호가 없거나 못 띄우면 false. 신호는 한 번만 쓸 수 있어 바로 비운다 */
 export async function showInstallPrompt(): Promise<boolean> {
   const signal = window.__installPrompt;
   if (!signal) return false;
   window.__installPrompt = null;
   try {
-    await signal.prompt();
-    return true;
+    const askedAt = performance.now();
+    const { outcome } = await signal.prompt();
+    return !(outcome === "dismissed" && performance.now() - askedAt < NO_WINDOW_MS);
   } catch {
     return false;
   }

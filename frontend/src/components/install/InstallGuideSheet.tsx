@@ -39,7 +39,11 @@ export default function InstallGuideSheet({ guide, open, onOpenChange, returnFoc
               <div>
                 {guide.kind === "ios" ? (
                   <ol className="list-decimal space-y-1 pl-6">
-                    <li>공유 단추를 누르세요. 네모에서 화살표가 올라가는 그림입니다.</li>
+                    {/* 애플 도움말: 기본 배치에서는 공유가 iOS 26 「더 보기」(점 세 개) · iOS 27 「페이지 메뉴」(줄 세 개) 안에 있다 */}
+                    <li>
+                      공유 단추를 누르세요. 네모에서 화살표가 올라가는 그림입니다. 안 보이면 점 세 개(…)나 줄 세 개 단추를 누른 뒤
+                      「공유」를 누르세요.
+                    </li>
                     <li>「홈 화면에 추가」를 누르세요.</li>
                     <li>오른쪽 위 「추가」를 누르세요.</li>
                   </ol>

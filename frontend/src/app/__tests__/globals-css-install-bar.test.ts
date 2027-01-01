@@ -46,6 +46,12 @@ it.each(['data-testid="opinion-button"', "data-version-notice", "data-sonner-toa
   },
 );
 
+it("띠가 있을 때만 그 높이만큼 비워 두고 화면을 옮긴다 — 입력 칸에 초점이 갈 때 띠 뒤에 숨지 않게", () => {
+  const SCROLL = "scroll-padding-bottom: var(--install-bar-h, 0px)";
+  expect(page(BAR)("html", SCROLL)).toBe(true);
+  expect(page("")("html", SCROLL)).toBe(false);
+});
+
 it("방문 통계 띠나 비교 막대가 뜨면 비키고, 자료실 수첩의 아래 막대에는 비키지 않고 그 막대를 띠 위에 붙인다", () => {
   expect(page(BAR)("[data-install-bar]", HIDE)).toBe(false);
   expect(page(BAR + VISIT)("[data-install-bar]", HIDE)).toBe(true);

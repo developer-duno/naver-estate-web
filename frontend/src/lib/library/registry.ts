@@ -33,7 +33,8 @@ export const LIBRARY = [
   },
 ] as const;
 
-export type LibraryEntry = (typeof LIBRARY)[number];
+/** video = 그 자료를 설명한 쇼츠. 올린 것만 위 목록의 자료에 적는다 — 적으면 계산기 모음의 자료 줄 아래에 쇼츠 줄이 생긴다(세션 604) */
+export type LibraryEntry = (typeof LIBRARY)[number] & { video?: { title: string; url: string } };
 
 /** 앞에서부터 몇 번까지 열었나. 0 = 자료실 전체가 닫힘(첫 화면도 404). 여는 날 1 로 바꾼다. */
 export const LIBRARY_OPEN_COUNT: number = 0;

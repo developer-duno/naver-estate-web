@@ -31,7 +31,7 @@ export const hasAreaChips = (areaPrices: AreaPrice[], tradeAreas: number[] = [])
 export function AreaChips({ areaPrices, tradeAreas, selected, onSelect, label }: AreaChipsProps) {
   const extra = (tradeAreas ?? []).filter((m2) => !areaPrices.some((a) => a.area_m2 === m2));
   const chips = [...areaPrices, ...extra.map((m2): AreaPrice => ({ area_m2: m2, households: null, trade_count: null, price_min: null, price_max: null }))];
-  const none = tradeAreas ? " · 2년 중개 거래 없음" : " · 거래 없음";
+  const none = tradeAreas ? " · 최근 2년 중개 거래 없음" : " · 거래 없음";
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
       {chips.map((ap) => {
@@ -146,7 +146,7 @@ export default function PriceRangeSection({
             <span>2년 최저 {formatKoreanPrice(bar.min)}</span>
             <span>2년 최고 {formatKoreanPrice(bar.max)}</span>
           </div>
-          <p className="mt-1 text-xs text-brand-muted">노란 띠 = {ranged.area_m2}㎡ 최근 6개월 거래 범위</p>
+          <p className="mt-1 text-xs text-brand-muted">주황 띠 = 전용 {ranged.area_m2}㎡ 최근 6개월 거래 범위</p>
         </div>
       )}
       {ranged && !bar && twoYear && (

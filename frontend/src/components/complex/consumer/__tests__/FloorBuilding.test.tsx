@@ -81,7 +81,7 @@ describe("FloorBuilding", () => {
     expect(name.className).not.toMatch(/truncate|line-clamp|text-ellipsis/);
     expect(name.tagName).toBe("P");
     expect(screen.getByRole("img")).toHaveAccessibleName(
-      "최고 25층까지 쌓은 건물 그림. 최근 2년 중개 거래가 있는 층 8곳. 층과 가격은 아래 표에 있어요.",
+      "최고 25층까지 쌓은 건물 그림. 최근 2년 중개 거래가 있는 층 8개. 층과 가격은 아래 표에 있어요.",
     );
     expect(screen.queryByRole("heading")).toBeNull();
   });
@@ -89,24 +89,25 @@ describe("FloorBuilding", () => {
   it("최고층을 모르면 지붕을 그리지 않고 위를 열어 둔다 · 그림 아래에도 적는다", () => {
     const { container, unmount } = draw({ top: 20, known: false });
     expect(picture().querySelector('[data-roof="20"]')).toBeNull();
-    expect(picture().textContent).toContain("이 위로 더있을 수 있어요");
-    expect(container.textContent).toContain("이 단지의 최고층을 알 수 없어, 거래된 가장 높은 층(20층)까지만 그렸어요. 이 위로 더 있을 수 있어요.");
+    expect(picture().textContent).toContain("이 위로 층이더 있을 수 있어요");
+    expect(container.textContent).toContain("이 단지의 최고층을 알 수 없어, 거래된 가장 높은 층(20층)까지만 그렸어요. 이 위로 층이 더 있을 수 있어요.");
     expect(screen.getByRole("img")).toHaveAccessibleName(/^20층까지 그린 건물 그림. 최고층은 알 수 없어요\. /);
     unmount();
     const known = draw({ top: 20 });
     expect(picture().querySelector('[data-roof="20"]')).not.toBeNull();
-    expect(known.container.textContent).not.toContain("이 위로 더");
+    expect(known.container.textContent).not.toContain("이 위로 층이");
   });
 
   it("값이 하나뿐이면 색 눈금 설명을 숨긴다 · 도식 안내는 늘 있다", () => {
     const one = draw({ painted: paintedTrades(FLOOR_TRADES).slice(0, 1) });
-    expect(one.container.textContent).not.toMatch(/쌀수록|판 때가/);
-    expect(one.container.textContent).toContain("거래 있음"); // 주황이 무엇인지
+    expect(one.container.textContent).not.toMatch(/쌀수록|거래한 날짜가/);
+    expect(one.container.textContent).toContain("중개 거래 있음중개 거래 없음"); // 주황이 무엇인지
     expect(one.container.textContent).toContain("건물 모양은 실제가 아니에요. 단지의 모든 동을 한 채로 모아 층만 쌓아 그렸어요.");
     one.unmount();
     const many = draw();
     expect(many.container.textContent).toContain("쌀수록 옅게, 비쌀수록 진하게");
     expect(many.container.textContent).not.toContain("거래 있음");
-    expect(many.container.textContent).toContain("판 때가 달라 층보다 날짜 때문에 값이 다를 수 있어요.");
+    expect(many.container.textContent).toContain("진하게중개 거래 없음");
+    expect(many.container.textContent).toContain("거래한 날짜가 달라, 값 차이는 층보다 날짜 때문일 수 있어요.");
   });
 });

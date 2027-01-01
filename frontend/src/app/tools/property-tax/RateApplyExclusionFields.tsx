@@ -44,6 +44,9 @@ export default function RateApplyExclusionFields({ isCorporation, specialHousesR
             <li key={opt.key}><strong>{opt.label}</strong>: {opt.qualification}</li>
           ))}
         </ul>
+        <p className="mt-2 text-gray-600">
+          2026년 1월 1일 이후 산 인구감소지역 집(수도권 밖 9억원, 수도권 접경지역 4억원 이하)과 수도권 밖 인구감소관심지역 집(4억원 이하)도 신청하면 집 수에서 빠집니다. 금액은 살 때의 기준시가(집과 딸린 땅)와 과세기준일의 공시가격이 모두 그 이하여야 합니다. 광역시는 군만 되고, 먼저 가진 집과 다른 시·군·구여야 합니다. 이 계산기에는 아직 넣는 칸이 없습니다.
+        </p>
       </details>
       <div className="mt-3 space-y-3">
         {RATE_APPLY_OPTIONS.map((opt) => {

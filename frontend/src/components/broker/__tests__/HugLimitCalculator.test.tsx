@@ -3,8 +3,9 @@
  * 넣지 않은 조건 · 원문 링크 · 단정 글자 없음
  * 실행: npx vitest run src/components/broker/__tests__/HugLimitCalculator.test.tsx
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import JeonseGuaranteePage from "@/app/broker/jeonse-guarantee/page";
 import HugLimitCalculator from "../HugLimitCalculator";
 import { HUG_NOT_COVERED, HUG_SOURCES } from "@/lib/broker/hug-guarantee";
 
@@ -216,5 +217,43 @@ describe("HugLimitCalculator", () => {
     check();
     type("전세보증금", "210000000");
     check();
+  });
+});
+
+/** 전월세전환율 6.7% 옆 꼬리표(세션 603) — 장이 한국 날짜로 정해 넘기고, 적용 연도가 지나면 내려간다 */
+describe("/broker/jeonse-guarantee — 「2027년 변경」 꼬리표", () => {
+  const TAG = "2027년 변경";
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const draw = (iso: string) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+    render(<JeonseGuaranteePage />);
+    type("주택가격 금액", "500000000");
+    type("전세보증금", "300000000");
+    type("월세 (있으면)", "500000");
+  };
+
+  it.each(["2027-01-15T03:00:00Z", "2027-12-31T14:59:59Z"])("%s — 환산 보증금 줄과 적용 기준 줄의 전환율 바로 뒤에 붙는다", (iso) => {
+    draw(iso);
+    expect(screen.getAllByText(TAG)).toHaveLength(2);
+    expect(checkLines()[2]).toBe(
+      `✓ 들어감환산 보증금 3억 8,955만 2,238원 (보증금 + 월세×12 ÷ 6.7%) ${TAG} · 수도권 7억 이하`,
+    );
+    expect(resultCard()).toHaveTextContent(`전월세전환율 6.7%(2027. 1. 1. 신청분부터) ${TAG} · HUG 원문 확인 2027. 1. 1.`);
+    expect(screen.queryByRole("button", { name: /복사/ })).toBeNull(); // 이 장에는 복사하는 글이 없다
+  });
+
+  it("한국 2028년 1월 1일부터는 없고 글은 옛 모습 그대로다", () => {
+    draw("2027-12-31T15:00:00Z");
+    expect(screen.queryByText(TAG)).toBeNull();
+    expect(checkLines()[2]).toContain("÷ 6.7%) · 수도권 7억 이하");
+    expect(resultCard()).toHaveTextContent("신청분부터) · HUG 원문 확인");
+  });
+
+  it("월세가 없으면 전환율을 쓰지 않으니 적용 기준 줄에만 붙는다", () => {
+    draw("2027-01-15T03:00:00Z");
+    type("월세 (있으면)", "");
+    expect(screen.getAllByText(TAG)).toHaveLength(1);
   });
 });

@@ -6,7 +6,7 @@
  * 실행: npx vitest run src/app/tools/__tests__/how-it-works-pages.test.tsx
  */
 import type { ComponentType } from "react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import type { HowItWorksContent } from "@/components/tools/HowItWorks";
@@ -26,6 +26,14 @@ import { howItWorks as area } from "../area-converter/how-it-works";
 // CopyButton 이 쓰는 sonner 토스트 모킹 (Toaster 미마운트)
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+// 법이 바뀐 것을 알리는 부분이 오늘(한국 날짜)에 따라 달라진다 — 시각을 고정한다
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-15T03:00:00Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 const PAGES: [string, ComponentType, HowItWorksContent][] = [
   ["second-mortgage", SecondMortgagePage, loan],
   ["acquisition-tax", AcquisitionPage, acquisition],
@@ -37,6 +45,7 @@ const PAGES: [string, ComponentType, HowItWorksContent][] = [
 
 const allText = (c: HowItWorksContent) => [
   ...c.basis, ...c.example, ...c.faq.flatMap((f) => [f.q, f.a]), ...(c.table ? [c.table.title, ...c.table.rows.flat()] : []),
+  ...(c.changes ?? []).flatMap((change) => [change.kind, change.text]),
 ];
 
 describe.each(PAGES)("/tools/%s 「이렇게 계산해요」", (_slug, Page, content) => {

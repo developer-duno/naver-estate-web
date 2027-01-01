@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { withCommas } from "@/components/SecondMortgageCalculator";
+import { LawChangeTag } from "@/components/tools/LawChangeNote";
 import { parseAmount } from "@/lib/second-mortgage";
 import {
   HUG_JEONSE_RATIO_PCT,
@@ -13,7 +14,7 @@ import {
   conversionRateText,
   depositCapLabel,
   formatHugWon,
-  hugBasisLine,
+  hugBasisParts,
   type HugPriceMode,
   type HugRegion,
 } from "@/lib/broker/hug-guarantee";
@@ -119,7 +120,8 @@ function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   );
 }
 
-export default function HugLimitCalculator() {
+/** rateTag = 전월세전환율 옆 꼬리표 글자(장이 오늘 날짜로 정해 넘긴다 · 없으면 안 그린다) */
+export default function HugLimitCalculator({ rateTag = null }: { rateTag?: string | null }) {
   const id = useId();
   const [houseType, setHouseType] = useState<HouseType>("apt");
   const [region, setRegion] = useState<HugRegion>("capital");
@@ -129,6 +131,7 @@ export default function HugLimitCalculator() {
   const [deposit, setDeposit] = useState("");
   const [rent, setRent] = useState("");
 
+  const [basisUpToRate, basisRest] = hugBasisParts();
   const result = calcHugLimit({
     region,
     priceMode,
@@ -211,9 +214,15 @@ export default function HugLimitCalculator() {
                 {`선순위채권 ${result.seniorRatioText}% (${HUG_SENIOR_CAP_PCT}% ${result.seniorFits ? "이내" : "넘음"})`}
               </Check>
               <Check ok={result.capFits}>
-                {result.convertedDepositWon == null
-                  ? `보증금 ${W(result.depositWon)} (${depositCapLabel(region)} ${result.capFits ? "이하" : "넘음"})`
-                  : `환산 보증금 ${W(result.convertedDepositWon)} (보증금 + 월세×12 ÷ ${conversionRateText()}) · ${depositCapLabel(region)} ${result.capFits ? "이하" : "넘음"}`}
+                {result.convertedDepositWon == null ? (
+                  `보증금 ${W(result.depositWon)} (${depositCapLabel(region)} ${result.capFits ? "이하" : "넘음"})`
+                ) : (
+                  <>
+                    {`환산 보증금 ${W(result.convertedDepositWon)} (보증금 + 월세×12 ÷ ${conversionRateText()})`}
+                    {rateTag && <> <LawChangeTag label={rateTag} /></>}
+                    {` · ${depositCapLabel(region)} ${result.capFits ? "이하" : "넘음"}`}
+                  </>
+                )}
               </Check>
             </ul>
           </>
@@ -222,7 +231,11 @@ export default function HugLimitCalculator() {
             주택가격과 전세보증금을 넣으면 한도가 보입니다.
           </p>
         )}
-        <p className="border-t border-brand-line-soft pt-3 text-xs text-brand-muted leading-relaxed">{hugBasisLine()}</p>
+        <p className="border-t border-brand-line-soft pt-3 text-xs text-brand-muted leading-relaxed">
+          {basisUpToRate}
+          {rateTag && <> <LawChangeTag label={rateTag} /></>}
+          {basisRest}
+        </p>
         <div className="text-sm text-brand-muted">
           <h3 className="font-bold text-brand-navy">이 계산에 넣지 않은 심사 조건</h3>
           <ul className="mt-1 list-disc pl-5 leading-relaxed">

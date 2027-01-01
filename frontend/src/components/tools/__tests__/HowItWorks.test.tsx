@@ -79,4 +79,22 @@ describe("HowItWorks", () => {
     expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["가", "나"]);
     expect(screen.getAllByRole("cell").map((c) => c.textContent)).toEqual(["1", "2", "3", "4"]);
   });
+
+  it("「바뀐 기록」은 기록이 있을 때만 문답 아래에 그린다 — 날짜 · 종류 — 글", () => {
+    for (const changes of [undefined, []]) {
+      const { unmount } = render(<HowItWorks content={{ ...base, changes }} />);
+      expect(screen.queryByRole("heading", { name: "바뀐 기록" })).toBeNull();
+      unmount();
+    }
+    render(<HowItWorks content={{ ...base, changes: [
+      { date: "2027-01-09", kind: "법 개정 반영", text: "새 법을 넣었습니다." },
+      { date: "2026-12-22", kind: "계산 고침", text: "전용 85㎡ 이하를 고쳤습니다." },
+    ] }} />);
+    const headings = screen.getAllByRole("heading", { level: 3 });
+    expect(headings.map((h) => h.textContent)).toEqual(["계산 기준", "예시", "자주 묻는 것", "바뀐 기록"]);
+    expect([...(headings[3].nextElementSibling?.querySelectorAll("li") ?? [])].map((li) => li.textContent)).toEqual([
+      "2027년 1월 9일 · 법 개정 반영 — 새 법을 넣었습니다.",
+      "2026년 12월 22일 · 계산 고침 — 전용 85㎡ 이하를 고쳤습니다.",
+    ]);
+  });
 });

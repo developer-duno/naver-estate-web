@@ -6,11 +6,13 @@
  * 위택스 도메인 검증값 (acquisition-tax.test.ts witax-cases) 으로 박제 정확성 보장.
  */
 
-import type { AcquisitionHouses, AcquisitionInput } from "./acquisition-types";
+import type { AcquisitionHouses, AcquisitionInput, FirstHomeChoice } from "./acquisition-types";
 import { NATIONAL_HOUSING_AREA_M2, NON_URBAN_EUPMYEON_AREA_M2 } from "./acquisition-types";
 
-// 200만원 = 2,000,000원 (생애최초 본세 감면 한도, 지방세특례제한법 제36조의3)
+// 생애최초 취득세 감면 한도 (지방세특례제한법 제36조의3 제1항 · 법률 제22178호, 2027-01-01 시행)
 export const 감면액_원 = 2_000_000;
+// 잔금일에 40세 미만이거나, 작은 빌라·오피스텔이거나, 인구감소지역인 경우
+export const 감면액_300_원 = 3_000_000;
 
 // 다주택 중과 시 교육세 산출 기준 (고정 4%)
 const HEAVY_EDU_BASE_RATE = 0.04;
@@ -100,15 +102,21 @@ export function 교육세율(rate: number): number {
   return rate * 0.1;
 }
 
+/** 고른 것에 따른 감면 한도(원) */
+export function 생애최초_한도(choice: FirstHomeChoice): number {
+  if (choice === "none") return 0;
+  return choice === "over40" ? 감면액_원 : 감면액_300_원;
+}
+
 /**
- * 생애최초 감면 가능 여부 (지방세특례제한법 제36조의3, 2026 기준).
- * 무주택 (houses=1, isFirstTime=true) + 12억 이하 + propertyType=house.
- * 12억 초과는 진입점에서 first-time-rejected 처리하므로 여기선 ≤12억 가정.
+ * 생애최초 감면 가능 여부 (지방세특례제한법 제36조의3, 2027 기준).
+ * 고른 값 있음 + 개인 + 1주택 + 주택이나 오피스텔 + 12억 이하.
  */
 export function 생애최초가능(input: AcquisitionInput): boolean {
-  return input.isFirstTime
+  return input.firstHome !== "none"
+    && !input.isCorporation
     && input.houses === 1
-    && input.propertyType === "house"
+    && input.propertyType !== "commercial"
     && input.amountWon > 0
     && input.amountWon <= 1_200_000_000;
 }

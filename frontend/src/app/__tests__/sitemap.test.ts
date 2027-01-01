@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { stubHangingServer } from "@/lib/news/__tests__/news-fixture";
+import { changeLog } from "../tools/acquisition-tax/law-changes";
 import sitemap from "../sitemap";
 
 const API = "http://test-api:8000";
@@ -107,9 +108,12 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       // 세션 530 B40 PR 3a — 계산기 모음(새 틀·카드 설명)은 2026-11-20 그대로
       expect(byPath.get("/tools")!).toBe(new Date("2026-11-20").getTime());
       // 세션 570 — 계산기 6장 아래 「이렇게 계산해요」 글을 더한 날 2026-12-22(양도세·보유세는 세션 582 에, 평 변환은 583 에 다시 바뀜)(옛 날짜: 후순위·취득 11-20 · 양도 12-19 · 중개·평 06-09)
-      for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee", "/tools/acquisition-tax"]) {
+      for (const p of ["/tools/second-mortgage", "/tools/brokerage-fee"]) {
         expect(byPath.get(p)).toBe(new Date("2026-12-22").getTime());
       }
+      // 세션 603 — 취득세 장은 「바뀐 기록」의 가장 새 날짜보다 이르면 안 된다(법을 반영하고 날짜를 안 올리는 것을 막는다)
+      const newestChange = changeLog.map((c) => c.date).sort().at(-1)!;
+      expect(byPath.get("/tools/acquisition-tax")!).toBeGreaterThanOrEqual(new Date(newestChange).getTime());
       // 세션 583 — 평 변환 장(평을 같은 값으로 세는 화면 이름) 2026-12-27
       expect(byPath.get("/tools/area-converter")).toBe(new Date("2026-12-27").getTime());
       // 세션 582 — 양도세 장(2027년 시행 소득세법 반영) 2026-12-27

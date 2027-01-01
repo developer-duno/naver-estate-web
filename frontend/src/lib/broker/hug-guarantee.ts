@@ -23,6 +23,16 @@ export const HUG_OFFICIAL_PRICE_PCT = 140;
 export const HUG_CONVERSION_RATE_PERMILLE = 67;
 /** 전월세전환율 6.7% 를 적용하는 신청일 */
 export const HUG_CONVERSION_RATE_FROM = "2027-01-01";
+/**
+ * 전월세전환율이 바뀐 것을 알리는 꼬리표(HUG 공지 38831) — 적용일이 든 해의 12월 31일까지 붙는다.
+ * 법이 아니라 HUG 공지로 바뀌어 「개정」이 아니라 「변경」이다.
+ */
+const RATE_CHANGE_YEAR = HUG_CONVERSION_RATE_FROM.slice(0, 4);
+export const HUG_RATE_CHANGE = {
+  bigUntil: `${RATE_CHANGE_YEAR}-03-31`,
+  smallUntil: `${RATE_CHANGE_YEAR}-12-31`,
+  tagLabel: `${RATE_CHANGE_YEAR}년 변경`,
+};
 /** 전세보증금 상한(원) — 수도권(서울·인천·경기) / 그 외 지역 */
 export const HUG_DEPOSIT_CAP_WON = { capital: 700_000_000, other: 500_000_000 } as const;
 /** 원문을 확인한 날 */
@@ -185,16 +195,21 @@ export function depositCapLabel(region: HugRegion): string {
   return `${region === "capital" ? "수도권" : "그 외 지역"} ${formatHugWon(HUG_DEPOSIT_CAP_WON[region], false)}`;
 }
 
-/** 적용 기준 줄 — 상수에서 만든다(손글씨 중복 금지) */
-export function hugBasisLine(): string {
-  return [
+/** 적용 기준 줄을 전월세전환율 뒤에서 나눈 두 토막 — 화면이 그 사이에 꼬리표를 끼운다. 상수에서 만든다(손글씨 중복 금지) */
+export function hugBasisParts(): [string, string] {
+  const upToRate = [
     `적용 기준: 전세가율 ${HUG_JEONSE_RATIO_PCT}%`,
     `선순위채권 ${HUG_SENIOR_CAP_PCT}%`,
     `보증금 상한 수도권 ${formatHugWon(HUG_DEPOSIT_CAP_WON.capital, false)}·그 외 ${formatHugWon(HUG_DEPOSIT_CAP_WON.other, false)}`,
     `공시가격 ${HUG_OFFICIAL_PRICE_PCT}%`,
     `전월세전환율 ${conversionRateText()}(${formatDateDot(HUG_CONVERSION_RATE_FROM)} 신청분부터)`,
-    `HUG 원문 확인 ${formatDateDot(HUG_CHECKED_AT)}`,
   ].join(" · ");
+  return [upToRate, ` · HUG 원문 확인 ${formatDateDot(HUG_CHECKED_AT)}`];
+}
+
+/** 적용 기준 줄 */
+export function hugBasisLine(): string {
+  return hugBasisParts().join("");
 }
 
 /** 이 계산에 넣지 않은 심사 조건 */

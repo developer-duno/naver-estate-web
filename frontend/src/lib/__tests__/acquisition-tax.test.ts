@@ -342,6 +342,70 @@ describe("calculateAcquisitionTax — 4주택 이상 · 법인 (지방세법 제
   });
 });
 
+/**
+ * 수도권 밖 읍·면의 도시지역이 아닌 곳은 전용 100㎡ 이하까지 농특세 0 (세션 603)
+ * 근거 = 농어촌특별세법 제4조 제11호 · 같은 법 시행령 제4조 제5항 · 주택법 제2조 제6호.
+ * 기대값은 법 대조 글의 손 계산 표(본세 · 교육세 · 농특세 · 합계)를 그대로 옮긴 것이다.
+ */
+describe("calculateAcquisitionTax — 읍·면 농특세 문턱 100㎡", () => {
+  const 억 = 100_000_000;
+  const 집 = (over: Partial<AcquisitionInput>): AcquisitionInput => ({ ...baseInput, amountWon: 5 * 억, area_m2: 95, ...over });
+  const 켬 = { isNonUrbanEupMyeon: true };
+  const 세채 = { amountWon: 10 * 억, houses: 3 as const };
+  const 법인 = { amountWon: 10 * 억, isCorporation: true };
+  const 오피스텔 = { propertyType: "officetel-commercial" as const };
+
+  it.each([
+    ["ㄱ 95㎡ · 켬", { ...켬 }, 5_000_000, 0, 500_000, 0, 5_500_000],
+    ["ㄴ 95㎡ · 끔", {}, 5_000_000, 0, 500_000, 1_000_000, 6_500_000],
+    ["ㄷ 100.00㎡ · 켬(경계 = 이하)", { ...켬, area_m2: 100 }, 5_000_000, 0, 500_000, 0, 5_500_000],
+    ["ㄷ 100.01㎡ · 켬", { ...켬, area_m2: 100.01 }, 5_000_000, 0, 500_000, 1_000_000, 6_500_000],
+    ["ㄹ 85.00㎡ · 끔(경계 = 이하)", { area_m2: 85 }, 5_000_000, 0, 500_000, 0, 5_500_000],
+    ["ㄹ 85.01㎡ · 끔", { area_m2: 85.01 }, 5_000_000, 0, 500_000, 1_000_000, 6_500_000],
+    ["ㅁ 10억 3주택(8%) · 켬", { ...켬, ...세채 }, 80_000_000, 0, 4_000_000, 0, 84_000_000],
+    ["ㅂ 10억 3주택(8%) · 끔", { ...세채 }, 80_000_000, 0, 4_000_000, 6_000_000, 90_000_000],
+    ["ㅅ 84㎡ · 켬", { ...켬, area_m2: 84 }, 5_000_000, 0, 500_000, 0, 5_500_000],
+    ["ㅅ 84㎡ · 끔", { area_m2: 84 }, 5_000_000, 0, 500_000, 0, 5_500_000],
+    ["ㅇ 오피스텔 · 켬(칸을 무시)", { ...켬, ...오피스텔 }, 20_000_000, 0, 2_000_000, 1_000_000, 23_000_000],
+    ["ㅇ 오피스텔 · 끔", { ...오피스텔 }, 20_000_000, 0, 2_000_000, 1_000_000, 23_000_000],
+    ["ㅈ 10억 법인(12%) · 켬", { ...켬, ...법인 }, 120_000_000, 0, 4_000_000, 0, 124_000_000],
+    ["ㅈ 10억 법인(12%) · 끔", { ...법인 }, 120_000_000, 0, 4_000_000, 10_000_000, 134_000_000],
+    ["ㅊ 생애최초 · 켬", { ...켬, isFirstTime: true }, 5_000_000, 2_000_000, 500_000, 0, 3_500_000],
+    // 끔 값은 지금 동작 그대로 — 85㎡ 초과 생애최초의 감면분 농특세(백로그 B122)를 넣으면 바뀔 수 있다
+    ["ㅊ 생애최초 · 끔", { isFirstTime: true }, 5_000_000, 2_000_000, 500_000, 1_000_000, 4_500_000],
+    ["ㅋ 110㎡ · 켬", { ...켬, area_m2: 110 }, 5_000_000, 0, 500_000, 1_000_000, 6_500_000],
+    ["ㅋ 110㎡ · 끔", { area_m2: 110 }, 5_000_000, 0, 500_000, 1_000_000, 6_500_000],
+    // 켜도 100㎡ 를 넘으면 과세 — 중과·법인·생애최초 갈래도 같은 한도
+    ["ㅋ 110㎡ · 10억 3주택(8%) · 켬", { ...켬, ...세채, area_m2: 110 }, 80_000_000, 0, 4_000_000, 6_000_000, 90_000_000],
+    ["ㅋ 110㎡ · 10억 법인(12%) · 켬", { ...켬, ...법인, area_m2: 110 }, 120_000_000, 0, 4_000_000, 10_000_000, 134_000_000],
+    // 이 값도 백로그 B122 로 바뀔 수 있다
+    ["ㅋ 110㎡ · 생애최초 · 켬", { ...켬, isFirstTime: true, area_m2: 110 }, 5_000_000, 2_000_000, 500_000, 1_000_000, 4_500_000],
+  ] as [string, Partial<AcquisitionInput>, number, number, number, number, number][])(
+    "%s", (_name, over, baseTax, exemption, educationTax, ruralTax, total) => {
+      const r = calculateAcquisitionTax(집(over));
+      expect({ baseTax: r.baseTax, exemption: r.exemption, educationTax: r.educationTax, ruralTax: r.ruralTax, total: r.total })
+        .toEqual({ baseTax, exemption, educationTax, ruralTax, total });
+    });
+
+  // 안내 열쇠 — 85㎡ 이하는 칸이 켜져 있어도 옛 안내, 85 초과~100㎡ 이하는 켰을 때만 새 안내 하나
+  it.each([
+    ["켬 84㎡", { ...켬, area_m2: 84 }, ["disclaimer", "area-85-exempt"]],
+    ["켬 85㎡", { ...켬, area_m2: 85 }, ["disclaimer", "area-85-exempt"]],
+    ["켬 85.01㎡", { ...켬, area_m2: 85.01 }, ["disclaimer", "area-100-exempt"]],
+    ["켬 95㎡", { ...켬 }, ["disclaimer", "area-100-exempt"]],
+    ["켬 100㎡", { ...켬, area_m2: 100 }, ["disclaimer", "area-100-exempt"]],
+    ["켬 100.01㎡", { ...켬, area_m2: 100.01 }, ["disclaimer"]],
+    ["켬 0㎡(미입력)", { ...켬, area_m2: 0 }, ["disclaimer"]],
+    ["끔 95㎡", {}, ["disclaimer"]],
+    ["켬 95㎡ 3주택", { ...켬, ...세채 }, ["disclaimer", "multi-house-rural", "area-100-exempt"]],
+    ["켬 95㎡ 법인", { ...켬, ...법인 }, ["disclaimer", "corporation-heavy", "area-100-exempt"]],
+    ["켬 95㎡ 생애최초", { ...켬, isFirstTime: true }, ["disclaimer", "first-time-base-only", "area-100-exempt"]],
+    ["켬 95㎡ 오피스텔", { ...켬, ...오피스텔 }, ["disclaimer"]],
+  ] as [string, Partial<AcquisitionInput>, string[]][])("안내 — %s", (_name, over, notes) => {
+    expect(calculateAcquisitionTax(집(over)).notes).toEqual(notes);
+  });
+});
+
 /** 출처: 위택스 미리계산 2026-12-22 (원 단위 합계 · 85㎡ 이하 = 84, 초과 = 110 으로 넣음) */
 describe("calculateAcquisitionTax — 위택스 미리계산 2026-12-22 실측 합계", () => {
   const 억 = 100_000_000;

@@ -214,7 +214,98 @@ describe("/tools/acquisition-tax — 안내 상자 숫자 묶음", () => {
     fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value: "50000" } });
     fireEvent.click(screen.getByLabelText("법인"));
     const box = screen.getAllByRole("note").filter((n) => n.textContent?.startsWith("법인 취득세 12%"))[0];
-    expect([...box.querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual(["12%", "2)", "85㎡", "1.0%", "0.4%"]);
+    expect([...box.querySelectorAll("span.whitespace-nowrap")].map((s) => s.textContent)).toEqual(["12%", "2)", "85㎡", "100㎡", "1.0%", "0.4%"]);
     expect(box.closest(".break-keep")).not.toBeNull();
+  });
+});
+
+/** 수도권 밖 읍·면(도시지역 아님) 칸 — 85 초과~100㎡ 이하 주택에만 보인다 (세션 603) */
+describe("/tools/acquisition-tax — 읍·면 100㎡ 칸", () => {
+  const EUPMYEON = "수도권 밖 읍·면이고 도시지역이 아닌 곳의 집이에요";
+  const OLD_NOTICE = "85㎡ 이하 농어촌특별세 비과세";
+  const NEW_NOTICE = "100㎡ 이하 농어촌특별세 비과세(읍·면)";
+  const result = () => screen.getByRole("status").textContent ?? "";
+  const box = () => screen.queryByRole("checkbox", { name: EUPMYEON });
+  const setArea = (value: string) => fireEvent.change(screen.getByLabelText("전용면적 (m²)"), { target: { value } });
+  const setAmount = (value: string) => fireEvent.change(screen.getByLabelText("매매가 (만원)"), { target: { value } });
+  const tick = () => fireEvent.click(screen.getByText(EUPMYEON)); // 글을 눌러도 켜진다
+  const draw = (area: string, manwon = "50000") => {
+    render(<AcquisitionTaxToolPage />);
+    setAmount(manwon);
+    setArea(area);
+  };
+
+  it.each([["84", false], ["85", false], ["85.01", true], ["95", true], ["100", true], ["100.01", false], ["110", false]] as [string, boolean][])(
+    "전용 %s㎡ 주택 → 칸 보임 %s", (area, shown) => {
+      draw(area);
+      expect(box() !== null).toBe(shown);
+    });
+
+  it("오피스텔·상가는 95㎡ 여도 칸이 없고, 켠 채 바꿔도 4.6% 그대로", () => {
+    draw("95");
+    tick();
+    fireEvent.change(screen.getByLabelText("매물 유형"), { target: { value: "officetel-commercial" } });
+    expect(box()).toBeNull();
+    expect(result()).toContain("합계2,300만원");
+    expect(result()).not.toContain(NEW_NOTICE);
+  });
+
+  it("기본은 끔 · 글을 누르면 켜지고 합계 650만원 → 550만원 · 도움말이 칸에 이어져 있다", () => {
+    draw("95");
+    expect(box()).not.toBeChecked();
+    expect(box()).toHaveAccessibleDescription(/읍·면이라도 주거·상업·공업·녹지지역이면 도시지역이라 85㎡ 기준입니다.*잘 모르면 켜지 마세요\.$/);
+    expect(result()).toContain("합계650만원");
+    expect(result()).not.toContain(NEW_NOTICE);
+    tick();
+    expect(box()).toBeChecked();
+    expect(result()).toContain("합계550만원");
+    expect(result()).toContain(`${NEW_NOTICE}수도권 밖 읍·면의 도시지역이 아닌 곳은 전용 100㎡ 이하 주택까지 농어촌특별세가 붙지 않습니다.`);
+    expect(result()).not.toContain(OLD_NOTICE);
+  });
+
+  it("85 → 95(켬) → 84 → 95 — 84 에서는 칸 없이 옛 안내, 다시 95 면 켜진 채 새 안내", () => {
+    draw("85");
+    expect(box()).toBeNull();
+    setArea("95");
+    tick();
+    expect(result()).toContain("합계550만원");
+    setArea("84");
+    expect(box()).toBeNull();
+    expect(result()).toContain("합계550만원");
+    expect(result()).toContain(OLD_NOTICE);
+    expect(result()).not.toContain(NEW_NOTICE);
+    setArea("95");
+    expect(box()).toBeChecked();
+    expect(result()).toContain("합계550만원");
+    expect(result()).toContain(NEW_NOTICE);
+  });
+
+  it("켠 채 110㎡ 로 바꾸면 칸이 사라지고 농어촌특별세가 다시 붙는다", () => {
+    draw("95");
+    tick();
+    setArea("110");
+    expect(box()).toBeNull();
+    expect(result()).toContain("합계650만원");
+    expect(result()).not.toContain(NEW_NOTICE);
+  });
+
+  it("초기화하면 끔으로 돌아간다", () => {
+    draw("95");
+    tick();
+    fireEvent.click(screen.getByRole("button", { name: "초기화" }));
+    setAmount("50000");
+    setArea("95");
+    expect(box()).not.toBeChecked();
+    expect(result()).toContain("합계650만원");
+  });
+
+  it("10억 3주택 95㎡ 를 켜면 농어촌특별세 0원 · 다주택 안내가 100㎡ 예외를 말한다", () => {
+    draw("95", "100000");
+    fireEvent.click(screen.getByLabelText("3주택"));
+    expect(result()).toContain("합계9,000만원");
+    tick();
+    expect(result()).toContain("합계8,400만원");
+    expect(screen.getByText("농어촌특별세").nextElementSibling?.textContent).toMatch(/^0/);
+    expect(result()).toContain("수도권 밖 읍·면의 도시지역이 아닌 곳은 100㎡ 초과일 때");
   });
 });

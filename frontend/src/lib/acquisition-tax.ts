@@ -7,11 +7,11 @@
 import type { AcquisitionInput, AcquisitionResult } from "./acquisition-types";
 import { EMPTY_RESULT, NATIONAL_HOUSING_AREA_M2 } from "./acquisition-types";
 import { validateAmount } from "./brokerage";
-import { 세액, 표준세율, 중과세율, 농특세율, 교육세율, 생애최초가능, 감면액_원, 법인주택세율 } from "./acquisition-brackets";
+import { 세액, 표준세율, 중과세율, 농특세율, 서민주택_면적한도, 교육세율, 생애최초가능, 감면액_원, 법인주택세율 } from "./acquisition-brackets";
 
 // types re-export (brokerage 패턴) — 외부 import 경로 통일
 export type { AcquisitionInput, AcquisitionHouses, AcquisitionResult, AcquisitionPropertyType, AcquisitionNoticeKey } from "./acquisition-types";
-export { EMPTY_RESULT, NATIONAL_HOUSING_AREA_M2, DEFAULT_AREA_M2 } from "./acquisition-types";
+export { EMPTY_RESULT, NATIONAL_HOUSING_AREA_M2, NON_URBAN_EUPMYEON_AREA_M2, DEFAULT_AREA_M2 } from "./acquisition-types";
 
 export function calculateAcquisitionTax(input: AcquisitionInput): AcquisitionResult {
   if (!validateAmount(input.amountWon) || input.amountWon === 0) return EMPTY_RESULT;
@@ -37,14 +37,14 @@ export function calculateAcquisitionTax(input: AcquisitionInput): AcquisitionRes
 function standardBranch(input: AcquisitionInput): AcquisitionResult {
   const rate = 표준세율(input.amountWon);
   const baseTax = 세액(input.amountWon, rate);
-  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "standard"));
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "standard", input.isNonUrbanEupMyeon));
   const educationTax = 세액(input.amountWon, 교육세율(rate));
   return buildResult({ input, baseTax, exemption: 0, ruralTax, educationTax, rate, branch: "standard" });
 }
 
 function heavyBranch(input: AcquisitionInput, rate: number, branch: "multi-house" | "corporation"): AcquisitionResult {
   const baseTax = 세액(input.amountWon, rate);
-  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "multi-house"));
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "multi-house", input.isNonUrbanEupMyeon));
   const educationTax = 세액(input.amountWon, 교육세율(rate));
   return buildResult({ input, baseTax, exemption: 0, ruralTax, educationTax, rate, branch });
 }
@@ -53,7 +53,7 @@ function firstTimeBranch(input: AcquisitionInput): AcquisitionResult {
   const rate = 표준세율(input.amountWon);
   const baseTaxBeforeExemption = 세액(input.amountWon, rate);
   const exemption = Math.min(baseTaxBeforeExemption, 감면액_원);
-  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "standard"));
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "standard", input.isNonUrbanEupMyeon));
   const educationTax = 세액(input.amountWon, 교육세율(rate));
   return buildResult({ input, baseTax: baseTaxBeforeExemption, exemption, ruralTax, educationTax, rate, branch: "first-time" });
 }
@@ -61,7 +61,7 @@ function firstTimeBranch(input: AcquisitionInput): AcquisitionResult {
 function officetelBranch(input: AcquisitionInput): AcquisitionResult {
   const rate = 0.04;
   const baseTax = 세액(input.amountWon, rate);
-  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "officetel"));
+  const ruralTax = 세액(input.amountWon, 농특세율(rate, input.area_m2, "officetel", input.isNonUrbanEupMyeon));
   const educationTax = 세액(input.amountWon, 교육세율(rate));
   return buildResult({ input, baseTax, exemption: 0, ruralTax, educationTax, rate, branch: "officetel" });
 }
@@ -83,10 +83,10 @@ function buildResult(opts: {
   if (opts.branch === "corporation") notes.push("corporation-heavy");
   if (opts.branch === "officetel" && opts.input.isCorporation) notes.push("corporation-metro");
   if (opts.branch === "first-time") notes.push("first-time-base-only");
-  // 농특세 면적 비과세 안내 — 주택 분기 공통 (85m² 이하, 중과세율 무관)
+  // 농특세 면적 비과세 안내 — 주택 분기 공통 (한도 이하, 중과세율 무관). 85m² 이하는 읍·면 칸이 켜져 있어도 옛 안내
   if (opts.branch !== "officetel"
-      && opts.input.area_m2 > 0 && opts.input.area_m2 <= NATIONAL_HOUSING_AREA_M2) {
-    notes.push("area-85-exempt");
+      && opts.input.area_m2 > 0 && opts.input.area_m2 <= 서민주택_면적한도(opts.input.isNonUrbanEupMyeon)) {
+    notes.push(opts.input.area_m2 <= NATIONAL_HOUSING_AREA_M2 ? "area-85-exempt" : "area-100-exempt");
   }
 
   return {

@@ -7,6 +7,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { calculatePropertyTax } from "@/lib/property-tax";
+import {
+  ageDeductionRate, holdDeductionRate, totalCreditRate, singleHouseFairMarketRatio,
+  COMPREHENSIVE_BRACKETS_2, COMPREHENSIVE_BRACKETS_3, COMPREHENSIVE_BRACKETS_CORP_2, COMPREHENSIVE_BRACKETS_CORP_3,
+  COMPREHENSIVE_TAX_BURDEN_CAP_RATE, FAIR_MARKET_RATIO, GENERAL_DEDUCTION, MAX_TOTAL_CREDIT, PROPERTY_TAX_BRACKETS_GENERAL,
+  PROPERTY_TAX_CREDIT_NUMERATOR_RATE, RURAL_TAX_RATE, SINGLE_HOUSE_DEDUCTION,
+} from "@/lib/property-tax-brackets";
 import type { PropertyTaxInput } from "@/lib/property-tax-types";
 
 function buildInput(over: Partial<PropertyTaxInput>): PropertyTaxInput {
@@ -975,5 +981,162 @@ describe("블로그 예시 숫자 (property-tax-guide.mdx 부부 반반 1주택 
     expect(r.comprehensiveDeduction).toBe(900_000_000);
     expect(r.appliedRate.comprehensive).toBe(0.013); // (40억 − 9억) × 60% = 18.6억 → 25억 이하 1.3% (3주택 이상 세율표면 2.0%)
     expect(r.appliedRate.propertyFairMarketRatio).toBe(0.6);
+  });
+});
+
+// 세션 606: 글의 법정 숫자를 바꿔도 아무 시험이 안 떨어졌다(변이 14건) — 글자를 계산기 상수에서 만들어 줄 전체로 맞댄다.
+// 줄 전체로 견주어, 같은 숫자가 다른 줄에 있어서 통과하는 일이 없다
+describe("글의 법정 숫자 = 계산기가 쓰는 값 (property-tax-guide.mdx)", () => {
+  const lines = () => readGuide().split(/\r?\n/);
+  const expectLines = (expected: string[]) => expect(lines()).toEqual(expect.arrayContaining(expected));
+  /** 0.6 → "60" · 0.004 → "0.4" */
+  const num = (rate: number) => String(Number((rate * 100).toFixed(2)));
+  const pct = (rate: number) => `${num(rate)}%`;
+  /** 종부세 세율은 글에서 소수 한 자리까지 적는다 (0.05 → "5.0") */
+  const num1 = (rate: number) => (rate * 100).toFixed(1);
+  const eok = (won: number) => `${won / 100_000_000}억`;
+  const ONE = eok(SINGLE_HOUSE_DEDUCTION), GEN = eok(GENERAL_DEDUCTION);
+  const FMR = pct(FAIR_MARKET_RATIO), MAX = pct(MAX_TOTAL_CREDIT), RURAL = pct(RURAL_TAX_RATE);
+  const CAP = `${COMPREHENSIVE_TAX_BURDEN_CAP_RATE}배`;
+  const rates2 = COMPREHENSIVE_BRACKETS_2.map((b) => b.rate), rates3 = COMPREHENSIVE_BRACKETS_3.map((b) => b.rate);
+  /** 값이 바뀌는 첫 나이·첫 해와 그때의 비율 */
+  const steps = (rateOf: (n: number) => number) =>
+    Array.from({ length: 100 }, (_, i) => i + 1).filter((n) => rateOf(n) !== rateOf(n - 1)).map((n) => [n, rateOf(n)] as const);
+
+  it("종부세 공제 12억원·9억원 — 첫 문단 · 내는 사람 표 · 해당 단원 · 조문 표", () => {
+    expectLines([
+      `**종합부동산세**(종부세)는 공시가격 합계가 기준을 넘는 사람만 더 냅니다. 기준은 1세대1주택이면 ${ONE}원, 그 밖의 개인은 한 사람당 ${GEN}원입니다.`,
+      `| 종부세 | 12월 1~15일 | 공시가격 합계가 ${ONE}원(1세대1주택) 또는 ${GEN}원(그 밖의 개인)을 넘는 사람. 법인은 대부분 금액과 상관없이 냄 |`,
+      `- **종부세 공제 ${ONE}원**: 공시가격이 ${ONE}원 이하면 종부세와 농어촌특별세가 0원입니다. 1세대1주택이 아니면 ${GEN}원까지만 빼 줍니다.`,
+      `종부세는 사람마다 따로 매깁니다. 내가 가진 집들의 공시가격을 모두 더한 뒤 **${GEN}원**을 빼고 계산합니다.`,
+      `- **각자 내기**: 신청하지 않으면 이 길입니다. 각자 자기 지분만큼 내고, 한 사람당 ${GEN}원을 빼 줍니다. 나이와 보유 기간 공제는 없습니다.`,
+      `- **한 사람이 내기(부부 공동명의 1주택자 특례)**: 신청해야 합니다. 부부가 정한 한 사람이 집 전체 몫을 내고, ${ONE}원을 빼 줍니다.`,
+      `내 집 한 채 말고 아래 다섯 가지 집을 함께 가졌으면, 신청해서 1세대1주택자로 세금을 낼 수 있습니다. ${GEN}원이 아니라 ${ONE}원을 빼 주고,`,
+      `예를 들어 3채 가운데 2채를 임대로 등록했으면 그 두 줄을 체크합니다. 그러면 남은 한 채에 2채 이하의 세율을 쓰고 ${GEN}원을 뺍니다.`,
+      `법으로는 그 남은 한 채를 세대에서 한 사람만 가지고 있고, 거기에 주민등록을 두고 실제로 살면 1세대1주택자로 보아 ${ONE}원을 뺄 수 있습니다. 이 경우 실제 세금은 계산기 결과보다 적을 수 있습니다.`,
+      `| 종부세 공제 ${ONE}원·${GEN}원 | 종합부동산세법 제8조 1항 |`,
+    ]);
+  });
+
+  it("나이·보유 기간 공제 — 표의 세 줄과 머리 · 합쳐 80% · 예시의 공제 비율", () => {
+    const ages = steps(ageDeductionRate), holds = steps(holdDeductionRate);
+    expect([ages.length, holds.length]).toEqual([3, 3]);
+    const start = lines().indexOf("| 나이 (6월 1일 기준) | 깎는 비율 | 가진 기간 | 깎는 비율 |");
+    expect(lines().slice(start, start + 6)).toEqual([
+      "| 나이 (6월 1일 기준) | 깎는 비율 | 가진 기간 | 깎는 비율 |",
+      "|---|---|---|---|",
+      ...ages.map(([age, a], i) => `| ${age}세 이상 | ${pct(a)} | ${holds[i][0]}년 이상 | ${pct(holds[i][1])} |`),
+      "",
+    ]);
+    const example = calculatePropertyTax(buildInput({ publishedPriceWon: 1_800_000_000, ageYears: 60, holdYears: 10 }));
+    expectLines([
+      `- **나이와 보유 기간 공제**: 종부세를 아래 표만큼 더 깎아 줍니다. 둘을 합쳐 ${MAX}까지입니다.`,
+      `- 종부세 ${example.comprehensiveTax.toLocaleString("ko-KR")}원 (나이 ${pct(ageDeductionRate(60))}와 보유 기간 ${pct(holdDeductionRate(10))}를 합친 ${pct(totalCreditRate(60, 10))}를 깎은 뒤)`,
+      `  그 사람의 나이와 보유 기간으로 최대 ${MAX}까지 더 깎습니다.`,
+      `부부가 반반씩 가졌고, 세금을 낼 사람이 60세에 10년을 가진 경우입니다(공제 ${pct(totalCreditRate(60, 10))}). 금액은 모두 집 한 채 전체 몫입니다.`,
+      `나이와 보유 기간 공제도 최대 ${MAX}까지 받습니다. 이 공제는 ①②③ 집의 몫을 뺀 세금에 적용됩니다.`,
+    ]);
+    expect(readGuide()).toContain(`70세·보유 15년(공제 ${pct(totalCreditRate(70, 15))})이면`);
+  });
+
+  it("재산세 비율 43·44·45%와 보통 60% — 표의 세 줄 · 9억원을 넘어도 45% · 낮은 세율은 9억원까지", () => {
+    const at = (won: number) => singleHouseFairMarketRatio(won);
+    // 1원 차이로 비율이 바뀌는 자리
+    const edges = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => n * 100_000_000).filter((won) => at(won) !== at(won + 1));
+    expect(edges).toHaveLength(2);
+    const [low, high] = edges;
+    const range = `${num(at(low))}~${pct(at(high + 1))}`;
+    // 낮은 세율표(특례세율)가 끝나는 공시가격 — 엔진에 상수가 없어 불러서 본다
+    const propertyRate = (won: number) => calculatePropertyTax(buildInput({ publishedPriceWon: won })).appliedRate.property;
+    const general = PROPERTY_TAX_BRACKETS_GENERAL[PROPERTY_TAX_BRACKETS_GENERAL.length - 1].rate;
+    const [special] = [7, 8, 9, 10, 11, 12].map((n) => n * 100_000_000).filter((won) => propertyRate(won) < general && propertyRate(won + 1) === general);
+    const start = lines().indexOf("| 공시가격 | 1세대1주택 비율 |");
+    expect(lines().slice(start, start + 6)).toEqual([
+      "| 공시가격 | 1세대1주택 비율 |",
+      "|---|---|",
+      `| ${eok(low)}원 이하 | ${pct(at(low))} |`,
+      `| ${eok(low)}원 초과 ${eok(high)}원 이하 | ${pct(at(high))} |`,
+      `| ${eok(high)}원 초과 | ${pct(at(high + 1))} |`,
+      "",
+    ]);
+    expectLines([
+      `- **재산세**: 공시가격 가운데 세금 계산에 넣는 비율이 ${FMR}에서 ${range}로 낮아집니다. 공시가격 ${eok(special)}원 이하면 세율도 낮습니다.`,
+      `나이와 보유 기간 공제는 없습니다. 재산세는 집마다 따로 계산해 더하고, 비율은 ${FMR}를 씁니다.`,
+      `그 밖의 집을 함께 가지면 원래 집의 재산세를 1주택 혜택 없이 공시가격의 ${FMR}에 일반 세율로 냅니다.`,
+      `과세표준은 「공시가격 × 공정시장가액비율」입니다. 이 비율은 공시가격 가운데 세금 계산에 넣는 몫으로, 보통 ${FMR}입니다.`,
+      `1세대1주택은 아래 비율을 씁니다. 공시가격이 ${eok(special)}원을 넘어도 ${pct(at(special + 1))}이고, 2026년 재산세까지 정해져 있습니다.`,
+      `다섯 가지 집은 ${FMR}, 원래 집은 ${range}입니다. 원래 집이 1주택 혜택을 못 받으면 그 집도 ${FMR}입니다.`,
+      `| 1세대1주택 재산세 비율 ${range} | 지방세법 시행령 제109조 |`,
+    ]);
+  });
+
+  it("종부세 세율 — 2채 이하·3채 이상 범위 · 높은 세율이 붙는 과세표준 12억원과 공시가격 약 29억원", () => {
+    const heavyAt = rates3.findIndex((rate, i) => rate !== rates2[i]);
+    const heavyBase = COMPREHENSIVE_BRACKETS_3[heavyAt - 1].max;
+    const heavyPrice = Math.round(heavyBase / FAIR_MARKET_RATIO) + GENERAL_DEDUCTION;
+    const rateOf = (won: number, houses: 2 | 3) =>
+      calculatePropertyTax(buildInput({ publishedPriceWon: won, houses, isSingleHouseEligible: false })).appliedRate.comprehensive;
+    expect(rateOf(heavyPrice, 3)).toBe(rateOf(heavyPrice, 2));
+    expect(rateOf(heavyPrice + 10_000, 3)).toBeGreaterThan(rateOf(heavyPrice + 10_000, 2));
+    expectLines([
+      `| 2채 이하 | ${num1(rates2[0])}~${num1(rates2[rates2.length - 1])}% |`,
+      `| 3채 이상 | 과세표준 ${eok(heavyBase)}원까지는 위와 같고, 넘는 부분부터 ${num1(rates3[heavyAt])}~${num1(rates3[rates3.length - 1])}% |`,
+      `과세표준은 세금을 매기는 기준 금액으로, 공제하고 남은 금액의 ${FMR}입니다. 3채 이상이면서 공시가격 합계가 약 ${eok(heavyPrice)}원을 넘으면`,
+    ]);
+  });
+
+  it("세부담 상한 1.5배 · 농어촌특별세 20% · 법인 2.7%와 5.0%", () => {
+    expectLines([
+      `| 농어촌특별세 | 종부세와 함께 | 종부세를 내는 사람. 종부세의 ${RURAL} |`,
+      `올해 재산세와 종부세를 더한 금액이 **작년의 ${CAP}**를 넘으면, 넘는 만큼 종부세를 깎아 줍니다.`,
+      `- **깎는 것은 종부세뿐입니다.** 재산세만으로 작년의 ${CAP}를 넘으면 종부세가 0원이 될 뿐 재산세는 그대로입니다.`,
+      `  농어촌특별세는 깎고 남은 종부세의 ${RURAL}라서, 다 더한 금액은 작년의 ${CAP}를 조금 넘을 수 있습니다.`,
+      `법인은 종부세를 한 가지 세율로 냅니다. 2026년 기준으로 2채 이하는 ${num1(COMPREHENSIVE_BRACKETS_CORP_2[0].rate)}%, 3채 이상은 ${num1(COMPREHENSIVE_BRACKETS_CORP_3[0].rate)}%이고 농어촌특별세 ${RURAL}가 더 붙습니다.`,
+      `${GEN}원이나 ${ONE}원 공제도, 나이와 보유 기간 공제도 없습니다(아래 9가지 법인은 ${GEN}원 공제를 받음). 임대로 등록한 집이나 기숙사, 사원용 주택은 법인도 합산배제를 신고할 수 있습니다.`,
+      `아래 법인은 신고하면 한 가지 세율 대신 개인과 같은 세율로 내고, ${GEN}원 공제와 ${CAP} 상한도 받습니다.`,
+      `| 작년의 ${CAP} 상한 | 종합부동산세법 제10조, 시행령 제5조 |`,
+      `| 농어촌특별세 ${RURAL} | 농어촌특별세법 제5조 |`,
+    ]);
+    expect(readGuide()).toMatch(new RegExp(`^- 작년 세금: .* ${CAP.replace(".", "\\.")}는 [\\d,]+원\\r?$`, "m"));
+  });
+
+  it("셈하는 식 — 과세표준 60% · 곱하는 세율 0.4% · 표준세율 0.1~0.4% · 다섯 가지 집의 12억", () => {
+    const std = PROPERTY_TAX_BRACKETS_GENERAL.map((b) => b.rate);
+    const credit = pct(PROPERTY_TAX_CREDIT_NUMERATOR_RATE);
+    expectLines([
+      `과세표준은 「(공시가격 합계 − 공제금액) × ${FMR}」입니다. 1세대1주택도 종부세에서는 ${FMR}를 씁니다.`,
+      "공제할 재산세액 = 재산세 부과액 × (분자 ÷ 분모)",
+      `분자 = (공시가 - 공제금액) × 종부세 공정시장가액비율 × 재산세 공정시장가액비율 × ${credit}`,
+      "분모 = 재산세 표준세율표 적용(공시가 × 재산세 공정시장가액비율)",
+      `분자에는 ${credit} 한 가지만 곱하고, 분모에는 표준세율표(${num(std[0])}~${pct(std[std.length - 1])})를 적용합니다. 집이 한 채든 여러 채든, 법인이든 같습니다.`,
+      `과세표준 = (원래 집 공시가 + 함께 가진 집 공시가 합계 - ${ONE}) × ${FMR}`,
+    ]);
+  });
+
+  // 엔진에 없는 사실 — 줄을 글자 그대로 붙잡는다. 법이 바뀌어 글을 고치면 이 기대값도 원문을 보고 함께 고친다
+  it("내는 때 · 신청 서식 번호 · 부부 특례에서 세금을 낼 사람", () => {
+    expectLines([
+      "| 재산세 | 7월 16~31일과 9월 16~30일에 반씩 (20만원 이하면 7월에 한 번에 나올 수 있음) | 집을 가진 사람 모두 |",
+      "- **낼 사람**: 2026년 종부세부터는 지분과 상관없이 부부가 합의해 정합니다. 그 전에는 지분이 큰 사람이었습니다.",
+      "- **신청**: 처음에 9월 16~30일에 관할세무서에 신청합니다(별지 제30호 서식). 혼인관계증명서를 함께 냅니다.",
+      "**신청**: 2026년까지는 다섯 가지 모두 9월 16~30일에 신청해야 합니다(별지 제24호 서식). 2027년 종합부동산세부터 지방저가주택은 신청하지 않아도 되고, 나머지는 그대로 신청합니다. 한 번 신청하고 바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.",
+      "**신청**: 처음에 9월 16~30일에 신청합니다(별지 제27호 서식). 바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.",
+      "이것을 **합산배제**라고 합니다. 재산세는 그대로 냅니다. 신고는 처음에 9월 16~30일에 하고, 바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.",
+      "처음에 9월 16~30일에 별지 제28호 서식과 증빙서류를 냅니다. 바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.",
+      "| 빼 주는 재산세, 세율을 정하는 집 수 | 종합부동산세법 시행령 제4조의3, 시행규칙 별지 제35호서식 |",
+    ]);
+  });
+
+  it("「바뀐 기록」 — 2027년 1월 2일과 3일의 줄이 그대로 남아 있다", () => {
+    const all = lines();
+    const log = all.slice(all.findIndex((l) => l.startsWith("**바뀐 기록** · ")), all.indexOf("## 집이 한 채일 때"));
+    expect(log).toEqual(expect.arrayContaining([
+      "**바뀐 기록** · 2027년 1월 2일: 인구감소지역 집(2029년 12월 31일까지)과 준공 후 미분양 집(2027년 12월 31일까지)의 사는 기한,",
+      "1세대1주택 재산세 특례세율은 지방세법이 따로 바뀌어 2029년까지 이어집니다.",
+      "같은 날 계산도 고쳤습니다. 아래 「다섯 경우」의 집을 함께 넣으면 그 집의 공시가격과 재산세까지 더합니다. 전에는 빠져 있어",
+      "2027년 1월 3일: 글 전체를 쉬운 말로 다시 썼습니다. 부부 공동명의 특례와 9가지 법인의 신청은 해마다 해야 한다고 적었던 것을,",
+      "2026년 12월 31일까지 산 집뿐이라는 조건도 더했습니다. 부부가 두 집을 나눠 가졌을 때 지분이 작은 사람은 특례를 못 받는다고 적었던 것도,",
+      "2026년부터 바뀐 규칙에 맞게 고쳤습니다. 예시 금액과 계산은 그대로입니다.",
+    ]));
   });
 });

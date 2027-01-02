@@ -11,7 +11,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { TestQueryProvider } from "@/test-setup";
 import { formatKoreanDate } from "@/lib/law-change";
 import type { PropertyTaxNoticeKey } from "@/lib/property-tax-types";
-import PropertyPage from "../property-tax/page";
+import PropertyPage, { metadata } from "../property-tax/page";
 import PropertyTaxNotices from "../property-tax/PropertyTaxNotices";
 import { howItWorks as property } from "../property-tax/how-it-works";
 import { changeLog, propertyTax2027 } from "../property-tax/law-changes";
@@ -146,7 +146,7 @@ describe("5종 특례주택 신청 글", () => {
     const decline = row(text, "④ 인구감소지역 집", "④ 인구감소관심지역 집");
     const watch = row(text, "④ 인구감소관심지역 집", "⑤ 준공 후 미분양 집");
     expect(decline).toContain("기준시가가 산 날과 과세기준일 모두 9억원 이하(2025년 8월 13일 이전에 샀거나 수도권이면 4억원 이하)");
-    expect(watch).toContain("2025년 11월 28일 이후에 산 집(2029년 12월 31일까지).");
+    expect(watch).toMatch(/^수도권 밖\(광역시는 군만\)에서 2025년 11월 28일 이후에 산 집\(2029년 12월 31일까지\)\./);
     expect(watch).toContain("기준시가가 산 날과 과세기준일 모두 4억원 이하");
     for (const s of [decline, watch]) {
       expect(s).toContain("먼저 가진 집과 다른 시·군·구.");
@@ -242,14 +242,14 @@ describe("법인·종단·부부 특례 글 — 화면과 블로그", () => {
 
   it.each<[string, () => string]>([
     ["결과 안내", () => noticeText("corporation-flat-rate-applied")],
-    ["블로그", () => between("| ⑧ | 사회적기업등", "| ⑨")],
+    ["블로그", () => between("| ⑧ 사회적기업등", "| ⑨")],
   ])("%s — ⑧ 사회적기업은 설립 목적이 구성원의 주택 공동 사용이나 취약계층 등의 주거 지원", (_name, read) => {
     expect(read()).toMatch(/설립 목적이 구성원의 주택 공동 사용이(거)?나 취약계층 등의 주거 지원이고,? 그 목적에 쓰는 집만/);
   });
 
   it.each<[string, () => string]>([
     ["결과 안내", () => noticeText("corporation-flat-rate-applied")],
-    ["블로그", () => between("| ⑦ | 도시개발사업시행자", "| ⑧")],
+    ["블로그", () => between("| ⑦ 도시개발사업시행자", "| ⑧")],
   ])("%s — ⑦ 도시개발사업시행자는 임대주택을 지어 공급해야 하는 사업시행자만", (_name, read) => {
     expect(read()).toContain("(임대주택을 지어 공급해야 하는 도시개발·재정비촉진 사업시행자");
   });
@@ -261,6 +261,21 @@ describe("법인·종단·부부 특례 글 — 화면과 블로그", () => {
     expect(read()).toContain("향교재단이나 종교단체(종단) 이름으로 등기된");
   });
 
+  it("블로그 — 9가지 법인 표는 ①~⑨ 두 칸이고, 3채 이상에서 중과세율인 것은 ① 하나", () => {
+    const rows = GUIDE.split("| 법인 | 세율 |")[1].split("기본세율은 위")[0].split(/\r?\n/)
+      .filter((line) => /^\| [①-⑨]/.test(line)).map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
+    expect(rows.map((cells) => cells[0][0]).join("")).toBe("①②③④⑤⑥⑦⑧⑨");
+    expect(rows.map((cells) => cells[1])).toEqual(["2채 이하는 기본세율, 3채 이상은 중과세율", ...Array(8).fill("집 수와 상관없이 기본세율")]);
+  });
+
+  it("계산기 모음 글 — 1세대1주택은 가족의 집까지 보고, 법인 신고는 처음 한 번", () => {
+    const text = readFileSync(resolve(process.cwd(), "src/content/blog/realestate-calculators.mdx"), "utf-8");
+    expect(text).toContain("본인이 한 채여도 배우자나 함께 사는 가족에게 집이 있으면 1세대1주택이 아닙니다. 그러면 12억원이 아니라 9억원을 공제합니다.");
+    expect(text).toContain("처음에 9월 16~30일에 별지 제28호 서식으로 신고하면 한 가지 세율 대신 개인과 같은 누진세율로 냅니다. 9억원 공제와 1.5배 상한도 받습니다. 바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.");
+    expect(text).not.toContain("매년 9.16");
+    expect(text).not.toContain("거주(신청 시)");
+  });
+
   it.each([
     ["9가지 법인", "### 개인과 같은 세율을 쓰는 9가지 법인", "### 향교와 종교단체"],
     ["부부 특례", "### 특례 신청하기", "### 계산기로 견주기"],
@@ -270,6 +285,11 @@ describe("법인·종단·부부 특례 글 — 화면과 블로그", () => {
     expect(text).toContain("바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.");
     expect(text).not.toMatch(/매년|해마다/);
   });
+});
+
+it("보유세 계산기의 공유 미리보기 설명은 검색 설명과 같다", () => {
+  expect(metadata.description).toContain("1년 보유세를 바로 계산합니다");
+  expect(metadata.openGraph?.description).toBe(metadata.description);
 });
 
 // 안내 글은 계산이 그 열쇠를 붙여야 보인다 — 손님이 하는 대로 눌러 실제로 뜨는지 본다

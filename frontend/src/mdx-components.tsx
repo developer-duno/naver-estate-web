@@ -35,12 +35,14 @@ const components: MDXComponents = {
     </div>
   ),
   thead: ({ children }) => <thead className="bg-gray-50">{children}</thead>,
+  // 휴대폰 폭에서 머리와 첫 칸이 한 글자씩 세로로 서지 않게 낱말 안에서 끊지 않는다.
+  // 다른 칸에는 걸지 않는다 — webkit 이 금액을 「1,/530,000」으로 끊는다(세션 606 실측)
   th: ({ children }) => (
-    <th className="border border-gray-200 px-2 sm:px-3 py-1.5 text-left font-semibold text-gray-800">
+    <th className="border border-gray-200 px-2 sm:px-3 py-1.5 text-left font-semibold text-gray-800 break-keep">
       {children}
     </th>
   ),
-  td: ({ children }) => <td className="border border-gray-200 px-2 sm:px-3 py-1.5 text-gray-700">{children}</td>,
+  td: ({ children }) => <td className="border border-gray-200 px-2 sm:px-3 py-1.5 text-gray-700 first:break-keep">{children}</td>,
   code: ({ children }) => (
     <code className="bg-gray-100 text-pink-700 px-1.5 py-0.5 rounded text-xs sm:text-sm">{children}</code>
   ),

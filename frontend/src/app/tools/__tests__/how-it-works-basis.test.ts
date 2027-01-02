@@ -84,7 +84,7 @@ describe("취득세 「계산 기준」", () => {
   });
 
   it("생애최초 — 40세 미만과 작은 빌라·인구감소지역은 300만원, 오피스텔은 4%", () => {
-    const s = line(acquisition.basis, "잔금일에 40세 미만이면");
+    const s = line(acquisition.basis, "잔금일에 만 40세 미만이면");
     const limit = wonExact(at({ firstHome: "under40" }).exemption);
     expect(limit).toBe(wonExact(감면액_300_원));
     expect(at({ firstHome: "over40-300" }).exemption).toBe(감면액_300_원);

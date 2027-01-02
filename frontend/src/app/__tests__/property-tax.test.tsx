@@ -191,7 +191,7 @@ describe("/tools/property-tax 페이지", () => {
   // 5억 · 작년 20(만원): 법인 = 570,000 → 본문 150% 300,000원
   // 2주택은 세션 569 부터 이 칸 대신 집마다 한 줄(글이 다름) → PropertyTaxHomeRows.test.tsx 「부부 특례 체크한 채 2주택」
   it.each([
-    ["법인 보유 체크", () => fireEvent.click(screen.getByLabelText(/법인 보유/)), "300,000원"],
+    ["법인 보유 체크", () => fireEvent.click(screen.getByLabelText(/법인이 가진 집/)), "300,000원"],
   ] as const)("부부 특례 체크한 채 %s → 칸 글이 「내 몫」으로 돌아옴", (_name, act, total) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-06-01T00:00:00+09:00"));
@@ -285,7 +285,7 @@ describe("/tools/property-tax 페이지", () => {
     // 1주택 체크: 5.5억 특례 304,000(올해도 특례 · 상한 330,000 아래) · 법인: 30만 × 150% = 450,000
     it.each([
       ["1주택 체크", () => fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/)), "304,000원"],
-      ["법인 보유 체크", () => fireEvent.click(screen.getByLabelText(/법인 보유/)), "450,000원"],
+      ["법인 보유 체크", () => fireEvent.click(screen.getByLabelText(/법인이 가진 집/)), "450,000원"],
       ["공시가격 9.5억", () => setPrice("95000"), "390,000원"],
     ] as const)("체크한 뒤 %s → 칸이 사라지고 다시 계산 안내도 없다", (_name, act, total) => {
       fillCase1();
@@ -380,10 +380,10 @@ describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
     expect(screen.getByLabelText("① 일시적2주택 (신규주택) 채수")).toBeEnabled();
   });
 
-  // 적대검증 🟡4(세션 535): 5종 칸이 꺼진 까닭이 같은 세대 공유면 그 까닭을, 그 밖(법인·1주택 체크 안 함)이면 옛 글 그대로
-  it("5종 칸 설명 — 같은 세대로 꺼지면 새 글 · 법인·1주택 체크 안 함이면 옛 글", () => {
+  // 적대검증 🟡4(세션 535): 5종 칸이 꺼진 까닭이 같은 세대 공유면 그 까닭을, 그 밖(법인·1주택 체크 안 함)이면 켜는 조건을 적는다
+  it("5종 칸 설명 — 같은 세대로 꺼지면 그 까닭 · 법인·1주택 체크 안 함이면 켜는 조건", () => {
     const sameText = "같은 세대가 함께 가진 집은 이 특례 대상이 아닙니다";
-    const oldText = "1주택 + 1세대1주택자 자격 충족 + 비법인 시만 활성화 (PDF #12 거주자 1주택 전제)";
+    const oldText = "1주택이고 1세대 1주택자일 때 넣을 수 있습니다(법인 제외).";
     const { unmount } = render(<PropertyTaxAdvancedFields {...baseProps} />);
     expect(screen.getByText(sameText)).toBeInTheDocument();
     expect(screen.queryByText(oldText)).not.toBeInTheDocument();
@@ -396,9 +396,9 @@ describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
     }
   });
 
-  it("5종 칸이 켜졌을 때 설명 — 「세액공제 최대 80% (안분)」", () => {
+  it("5종 칸이 켜졌을 때 설명 — 「12억원 공제와 세액공제(최대 80%)」", () => {
     render(<PropertyTaxAdvancedFields {...baseProps} coOwnerType="other-household" />);
-    expect(screen.getByText(/신청 시 12억 공제 \+ 세액공제 최대 80% \(안분\)/)).toBeInTheDocument();
+    expect(screen.getByText(/12억원 공제와 세액공제\(최대 80%\)를 적용합니다/)).toBeInTheDocument();
   });
 
   it("부부 특례 체크 글 — 「세액공제 최대 80%」", () => {
@@ -408,17 +408,23 @@ describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
 });
 
 // 세션 603: 특례주택 취득 기한(조세특례제한법 2027-01-01 시행 판) — ④ 제71조의2 = 2029.12.31 · ⑤ 제98조의9 = 2027.12.31
-// 같은 기한이 입력 칸 설명 · 결과 안내 · 블로그 표 세 곳에 따로 적혀 있어 셋을 함께 붙잡는다
+// 입력 칸 설명과 결과 안내는 shared-texts.ts 한 글(세션 604 에 쉬운 말로 바꿈), 블로그 표는 따로 적혀 있어 기대하는 꼴이 다르다
 describe("5종 특례주택 취득 기한 글", () => {
   const textOf = (ui: ReactElement) => render(ui).container.textContent ?? "";
-  const places: [string, () => string][] = [
+  it.each<[string, () => string]>([
     ["입력 칸 설명", () => textOf(<TestQueryProvider><PropertyTaxToolPage /></TestQueryProvider>)],
     ["결과 안내", () => textOf(<PropertyTaxNotices notes={["special-houses-applied"]} />)],
-    ["블로그 표", () => readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8").replaceAll("**", "")],
-  ];
-
-  it.each(places)("%s — ④ 2029.12.31 · ⑤ 2027.12.31 · 옛 기한 없음", (_name, read) => {
+  ])("%s — ④ 2029년 12월 31일 · ⑤ 2027년 12월 31일 · 옛 기한 없음", (_name, read) => {
     const text = read();
+    const four = text.split("④ 인구감소지역 집: ")[1].split("④ 인구감소관심지역 집: ")[0];
+    const five = text.split("⑤ 준공 후 미분양 집: ")[1].split("시·군·구청장 확인")[0];
+    expect(four).toContain("2024년 1월 4일~2029년 12월 31일에 산 집.");
+    expect(five).toContain("2024년 1월 10일~2027년 12월 31일에 산 ");
+    expect(four + five).not.toMatch(/2026년 12월 31일|2024~2026/);
+  });
+
+  it("블로그 표 — ④ 2029.12.31 · ⑤ 2027.12.31 · 옛 기한 없음", () => {
+    const text = readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8").replaceAll("**", "");
     const four = text.split("④ 인구감소지역주택")[1].split("⑤ 준공후미분양주택")[0];
     const five = text.split("⑤ 준공후미분양주택")[1].split("시·군·구청장 확인")[0];
     expect(four).toContain("2024.1.4~2029.12.31 취득(2027.1.1 시행 개정으로 3년 연장)");

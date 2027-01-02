@@ -146,7 +146,7 @@ test("B-4 법인 (2주택 단일세율) → corporation 분기 + 단일세율 �
   await fillBaseInputs(page, { publishedManwon: 150_000, houses: 2 });
   await page.getByText(/해당하면 펼쳐서 입력.*법인/).click();
   // 법인 토글 켜기 (Advanced 영역 안의 체크박스)
-  await page.getByRole("checkbox", { name: /법인 보유.*단일세율.*공제.*차단/ }).check();
+  await page.getByRole("checkbox", { name: /법인이 가진 집.*단일세율.*공제.*없음/ }).check();
   // ResultCard BRANCH_TEXT["corporation"] 라벨 (strict mode prefix "분기:" 한정)
   await expect(page.getByText(/분기: 법인 보유.*단일세율 2\.7%.*5\.0%.*공제 없음/)).toBeVisible();
   // Notices "법인 단일세율 적용"
@@ -190,9 +190,9 @@ test("PDF #12 5종 특례주택 (1주택 15억 + 일시적2주택 1채 5억) →
   });
   await page.getByText(/해당하면 펼쳐서 입력.*합산배제.*공동명의.*법인/).click();
   // 5종 자격 안내 nested details 펼치기 (R1 답습 — strict mode 회피로 정확 라벨 매칭)
-  await page.getByText(/5종 자격 안내 펼치기/).click();
+  await page.getByText("어떤 집이 해당하나요? (5종)").click();
   // PDF 본문 인용 노출 검증
-  await expect(page.getByText(/① 일시적2주택.*신규주택 취득일 ≤3년/)).toBeVisible();
+  await expect(page.getByText(/① 새로 산 집\(일시적 2주택\).*새집을 산 지 3년 이하/)).toBeVisible();
   // 일시적2주택 채수 select = 1
   await page.getByLabel("① 일시적2주택 (신규주택) 채수").selectOption("1");
   // 일시적2주택 1주택당 평균 공시가 = 50,000만원 (5억)
@@ -201,9 +201,9 @@ test("PDF #12 5종 특례주택 (1주택 15억 + 일시적2주택 1채 5억) →
   await expect(page.getByText(/1세대1주택 5종 특례주택 적용:/)).toBeVisible();
   await expect(page.getByText(/① 일시적2주택: 1채 × 평균 공시가 50,000만원 = 합계 50,000만원/)).toBeVisible();
   // 안분 비율 안내
-  await expect(page.getByText(/안분 비율 적용.*산출세액.*1주택 비율.*공제율/)).toBeVisible();
+  await expect(page.getByText(/나이·보유기간 세액공제는 원래 집 몫에만 적용/)).toBeVisible();
   // Notices 신규 special-houses-applied title 표시
-  await expect(page.getByText("1세대1주택 5종 특례주택 자격 적용", { exact: true })).toBeVisible();
+  await expect(page.getByText("집이 더 있어도 1세대 1주택으로 셈했습니다", { exact: true })).toBeVisible();
 });
 
 // ── 케이스 12: PDF #15 향교·종교단체 직접사용 (체크박스 ON → 안내 4 카드 노출, OFF → 소거) ──
@@ -246,7 +246,7 @@ test("보유기간 특례 라디오 + 원래 취득연도 → planned 경고 + p
   // 라디오 "신청 예정" 클릭 (aria-label 매칭)
   await page.getByRole("radio", { name: "신청 예정" }).check();
   // 원래 취득연도 입력 (재개발 16년 전)
-  await page.getByLabel("원래 주택 취득연도").fill("2010");
+  await page.getByLabel("원래 집을 산 해").fill("2010");
   // 결과 카드: planned 경고 + precision-warn 노출 확증
   await expect(page.getByText("⚠ 보유기간 특례 적용 — 9.16~9.30 신청 필수", { exact: true })).toBeVisible();
   await expect(page.getByText("⚠ 보유연수 정밀도 안내 (연도 단위 입력)", { exact: true })).toBeVisible();

@@ -78,7 +78,7 @@ export default function PropertyTaxInputs(props: Props) {
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-4 sm:p-6 space-y-5">
       <div className="rounded-md bg-blue-50 border border-blue-200 px-3 py-2 text-xs sm:text-sm text-blue-900">
-        <strong>표준 계산:</strong> 지방세법 §111 + 종부세법 §8/§9 기준 (국세청 PDF 16개 권위 출처).
+        <strong>계산 기준:</strong> 지방세법 §111, 종합부동산세법 §8·§9와 국세청 안내 자료 16개
       </div>
 
       {!homeRows && (

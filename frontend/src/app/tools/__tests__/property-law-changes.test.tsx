@@ -92,37 +92,65 @@ describe("보유세 「바뀐 티」 띠", () => {
   });
 });
 
+// 화면 두 곳(입력 칸 펼침 · 결과 안내)은 shared-texts.ts 한 글이라 기대가 같고, 블로그 표는 글이 따로라 기대하는 꼴이 다르다 (세션 604)
+const row = (text: string, label: string, next: string) => text.split(`${label}: `)[1].split(next)[0];
+
 // 종합부동산세법 제8조제6항(2026-12-22 개정) — 신청 목록에서 지방 저가주택(제5항제4호)만 빠졌다
 describe("5종 특례주택 신청 글", () => {
-  const places: [string, () => string][] = [
+  const screens: [string, () => string][] = [
     ["입력 칸 설명", pageText],
     ["결과 안내", () => noticeText("special-houses-applied")],
-    ["블로그", () => GUIDE],
   ];
-  it.each(places)("%s — 2026년까지 다섯 가지 모두, 2027년부터 지방저가주택만 면제", (_name, read) => {
+  it.each([...screens, ["블로그", () => GUIDE] as [string, () => string]])("%s — 2026년까지 다섯 가지 모두, 2027년부터 지방저가주택만 면제", (_name, read) => {
     const text = read();
-    expect(text).toContain("2026년까지는 다섯 가지 모두 9월 16~30일에 신청해야 합니다.");
-    const freed = text.split("2026년까지는 다섯 가지 모두")[1].split(". ")[1].split("신청하지 않아도 되고")[0];
-    expect(freed).toBe("2027년 종합부동산세부터 지방저가주택은 ");
+    const from = text.split("2026년까지는 다섯 가지 모두")[1];
+    expect(from).toMatch(/^ 9월 16~30일에 신청해야 합니다/);
+    expect(from.split(". ")[1].split("신청하지 않아도 되고")[0]).toBe("2027년 종합부동산세부터 지방저가주택은 ");
     expect(text).toContain("신청하지 않아도 되고, 나머지는 그대로 신청합니다.");
     expect(text).not.toMatch(/매년 9\.16~9\.30 (신청 \(별지 제24호|까지 「1세대 1주택자 판단)/);
   });
 
-  it.each(places)("%s — ③ 지방저가주택은 한 채 · 광역시는 군 · 세종은 읍·면만", (_name, read) => {
-    const three = read().split("③ 지방저가주택")[1].split("④ 인구감소지역주택")[0];
-    expect(three).toContain("공시가 ≤4억 한 채");
+  // 시행령 제4조의2제1항 + 부칙(2026-10-01 시행) 제2조
+  it.each(screens)("%s — ① 2년은 두 집 모두 조정대상지역이고 2026년 8월 4일 이후에 샀을 때만", (_name, read) => {
+    const one = row(read(), "① 새로 산 집(일시적 2주택)", "② 상속받은 집");
+    expect(one).toContain("새집을 산 지 3년 이하.");
+    expect(one).toContain("두 집 모두 조정대상지역이고 새집을 2026년 8월 4일 이후에 샀으면 2년 이하(8월 3일이나 조정대상지역 공고일까지 계약금을 냈으면 3년).");
+  });
+
+  it.each(screens)("%s — ③ 지방저가주택은 4억원 이하 한 채 · 광역시는 군 · 세종은 읍·면만", (_name, read) => {
+    const three = row(read(), "③ 지방저가주택", "④ 인구감소지역 집");
+    expect(three).toContain("공시가격 4억원 이하 한 채.");
     expect(three).toContain("광역시는 군, 세종은 읍·면만");
   });
 
-  it.each(places)("%s — ④ 가액 조건(9억 · 4억)은 지금 시행령 그대로", (_name, read) => {
-    const four = read().split("④ 인구감소지역주택")[1].split("⑤ 준공후미분양주택")[0];
+  it.each(screens)("%s — ④ 인구감소지역 9억·4억, 관심지역 4억 · 둘 다 다른 시·군·구와 기준시가", (_name, read) => {
+    const text = read();
+    const decline = row(text, "④ 인구감소지역 집", "④ 인구감소관심지역 집");
+    const watch = row(text, "④ 인구감소관심지역 집", "⑤ 준공 후 미분양 집");
+    expect(decline).toContain("기준시가가 산 날과 과세기준일 모두 9억원 이하(2025년 8월 13일 이전에 샀거나 수도권이면 4억원 이하)");
+    expect(watch).toContain("2025년 11월 28일 이후에 산 집");
+    expect(watch).toContain("기준시가가 산 날과 과세기준일 모두 4억원 이하");
+    for (const s of [decline, watch]) {
+      expect(s).toContain("먼저 가진 집과 다른 시·군·구.");
+      expect(s).not.toContain("6억");
+    }
+  });
+
+  it.each(screens)("%s — 금액과 지역은 지금 시행령 기준이고 다음 시행령을 기다린다는 말", (_name, read) => {
+    const end = row(read(), "⑤ 준공 후 미분양 집", "확인).");
+    expect(end).toContain("금액과 지역은 지금 시행령 기준입니다.");
+    expect(end).toMatch(/시행령은 아직 나오지 않았습니다\(2027-01-01 $/);
+  });
+
+  it("블로그 — ① 2년 조건에도 2026.8.4 이후 취득 · ③ 한 채 · ④ 가액과 기다리는 시행령", () => {
+    expect(GUIDE).toContain("종전·신규 모두 조정대상지역이고 2026.8.4 이후 취득이면 ≤2년");
+    const three = GUIDE.split("③ 지방저가주택")[1].split("④ 인구감소지역주택")[0];
+    expect(three).toContain("공시가 ≤4억 한 채");
+    expect(three).toContain("광역시는 군, 세종은 읍·면만");
+    const four = GUIDE.split("④ 인구감소지역주택")[1].split("⑤ 준공후미분양주택")[0];
     expect(four).toContain("≤9억(2025.8.13 이전 취득·수도권은 ≤4억)");
     expect(four).toMatch(/인구감소관심지역\(광역시는 군만, 2025\.11\.28 이후 취득\)은 ≤4억/);
     expect(four).not.toContain("6억");
-  });
-
-  it.each(places.slice(1))("%s — ④ 뒤에 시행령을 기다린다는 말", (_name, read) => {
-    const four = read().split("④ 인구감소지역주택")[1].split("⑤ 준공후미분양주택")[0];
     expect(four).toContain("가액과 지역은 지금 시행령 기준입니다.");
     expect(four).toContain("시행령은 아직 나오지 않았습니다(2027-01-01 확인).");
   });
@@ -130,20 +158,27 @@ describe("5종 특례주택 신청 글", () => {
 
 // 종합부동산세법 시행령 제4조의3제3항제3호바목3)·4)
 describe("세율용 집 수에서 빠지는 인구감소지역 집", () => {
-  it.each([
+  const AMOUNTS = ["인구감소지역 집(수도권 밖 9억원, 수도권 접경지역 4억원 이하)", "수도권 밖 인구감소관심지역 집(4억원 이하)도 신청하면 집 수에서 빠집니다."];
+  const WHERE = "광역시는 군만 되고, 먼저 가진 집과 다른 시·군·구여야 합니다.";
+
+  it.each<[string, () => string]>([
     ["자격 펼침", pageText],
     ["결과 안내", () => noticeText("rate-apply-exclusion-applied")],
-    ["블로그", () => GUIDE],
-  ] as [string, () => string][])("%s — 수도권 밖 9억 · 접경지역 4억 · 관심지역 4억 · 넣는 칸 없음", (_name, read) => {
+  ])("%s — 수도권 밖 9억 · 접경지역 4억 · 관심지역 4억 · 기준시가와 공시가격 · 다른 시·군·구", (_name, read) => {
     const text = read();
-    expect(text).toContain("2026년 1월 1일 이후 산 인구감소지역 집(수도권 밖 9억원, 수도권 접경지역 4억원 이하)");
-    expect(text).toContain("수도권 밖 인구감소관심지역 집(4억원 이하)도 신청하면 집 수에서 빠집니다.");
-    expect(text).toContain("금액은 살 때의 기준시가(집과 딸린 땅)와 과세기준일의 공시가격이 모두 그 이하여야 합니다.");
-    expect(text).toContain("광역시는 군만 되고, 먼저 가진 집과 다른 시·군·구여야 합니다. 이 계산기에는 아직 넣는 칸이 없습니다.");
+    for (const s of [`2026년 1월 1일 이후에 산 ${AMOUNTS[0]}`, AMOUNTS[1], "살 때의 기준시가(집과 딸린 땅)와 과세기준일의 공시가격이 모두 그 이하여야 합니다.", WHERE]) expect(text).toContain(s);
   });
 
-  it("블로그 줄은 1주택 공제가 아니라 세율을 정할 때의 집 수라고 먼저 밝힌다", () => {
+  it("넣는 칸이 없다고 세 곳 모두 밝힌다", () => {
+    expect(pageText()).toContain(`${WHERE} 이 계산기에는 아직 넣는 칸이 없습니다.`);
+    expect(noticeText("rate-apply-exclusion-applied")).toContain("이 계산기에 칸이 없는 집");
+    expect(GUIDE).toContain(`${WHERE} 이 계산기에는 아직 넣는 칸이 없습니다.`);
+  });
+
+  it("블로그 줄은 1주택 공제가 아니라 세율을 정할 때의 집 수라고 먼저 밝히고 금액은 화면과 같다", () => {
     expect(GUIDE).toContain("아직 넣는 칸이 없는 집(종합부동산세 세율을 정할 때의 집 수) — 2026년 1월 1일 이후 산");
+    for (const s of AMOUNTS) expect(GUIDE).toContain(s);
+    expect(GUIDE).toContain("금액은 살 때의 기준시가(집과 딸린 땅)와 과세기준일의 공시가격이 모두 그 이하여야 합니다.");
   });
 
   it("입력 칸은 4종 그대로", () => {
@@ -155,8 +190,8 @@ describe("세율용 집 수에서 빠지는 인구감소지역 집", () => {
 // 안내 글은 계산이 그 열쇠를 붙여야 보인다 — 손님이 하는 대로 눌러 실제로 뜨는지 본다
 describe("결과 안내가 장에서 실제로 뜬다", () => {
   it.each([
-    ["① 일시적2주택 (신규주택) 채수", "1세대1주택 5종 특례주택 자격 적용", "지방저가주택은 신청하지 않아도 되고"],
-    ["① 상속주택 채수 (세율 산정 제외)", "세율 특례 4종 (PDF #13) 신청 적용", "2026년 1월 1일 이후 산 인구감소지역 집"],
+    ["① 일시적2주택 (신규주택) 채수", "집이 더 있어도 1세대 1주택으로 셈했습니다", "지방저가주택은 신청하지 않아도 되고"],
+    ["① 상속주택 채수 (세율 산정 제외)", "세율을 정할 때 이 집들은 세지 않았습니다", "2026년 1월 1일 이후에 산 인구감소지역 집"],
   ])("%s 1채 → 「%s」", (field, title, body) => {
     render(<TestQueryProvider><PropertyPage /></TestQueryProvider>);
     fireEvent.change(screen.getByLabelText(/^공시가격 \(만원\)/), { target: { value: "150000" } });

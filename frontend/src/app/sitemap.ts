@@ -42,6 +42,7 @@ import { fetchNews } from "@/lib/server/news";
  *   /tools/acquisition-tax(생애최초 감면 나이를 재는 날 안내 글) = 2027-01-02 · 법 반영이 아니라 안내 글이라 law-changes.ts 의 고친 날(2027-01-01)보다 하루 뒤다.
  *   /tools(계산기 · 자료실 · 집값 찾기를 한 화면으로) = 2027-01-02.
  * 세션 606: /tools/property-tax(재산세에서 집 수에 안 넣는 인구감소지역 집의 산 날 안내 · 검색 설명) = 2027-01-03 · 법 반영이 아니라 안내 글이라 law-changes.ts 의 고친 날(2027-01-02)보다 하루 뒤다.
+ * 세션 607: /privacy(시행일이 되어 개정 예고 문단 삭제) = 2027-01-04.
  * /news 는 newsLastModified(), /blog 는 공개 글 중 가장 최근 발행일, /updates 는 updatesLastModified() 가 정한다(이 표에 없음).
  */
 const STATIC_PAGE_LASTMOD = {
@@ -58,7 +59,7 @@ const STATIC_PAGE_LASTMOD = {
   "/tools/area-converter": "2026-12-27",
   "/help": "2027-01-01",
   "/terms": "2026-12-27",
-  "/privacy": "2026-12-27",
+  "/privacy": "2027-01-04",
 } as const;
 
 /** /updates 를 못 읽었거나 공개 글이 0편일 때의 고정 날짜(세션 437 PR C 부터 같은 값 — 빌드 시각을 쓰지 않는다). */

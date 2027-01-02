@@ -951,6 +951,19 @@ describe("블로그 예시 숫자 (property-tax-guide.mdx 부부 반반 1주택 
     ]);
   });
 
+  // 금액이 맞아도 「적은 쪽」이 뒤집히면 결론이 거꾸로다 — 어느 쪽이 적은지까지 계산기 값으로 만들어 줄 전체로 맞댄다
+  it("예시 표 세 줄 — 「적은 쪽」도 계산기 값으로 정한 쪽과 같다", () => {
+    const won = (n: number) => n.toLocaleString("ko-KR");
+    const cell = ([, comprehensive, total]: Row) => `종부세 ${won(comprehensive)} · 합계 ${won(total)}`;
+    const rows = [12, 18, 30].map((eok) => {
+      const one = run(eok * 100_000_000, { isSpouseJointSingleHouse: true }), joint = run(eok * 100_000_000, split, 2);
+      const gap = one[2] - joint[2];
+      const less = gap === 0 ? "같음" : `${gap > 0 ? "각자 내기" : "한 사람이 내기"} ${won(Math.abs(gap))}`;
+      return `| ${eok}억 | ${cell(one)} | ${cell(joint)} | ${less} |`;
+    });
+    expect(readGuide().split(/\r?\n/).filter((line) => /^\| \d+억 \|/.test(line))).toEqual(rows);
+  });
+
   it("「집이 한 채일 때」 예시(18억 · 60세 · 보유 10년)의 금액 전부가 엔진 값과 같다", () => {
     expect(readGuide()).toContain("예시: 공시가격 18억원인 집 한 채를 60세인 분이 혼자 10년 가진 경우입니다.");
     const r = calculatePropertyTax(buildInput({ publishedPriceWon: 1_800_000_000, ageYears: 60, holdYears: 10 }));
@@ -1116,8 +1129,8 @@ describe("글의 법정 숫자 = 계산기가 쓰는 값 (property-tax-guide.mdx
   // 엔진에 없는 사실 — 줄을 글자 그대로 붙잡는다. 법이 바뀌어 글을 고치면 이 기대값도 원문을 보고 함께 고친다
   it("내는 때 · 신청 서식 번호 · 부부 특례에서 세금을 낼 사람", () => {
     expectLines([
-      "| 재산세 | 7월 16~31일과 9월 16~30일에 반씩 | 집을 가진 사람 모두 |",
-      "재산세가 20만원 이하면 7월에 한 번에 나올 수 있습니다. 법인은 대부분 금액과 상관없이 종부세를 냅니다.",
+      "| 재산세 | 7월과 9월에 반씩 | 집을 가진 사람 모두 |",
+      "재산세는 7월 16~31일과 9월 16~30일에 냅니다. 20만원 이하면 7월에 한 번에 나올 수 있습니다. 법인은 대부분 금액과 상관없이 종부세를 냅니다.",
       "- **낼 사람**: 2026년 종부세부터는 지분과 상관없이 부부가 합의해 정합니다. 그 전에는 지분이 큰 사람이었습니다.",
       "- **신청**: 처음에 9월 16~30일에 관할세무서에 신청합니다(별지 제30호 서식). 혼인관계증명서를 함께 냅니다.",
       "**신청**: 2026년까지는 다섯 가지 모두 9월 16~30일에 신청해야 합니다(별지 제24호 서식). 2027년 종합부동산세부터 지방저가주택은 신청하지 않아도 되고, 나머지는 그대로 신청합니다. 한 번 신청하고 바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.",

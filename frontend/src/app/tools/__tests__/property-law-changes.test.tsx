@@ -135,6 +135,12 @@ describe("5종 특례주택 신청 글", () => {
     expect(one).toContain("두 집 모두 조정대상지역이고 새집을 2026년 8월 4일 이후에 샀으면 2년 이하(8월 3일이나 조정대상지역 공고일까지 계약금을 냈으면 3년).");
   });
 
+  // 시행령 제4조의2제2항
+  it.each(screens)("%s — ② 상속은 5년 · 지분 40% · 지분 공시가격 6억원(수도권 밖 3억원)", (_name, read) => {
+    expect(row(read(), "② 상속받은 집", "③ 지방저가주택"))
+      .toContain("상속받은 지 5년 이하이거나, 내 지분이 40% 이하이거나, 내 지분의 공시가격이 6억원(수도권 밖 3억원) 이하");
+  });
+
   it.each(screens)("%s — ③ 지방저가주택은 4억원 이하 한 채 · 광역시는 군 · 세종은 읍·면만", (_name, read) => {
     const three = row(read(), "③ 지방저가주택", "④ 인구감소지역 집");
     expect(three).toContain("공시가격 4억원 이하 한 채.");
@@ -145,13 +151,18 @@ describe("5종 특례주택 신청 글", () => {
     const text = read();
     const decline = row(text, "④ 인구감소지역 집", "④ 인구감소관심지역 집");
     const watch = row(text, "④ 인구감소관심지역 집", "⑤ 준공 후 미분양 집");
-    expect(decline).toContain("기준시가가 산 날과 과세기준일 모두 9억원 이하(2025년 8월 13일 이전에 샀거나 수도권이면 4억원 이하)");
+    expect(decline).toContain("기준시가가 산 날과 과세기준일 모두 9억원 이하(2025년 8월 13일 이전에 샀거나 수도권이면 4억원 이하). 수도권은 접경지역, 광역시는 군만.");
     expect(watch).toMatch(/^수도권 밖\(광역시는 군만\)에서 2025년 11월 28일 이후에 산 집\(2029년 12월 31일까지\)\./);
     expect(watch).toContain("기준시가가 산 날과 과세기준일 모두 4억원 이하");
     for (const s of [decline, watch]) {
       expect(s).toContain("먼저 가진 집과 다른 시·군·구.");
       expect(s).not.toContain("6억");
     }
+  });
+
+  it.each(screens)("%s — ⑤ 미분양은 수도권 밖 85㎡ 이하 · 산 값 7억원(2026년 2월 26일 이전 6억원)", (_name, read) => {
+    expect(row(read(), "⑤ 준공 후 미분양 집", "분양한 회사"))
+      .toBe("2024년 1월 10일~2027년 12월 31일에 산 수도권 밖 전용 85㎡ 이하. 산 값 7억원 이하(2026년 2월 26일 이전에 샀으면 6억원 이하). ");
   });
 
   // 지방세법 시행령 §110의2①12호 — 계산기는 산 날을 묻지 않고 늘 뺀 것으로 셈해, 그 밖의 해에 산 집은 실제와 다르다
@@ -270,7 +281,7 @@ describe("법인·종단·부부 특례 글 — 화면과 블로그", () => {
 
   it("계산기 모음 글 — 1세대1주택은 가족의 집까지 보고, 법인 신고는 처음 한 번", () => {
     const text = readFileSync(resolve(process.cwd(), "src/content/blog/realestate-calculators.mdx"), "utf-8");
-    expect(text).toContain("본인이 한 채여도 배우자나 함께 사는 가족에게 집이 있으면 1세대1주택이 아닙니다. 그러면 12억원이 아니라 9억원을 공제합니다.");
+    expect(text).toContain("- **1세대1주택 자격** — 세대에서 한 사람만 집 한 채를 가져야 합니다. 배우자나 함께 사는 가족에게 집이 있으면 대개 12억원이 아니라 9억원을 공제합니다. 예외는 [보유세 계산법](/blog/property-tax-guide)에 있습니다.");
     expect(text).toContain("처음에 9월 16~30일에 별지 제28호 서식으로 신고하면 한 가지 세율 대신 개인과 같은 누진세율로 냅니다. 9억원 공제와 1.5배 상한도 받습니다. 바뀐 것이 없으면 다음 해부터는 안 해도 됩니다.");
     expect(text).not.toContain("매년 9.16");
     expect(text).not.toContain("거주(신청 시)");

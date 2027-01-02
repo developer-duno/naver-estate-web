@@ -898,7 +898,12 @@ describe("블로그 예시 숫자 (property-tax-tool-guide.mdx 손님 예 ①·�
   });
 });
 
-// 세션 569: property-tax-guide.mdx 「절감 효과 수치 예시」 — 옛 글은 재지 않고 「30억은 특례가 보통 유리」라 적어 거꾸로였다
+const readGuide = () => readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8");
+/** 글의 한 구간에 나온 「…원」 금액을 나온 차례대로 전부 뽑는다 (12억원처럼 단위가 낀 것은 안 뽑힌다) */
+const wonAmounts = (start: string, end: string) =>
+  (readGuide().split(start)[1].split(end)[0].match(/[\d,]+원/g) ?? []).map((v) => Number(v.replace(/[,원]/g, "")));
+
+// 세션 569: property-tax-guide.mdx 「어느 쪽이 적을까 (예시 셋)」 — 옛 글은 재지 않고 「30억은 특례가 보통 유리」라 적어 거꾸로였다
 describe("블로그 예시 숫자 (property-tax-guide.mdx 부부 반반 1주택 · 60세 · 보유 10년)", () => {
   type Row = [propertyTax: number, comprehensiveTax: number, grandTotal: number];
   const run = (price: number, over: Partial<PropertyTaxInput> = {}, people = 1): Row => {
@@ -925,23 +930,44 @@ describe("블로그 예시 숫자 (property-tax-guide.mdx 부부 반반 1주택 
 
   // 글 속 금액을 나온 순서대로 전부 뽑아 엔진 값과 맞댄다 — 글 숫자가 1원만 달라져도 떨어진다
   it("글의 금액 전부(차액 포함)가 엔진 값과 같다", () => {
-    const guide = readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8");
-    const section = guide.split("### 절감 효과 수치 예시")[1].split("## 법인 보유")[0];
-    const inGuide = (section.match(/[\d,]+원/g) ?? []).map((v) => Number(v.replace(/[,원]/g, "")));
-
-    const single = (price: number) => run(price);
+    // 이 표만 칸에 「원」이 없고 머리에 「(원)」이 있다 — 쉼표가 낀 숫자와 「종부세 0」을 뽑는다
+    const section = readGuide().split("### 어느 쪽이 적을까 (예시 셋)")[1].split("### 특례 신청하기")[0];
+    expect(section).toContain("| 공시가격 (원) | 한 사람이 내기 (원) | 각자 내기 (두 사람 합계, 원) | 적은 쪽 (차이, 원) |");
+    const inGuide = (section.match(/\d{1,3}(?:,\d{3})+|(?<=종부세 )0/g) ?? []).map((v) => Number(v.replaceAll(",", "")));
+    const one = (price: number, over: Partial<PropertyTaxInput> = {}) => run(price, { isSpouseJointSingleHouse: true, ...over });
     const joint = (price: number) => run(price, split, 2);
     const [p12, p18, p30, p40] = [1_200_000_000, 1_800_000_000, 3_000_000_000, 4_000_000_000];
-    const older = run(p30, { ageYears: 70, holdYears: 15, isSpouseJointSingleHouse: true });
     expect(inGuide).toEqual([
-      single(p12)[1], joint(p12)[1], run(p12, { isSpouseJointSingleHouse: true })[1], single(p12)[2],
-      single(p18)[1], single(p18)[2], joint(p18)[1], joint(p18)[2], single(p18)[2] - joint(p18)[2],
-      single(p30)[1], single(p30)[2], joint(p30)[1], joint(p30)[2], single(p30)[2] - joint(p30)[2],
-      single(p40)[2], joint(p40)[2], older[2], joint(p30)[2],
+      one(p12)[1], one(p12)[2], joint(p12)[1], joint(p12)[2],
+      one(p18)[1], one(p18)[2], joint(p18)[1], joint(p18)[2], one(p18)[2] - joint(p18)[2],
+      one(p30)[1], one(p30)[2], joint(p30)[1], joint(p30)[2], one(p30)[2] - joint(p30)[2],
+      one(p40)[2], joint(p40)[2], one(p30, { ageYears: 70, holdYears: 15 })[2], joint(p30)[2],
     ]);
   });
 
-  // 「합산배제 신청」 예시: 화면은 3주택을 고르면 1세대1주택 체크가 꺼진다 → 공제 9억 · 재산세 공정시장가액비율 60%
+  it("「집이 한 채일 때」 예시(18억 · 60세 · 보유 10년)의 금액 전부가 엔진 값과 같다", () => {
+    expect(readGuide()).toContain("예시: 공시가격 18억원인 집 한 채를 60세인 분이 혼자 10년 가진 경우입니다.");
+    const r = calculatePropertyTax(buildInput({ publishedPriceWon: 1_800_000_000, ageYears: 60, holdYears: 10 }));
+    expect(wonAmounts("예시: 공시가격 18억원인 집 한 채", "## 집이 두 채 이상일 때")).toEqual([
+      r.propertyTax, r.comprehensiveTax, r.ruralTax, r.grandTotal,
+    ]);
+  });
+
+  // 엔진 값 자체는 property-tax-cap.test.ts 「1주택 14억 → 18억 걸림」이 홈택스 대조 값으로 붙잡는다
+  it("「작년보다 갑자기 올랐을 때」 예시(14억 → 18억 · 45세 · 보유 3년)의 금액 전부가 엔진 값과 같다", () => {
+    expect(readGuide()).toContain("예시: 1세대1주택(45세·보유 3년), 공시가격이 작년 14억원에서 올해 18억원으로 오른 집입니다.");
+    const r = calculatePropertyTax(buildInput({
+      publishedPriceWon: 1_800_000_000, prevYearPublishedPriceWon: 1_400_000_000, ageYears: 45, holdYears: 3,
+    }));
+    const { prevPropertyTax, prevComprehensiveTax, capAmount } = r.comprehensiveCapBasis!;
+    expect(wonAmounts("예시: 1세대1주택(45세·보유 3년)", "알아 두실 점이 세 가지")).toEqual([
+      prevPropertyTax, prevComprehensiveTax, prevPropertyTax + prevComprehensiveTax, capAmount,
+      r.propertyTax, r.comprehensiveTax, r.comprehensiveTax + r.comprehensiveCapCut,
+      r.ruralTax, r.grandTotal, r.uncappedGrandTotal,
+    ]);
+  });
+
+  // 「임대로 등록한 집은 종부세에서 뺄 수 있습니다」 예시: 화면은 3주택을 고르면 1세대1주택 체크가 꺼진다 → 공제 9억 · 재산세 공정시장가액비율 60%
   it("3주택 · 합산배제 2채 → 2주택 이하 세율표 · 공제 9억 · 재산세 60%", () => {
     const r = calculatePropertyTax(buildInput({
       publishedPriceWon: 4_000_000_000, houses: 3, excludedHouses: 2, isSingleHouseEligible: false, ageYears: 0, holdYears: 0,

@@ -1,10 +1,10 @@
 import { formatKoreanDate } from "@/lib/law-change";
 
-/** 「바뀐 기록」 한 줄 — 그 계산기의 법 개정 반영과 계산 고침 이력 */
+/** 「바뀐 기록」 한 줄 — 그 계산기의 법 개정 반영, 계산 고침, 안내 고침 이력 */
 export interface ChangeLogEntry {
   /** 고쳐 올린 날 (YYYY-MM-DD) */
   date: string;
-  kind: "법 개정 반영" | "계산 고침";
+  kind: "법 개정 반영" | "계산 고침" | "안내 고침";
   text: string;
 }
 

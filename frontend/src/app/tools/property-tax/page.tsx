@@ -16,7 +16,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: "보유세 계산기 (재산세 + 종부세)",
   description:
-    "공시가격을 입력하면 지방세법 §111 + 종부세법 §8/§9 (국세청 PDF 16개 권위 출처) 기준 재산세·종합부동산세·농어촌특별세 합산 보유세를 즉시 계산합니다.",
+    "공시가격을 넣으면 재산세, 종합부동산세, 농어촌특별세를 더한 1년 보유세를 바로 계산합니다. 1세대1주택 12억원 공제, 나이와 보유 기간 공제, 부부 공동명의까지 넣어 볼 수 있습니다. 2026년 기준입니다.",
   alternates: { canonical: "/tools/property-tax" },
   openGraph: {
     url: "/tools/property-tax",

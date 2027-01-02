@@ -279,6 +279,16 @@ describe("법인·종단·부부 특례 글 — 화면과 블로그", () => {
     expect(rows.map((cells) => cells[1])).toEqual(["2채 이하는 기본세율, 3채 이상은 중과세율", ...Array(8).fill("집 수와 상관없이 기본세율")]);
   });
 
+  // 국토교통부 2026-11-20 결정(2027년 공동주택 현실화율 69.0% · 9억 미만 68.1 · 9~15억 69.2 · 15억 이상 75.3). 해마다 새로 정하니 바뀌면 세 곳을 함께 고친다
+  it("공시가격은 아파트 평균 시세의 69% — 계산기 화면 · 보유세 글 · 모음 글이 같은 말", () => {
+    const collection = readFileSync(resolve(process.cwd(), "src/content/blog/realestate-calculators.mdx"), "utf-8");
+    const page = pageText();
+    expect(page).toContain("아파트는 평균 시세의 69% 수준이며");
+    expect(collection).toContain("아파트는 평균 시세의 69% 수준입니다");
+    expect(FLAT_GUIDE).toContain("아파트는 평균 시세의 69%(집값에 따라 약 68~75%)라, 시세 15억원 아파트의 공시가격은 10억~11억원쯤입니다");
+    for (const text of [page, collection]) expect(text).not.toContain("70~80%");
+  });
+
   it("계산기 모음 글 — 1세대1주택은 가족의 집까지 보고, 법인 신고는 처음 한 번", () => {
     const text = readFileSync(resolve(process.cwd(), "src/content/blog/realestate-calculators.mdx"), "utf-8");
     expect(text).toContain("- **1세대1주택 자격** — 세대에서 한 사람만 집 한 채를 가져야 합니다. 배우자나 함께 사는 가족에게 집이 있으면 대개 12억원이 아니라 9억원을 공제합니다. 예외는 [보유세 계산법](/blog/property-tax-guide)에 있습니다.");

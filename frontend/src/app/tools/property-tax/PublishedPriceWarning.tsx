@@ -2,7 +2,7 @@
 export default function PublishedPriceWarning() {
   return (
     <div className="rounded-md bg-yellow-50 border border-yellow-200 px-3 py-2 mb-2 text-xs text-yellow-900">
-      ⚠️ <strong>시세가 아닌 공시가격</strong>입니다. 시세의 약 70~80% 수준이며{" "}
+      ⚠️ <strong>시세가 아닌 공시가격</strong>입니다. 아파트는 평균 시세의 69% 수준이며{" "}
       <a
         href="https://www.realtyprice.kr/"
         target="_blank"

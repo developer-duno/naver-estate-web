@@ -23,7 +23,7 @@ description: 세금 계산기(보유세·종부세·양도세) 값이 맞는지 
 | `srv.js` | 브라우저 하나를 띄우고 18731 포트에서 JS 본문을 받아 실행하는 조종 서버(`node srv.js - <저장 폴더/>` — 토큰은 서버가 만들어 `<저장 폴더>/token.txt` 에 적는다 · POST `/` + `X-Token` 머리만 받고 브라우저가 보낸 요청(`Origin` 머리)은 403) |
 | `guard.js` · `srv.test.cjs` | 요청 판정·토큰 정하기와 그 시험(`node --test .claude/skills/hometax-check/srv.test.cjs` · playwright 없이 돈다) |
 | `send.sh` | 파일 하나를 조종 서버로 보낸다(`sh send.sh <파일> <토큰 파일>` — 토큰 값은 명령줄에 안 두고 파일에서 읽어 `X-Token` 머리로) |
-| `nav.js` · `nav2.js` | 홈 → 종부세 간이세액계산 메뉴 → 「주택」 계산하기. 첫 로드에 「NO MENU」면 새로 열지 말고 `nav2.js` |
+| `nav.js` · `nav2.js` | 홈 → 종부세 간이세액계산 메뉴 → 「주택」 계산하기. 첫 로드에 「NO MENU」면 새로 열지 말고 `nav2.js` · 귀속 연도는 두 파일의 `YEAR`(지금 「2026년 귀속분」 — 새해에는 화면이 다음 해를 먼저 골라 둔다) · 답의 `year` 가 재려는 해인지 먼저 본다 |
 | `def.js` → `def2.js` → `def3.js` → `console-err.js` | 공용 함수 심기(칸 채우기 `H` · 한 사례 입력·등록·계산 `runCase` · 결과 창 읽기 `full` · 새 창 콘솔 오류만 기록) — **이 순서로 한 번씩** |
 | `yangdo-nav.js` | 양도세 화면을 열고 사례 함수 `yd` 를 심는다(아래 「양도소득세 대조」) |
 | `cases/*.js` | 사례 예시 — 종부세 3개(혼자 1주택 · 지분 50% 1주택 아님 · 부부공동명의 특례) + 양도세 `yangdo-2026.js`(셋을 한 번에) |

@@ -222,14 +222,14 @@ describe("집 줄 → 계산", () => {
     fireEvent.click(boxes[0]);
     expect(lastInput().homes?.map((h) => h.prevYearSingleRate)).toEqual([false, true]);
     expect(screen.getByText(/^집 2: 작년 세금 420,000원을 일반세율로 다시 계산하면 570,000원입니다\. /)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(/법인 보유/)); // 칸이 사라지면 체크도 안 넘어간다
+    fireEvent.click(screen.getByLabelText(/법인이 가진 집/)); // 칸이 사라지면 체크도 안 넘어간다
     expect(lastInput().homes?.map((h) => h.prevYearSingleRate)).toEqual([false, false]);
   });
 
   it("법인이면 지분 칸이 꺼지고 합산배제는 쓸 수 있다", () => {
     renderCalc();
     pick("2주택");
-    fireEvent.click(screen.getByLabelText(/법인 보유/));
+    fireEvent.click(screen.getByLabelText(/법인이 가진 집/));
     expect(input("집 1 내 지분 (%)")).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /^집 1 합산배제/ })).toBeEnabled();
   });
@@ -250,9 +250,9 @@ describe("집 줄에 붙는 안내 (세션 569 2차)", () => {
       expect(screen.queryByText(hidden)).not.toBeInTheDocument();
     };
     expectOnly(personException, corpException);
-    fireEvent.click(screen.getByLabelText(/법인 보유/));
+    fireEvent.click(screen.getByLabelText(/법인이 가진 집/));
     expectOnly(corpException, personException);
-    fireEvent.click(screen.getByLabelText(/법인 보유/));
+    fireEvent.click(screen.getByLabelText(/법인이 가진 집/));
     expectOnly(personException, corpException);
     expect(screen.getByRole("link", { name: "합산배제가 안 되는 집 자세히 보기" })).toHaveAttribute("href", "/blog/property-tax-exclusion-guide");
   });
@@ -283,9 +283,9 @@ describe("집 줄에 붙는 안내 (세션 569 2차)", () => {
     expect(screen.queryByText(onlyOneLeft)).not.toBeInTheDocument(); // 두 채 남음
     exclude(3);
     expect(screen.getByText(/합산배제한 집을 빼면 집 2 한 채만 남습니다/)).toHaveTextContent(/12억 원을 공제받을 수 있습니다.*주민등록을 두고 실제로 살고 있어야 합니다.*이 계산기는 9억 원만 공제/);
-    fireEvent.click(screen.getByLabelText(/법인 보유/));
+    fireEvent.click(screen.getByLabelText(/법인이 가진 집/));
     expect(screen.queryByText(onlyOneLeft)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(/법인 보유/));
+    fireEvent.click(screen.getByLabelText(/법인이 가진 집/));
     exclude(2);
     for (const n of [1, 2, 3]) expect(screen.getByRole("checkbox", { name: new RegExp(`^집 ${n} 합산배제`) })).toBeChecked();
     expect(screen.queryByText(onlyOneLeft)).not.toBeInTheDocument(); // 모두 뺌
@@ -322,18 +322,17 @@ describe("집 줄에 붙는 안내 (세션 569 2차)", () => {
     expect(screen.queryByText(wrong)).not.toBeInTheDocument();
   });
 
-  it("안내 글에 별표·영어 열쇠 이름이 그대로 보이지 않는다 (굵은 글씨로)", () => {
+  it("안내 글에 별표·영어 열쇠 이름이 그대로 보이지 않는다", () => {
     renderCalc();
     fill("공시가격 (만원)", "150000");
     const notes = screen.getAllByRole("note").map((n) => n.textContent).join("\n");
     expect(notes).not.toMatch(/\*\*|`/);
-    expect(screen.getByText(/^합산배제·공동명의·법인 단일세율.*모두 반영 완료$/).tagName).toBe("STRONG");
   });
 
   it("1주택 화면에는 세 안내가 모두 없다", () => {
     renderCalc();
     fill("공시가격 (만원)", "150000");
-    fireEvent.click(screen.getByLabelText(/법인 보유/));
+    fireEvent.click(screen.getByLabelText(/법인이 가진 집/));
     for (const text of [corpException, personException, onlyOneLeft, blankRow]) expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 });

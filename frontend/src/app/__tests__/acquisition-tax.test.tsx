@@ -20,7 +20,7 @@ afterEach(() => {
 /** 생애최초 묶음과 그 안의 라디오 셋 */
 const firstHomeGroup = () => screen.getByRole("group", { name: /생애최초 구입 감면/ });
 const firstHomeRadios = () => within(firstHomeGroup()).getAllByRole("radio");
-const FIRST_HOME_HELP = "본인과 배우자가 집을 가진 적이 없고, 본인이 살 집이나 오피스텔을 살 때 고르세요. 나이는 잔금일(먼저 등기하면 등기일) 기준이고, 2027년 1월 1일 이후 잔금분부터입니다.";
+const FIRST_HOME_HELP = "본인과 배우자가 집을 가진 적이 없고, 본인이 살 집이나 오피스텔을 살 때 고르세요. 2027년 1월 1일 이후 잔금분부터입니다. 이 계산기는 잔금일(먼저 등기하면 등기일)의 만 나이로 셈합니다. 법에는 나이를 재는 날이 따로 적혀 있지 않습니다.";
 
 describe("/tools/acquisition-tax 페이지", () => {
   it("Hero 제목과 면책 안내가 렌더된다", () => {

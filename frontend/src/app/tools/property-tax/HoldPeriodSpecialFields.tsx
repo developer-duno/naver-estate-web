@@ -16,9 +16,9 @@ const INPUT_CLASS =
   "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 min-h-11 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed";
 
 const MODE_OPTIONS: Array<{ value: HoldPeriodSpecialMode; label: string; hint: string }> = [
-  { value: "none", label: "신청 안 함", hint: "기본값 — 입력한 보유연수 그대로 사용" },
-  { value: "planned", label: "신청 예정", hint: "9.16~9.30 신청서 제출 예정 가정 — 결과 카드에 노란 경고 표시" },
-  { value: "applied", label: "이미 신청 완료", hint: "전년 신청 후 자동 유지 가정 (PDF #16) — 결과 카드에 파란 안내" },
+  { value: "none", label: "신청 안 함", hint: "넣으신 보유기간 그대로 계산합니다." },
+  { value: "planned", label: "신청 예정", hint: "9월 16~30일에 신청할 것으로 보고 계산합니다." },
+  { value: "applied", label: "이미 신청 완료", hint: "전에 신청한 것이 이어지는 것으로 보고 계산합니다." },
 ];
 
 export default function HoldPeriodSpecialFields(props: Props) {
@@ -35,7 +35,7 @@ export default function HoldPeriodSpecialFields(props: Props) {
     <div className="space-y-2 pt-2 border-t border-gray-200">
       <div>
         <span className={`text-sm font-medium ${disabled ? "text-gray-400" : "text-gray-700"}`}>
-          보유기간 계산 특례 (PDF #16 — 재개발·재건축 멸실 또는 배우자 상속)
+          보유기간을 더 길게 인정받는 집 (재개발·재건축으로 헐린 집 · 배우자에게 상속받은 집)
         </span>
         <div className="mt-2 flex flex-col sm:flex-row gap-2">
           {MODE_OPTIONS.map((opt) => (
@@ -59,7 +59,7 @@ export default function HoldPeriodSpecialFields(props: Props) {
       </div>
       {holdPeriodSpecialMode !== "none" && !disabled && (
         <label className="block">
-          <span className="text-xs text-gray-600">원래 주택 취득연도 (멸실 주택 또는 사망 배우자 취득일 기준)</span>
+          <span className="text-xs text-gray-600">원래 집을 산 해 (헐린 집이나 세상을 떠난 배우자가 산 해)</span>
           <input
             type="number"
             min={1900}
@@ -68,10 +68,10 @@ export default function HoldPeriodSpecialFields(props: Props) {
             onChange={(e) => onOriginalAcquisitionYearChange(Number(e.target.value) || 0)}
             placeholder={`예: ${currentYear - 15}`}
             className={INPUT_CLASS}
-            aria-label="원래 주택 취득연도"
+            aria-label="원래 집을 산 해"
           />
           <span className="text-xs text-gray-500 mt-1 block">
-            ※ 연도 단위 입력 → 보유연수 자동 재계산. 월/일 오차 ±1년 가능.
+            해만 넣으므로 보유기간이 1년까지 다를 수 있습니다.
           </span>
         </label>
       )}

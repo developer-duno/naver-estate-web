@@ -36,7 +36,7 @@ import {
  *   홈택스 대조 2026-12-19(1세대1주택): 작년 7억 → 630,000(상한 945,000) · 작년 8.5억 → 900,000(상한 1,350,000).
  * - 1세대1주택자는 작년 과세기준일의 나이·보유기간 → 1 씩 뺀다(시행령 §5②2호 「직전 연도 과세기준일 현재 연령 및 주택 보유기간」).
  *   홈택스 간이계산은 작년에도 올해 나이·보유기간을 써서, 올해 막 60세·5년 같은 경계를 넘은 집은 우리보다 종부세가 적게 나온다(2026-12-19 대조) → 법 글자대로 둔다.
- * - 특례주택 평균 공시가는 작년 값 칸이 없어 올해 값을 그대로 쓴다.
+ * - 특례주택 평균 공시가는 작년 값 칸이 없어 올해 값을 그대로 쓴다 — 화면에 그렇게 알린다(tax-burden-cap-special-houses-same-price).
  * - 집 여러 채는 종부세를 매기는 집(합산배제 아닌 집)끼리만 견준다(시행령 §5① 과세표준합산주택) — homesPrevYear 가 합산배제 집을 0 으로 비운다.
  * - 2025년과 2026년은 공제액·공정시장가액비율·세율이 같아 같은 상수를 쓴다. 법이 바뀌는 해엔 작년 상수를 따로 둘 것.
  */
@@ -252,14 +252,15 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
   // ===== 4단계: 1세대1주택 세액공제 (개인 1주택만, 법인 차단) =====
   // 대법원 2019두39796: 세액공제는 공제할 재산세액 차감 후 종부세액 기준 (이중공제 방지).
   // 세션 112 PDF #12: 5종 특례주택 자격 시 안분 산식 적용 — "산출세액 중 특례주택을 제외한 1주택이 차지하는 부분"
-  //   안분 비율 = 첫 집 내 몫 공시가격 / (첫 집 내 몫 + 나누는 특례주택 공시가격 합) — 법 §9⑦ 「공시가격 합계액」
+  //   안분 비율 = (합산 공시가격 − 나누는 특례주택) / 합산 공시가격 — 2026년 판 법 §9⑦·⑨ 「산출된 세액에서 … 산출세액(공시가격합계액으로 안분하여
+  //   계산한 금액)을 제외한 금액」. 합계액에는 나누지 않는 인구감소지역·준공후미분양도 들어간다
   //   어느 특례주택을 나누는지는 property-tax-homes.ts specialHousesStage 의 creditPublished
   let comprehensiveTaxCredit = 0;
   if (!isCorp && isSingleComprehensive) {
     const creditRate = totalCreditRate(input.ageYears, input.holdYears);
     // 5종 특례주택 안분 (B-5 우선 시 비활성 — special 이 없다)
     const proRationRatio = special
-      ? enteredStage.taxablePublished / (enteredStage.taxablePublished + special.creditPublished)
+      ? (effectivePublished - special.creditPublished) / effectivePublished
       : 1.0;
     const taxBaseForCredit = Math.floor(comprehensiveTaxAfterPropertyCredit * proRationRatio);
     comprehensiveTaxCredit = Math.floor(taxBaseForCredit * creditRate);
@@ -292,6 +293,7 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
   } else {
     capBasis = comprehensiveTaxBurdenCapBasis(input);
     notes.push(capBasis ? "tax-burden-cap-applied" : "tax-burden-cap-150");
+    if (capBasis && special && special.published > 0) notes.push("tax-burden-cap-special-houses-same-price");
   }
   const comprehensiveTax = capBasis
     ? Math.max(0, Math.min(uncappedComprehensiveTax, capBasis.capAmount - stage.taxablePropertyTax))

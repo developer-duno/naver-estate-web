@@ -57,32 +57,44 @@ describe("보유세 「바뀐 티」 띠", () => {
     if (small) expect(small.closest("details")).not.toHaveAttribute("open");
   });
 
-  it("바뀐 것 넷과 「계산은 그대로」 — 새 기한과 전 기한 · 신청 면제는 공시가격이 낮은 지방 집만 · 근거 네 조문", () => {
+  it("바뀐 것 넷과 계산 고침 · 「계산은 아직 2026년 법」 — 새 기한과 전 기한 · 신청 면제는 공시가격이 낮은 지방 집만 · 근거 네 조문", () => {
     render(<TestQueryProvider><PropertyPage /></TestQueryProvider>);
     const band = screen.getByText(BIG).closest('[role="note"]')!;
     const points = [...band.querySelectorAll("li")].map((li) => li.textContent ?? "");
-    expect(points).toHaveLength(5);
+    expect(points).toHaveLength(6);
     expect(points[0]).toMatch(/인구감소지역.*2029년 12월 31일까지 사면.*전에는 2026년 12월 31일까지/);
     expect(points[1]).toMatch(/수도권 밖 준공 후 미분양.*2027년 12월 31일까지 사면.*전에는 2026년 12월 31일까지/);
     expect(points[2]).toMatch(/공시가격 4억원 이하 지방 저가주택 한 채는 2027년 종합부동산세부터 따로 신청하지 않아도/);
     expect(points[2]).toContain("광역시의 구, 세종시의 동, 수도권 대부분은 지방 저가주택이 아닙니다");
     expect(points[3]).toMatch(/재산세 특례세율은 2029년까지/);
-    expect(points[4]).toBe("바뀐 것은 안내 글이고, 세금 계산은 2026년 기준 그대로입니다.");
+    expect(points[4]).toMatch(/함께 가진 집의 공시가격과 재산세를 셈에 넣도록 계산도 바로잡았습니다.*「바뀐 기록」/);
+    expect(points[5]).toBe("새해 법은 안내 글에 반영했고, 세금 계산은 아직 2026년 법 기준입니다.");
+    expect(band).not.toHaveTextContent(/계산은[^.]*그대로/);
     expect(points.filter((p) => p.includes("신청하지 않아도"))).toHaveLength(1);
     expect(band).toHaveTextContent("계산기 고친 날 2027년 1월 2일");
     for (const law of ["제71조의2", "제98조의9", "종합부동산세법 제8조", "지방세법 제111조의2"]) expect(band).toHaveTextContent(law);
   });
 
-  it("「바뀐 기록」 둘이 장에 이어져 있고 글의 바뀐 기록과 같은 날", () => {
+  it("「바뀐 기록」 셋이 장에 이어져 있고 글의 바뀐 기록과 같은 날", () => {
     expect(property.changes).toBe(changeLog);
-    expect(changeLog).toHaveLength(2);
-    expect(changeLog[0].text).toMatch(/인구감소지역 집은 2029년 12월 31일까지.*미분양 집은 2027년 12월 31일까지.*특례세율은 2029년까지/);
-    expect(changeLog[0].text).toContain("안내 글만 바뀌었고 계산은 그대로입니다.");
-    expect(changeLog[0].text).toContain("공시가격 4억원 이하 지방 저가주택 한 채는 2027년 종합부동산세부터");
-    expect(changeLog[1].text).toContain("인구감소관심지역");
-    expect(changeLog[1].text).toContain("2026년 1월 1일 이후 산 인구감소지역 집");
+    expect(changeLog.map((c) => c.kind)).toEqual(["계산 고침", "법 개정 반영", "법 개정 반영"]);
+    expect(changeLog[1].text).toMatch(/인구감소지역 집은 2029년 12월 31일까지.*미분양 집은 2027년 12월 31일까지.*특례세율은 2029년까지/);
+    expect(changeLog[1].text).toContain("세금 계산은 아직 2026년 법 기준입니다.");
+    expect(changeLog[1].text).toContain("공시가격 4억원 이하 지방 저가주택 한 채는 2027년 종합부동산세부터");
+    expect(changeLog[2].text).toContain("인구감소관심지역");
+    expect(changeLog[2].text).toContain("2026년 1월 1일 이후 산 인구감소지역 집");
     expect(GUIDE).toContain("1세대1주택 재산세 특례세율은 지방세법이 따로 바뀌어 2029년까지 이어집니다.");
     expect(GUIDE).toContain(`바뀐 기록 · ${formatKoreanDate(propertyTax2027.appliedDate)}: 인구감소지역 집(2029년 12월 31일까지)과 준공 후 미분양 집(2027년 12월 31일까지)`);
+  });
+
+  // 세션 604(B143) — 세금이 잘못 나왔던 것을 숨기지 않는다
+  it("「계산 고침」이 화면 「바뀐 기록」 맨 위에 보이고, 실제보다 적게 나왔다고 말한다 · 글에도 같은 뜻", () => {
+    render(<TestQueryProvider><PropertyPage /></TestQueryProvider>);
+    const first = screen.getByRole("heading", { name: "바뀐 기록" }).nextElementSibling!.querySelector("li")!;
+    expect(first).toHaveTextContent(/^2027년 1월 2일 · 계산 고침 — 집 한 채에 이사·상속 등으로 다른 집을 함께 가진 경우/);
+    expect(first).toHaveTextContent("대부분은 실제보다 적게 나왔고");
+    expect(first).toHaveTextContent("함께 가진 집을 넣지 않은 계산은 그대로입니다.");
+    expect(GUIDE.replaceAll("\n", " ")).toContain("전에는 빠져 있어 세금이 실제와 다르게 나왔습니다. 대부분은 적게");
   });
 
   it("계산 기준 첫 줄 — 특례세율은 2029년까지 정해졌고 2027년 비율만 미정", () => {

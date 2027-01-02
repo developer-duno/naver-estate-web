@@ -78,6 +78,13 @@ it("돈이 걸린 조건 — 미분양 집 산 값 · 안 팔면 다시 내는 �
   expect(outside).toContain("팔지 않으면 줄여 준 세금에 이자를 붙여 다시 냅니다.");
 });
 
+it("60% 안내와 재산세를 빼는 안내는 쉬운 말이고, 화면에 없는 안내를 가리키지 않는다", () => {
+  for (const key of ["fair-market-ratio-60", "comprehensive-property-tax-credit"] as const) {
+    const { title, body } = NOTICE_MESSAGES[key];
+    expect(title + body).not.toMatch(/안내 참조|본 계산기|산출세액|분자|분모|공정시장가액비율|§/);
+  }
+});
+
 it("같은 세대 안내가 가리키는 칸이 실제로 있다", () => {
   renderPage();
   fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));

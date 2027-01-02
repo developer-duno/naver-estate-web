@@ -104,6 +104,8 @@ export default function PropertyTaxResultCard({ result, ownershipPercent, coOwne
         .filter((k) => (specialHouses[k]?.count ?? 0) > 0)
     : [];
   const showSpecialHouses = specialEntries.length > 0 && result.notes.includes("special-houses-applied");
+  // 5종 특례주택을 셈에 넣었으면 재산세를 원래 집과 함께 가진 집으로 나눠 적는다 — 세율 이름표는 원래 집의 것이다 (세션 604)
+  const specialHousesPropertyTax = result.specialHousesPropertyTax;
 
   const copyTotalLabel = showOwnership ? `내가 내는 돈(지분 ${ownershipPercent}%)` : sharedHomes ? "내가 내는 돈(집마다 내 지분만큼)" : totalLabel;
   const copyHomes = homes
@@ -146,7 +148,7 @@ export default function PropertyTaxResultCard({ result, ownershipPercent, coOwne
                 );
               })}
               {result.notes.includes("special-houses-credit-prorated") && (
-                <div className="pl-2 text-blue-700">└ 나이·보유기간 세액공제는 원래 집 몫에만 적용</div>
+                <div className="pl-2 text-blue-700">└ 나이·보유기간 세액공제는 일시적2주택·상속·지방저가 집의 몫을 빼고 적용</div>
               )}
             </>
           )}
@@ -160,11 +162,18 @@ export default function PropertyTaxResultCard({ result, ownershipPercent, coOwne
                 <td className="py-1.5 text-gray-600">
                   {homes
                     ? `재산세 (${homes.length}채를 따로 계산해 더함)`
-                    : formatPropertyRateLabel(result.appliedRate.property, "property", result.appliedRate.propertyFairMarketRatio)}
+                    : `${specialHousesPropertyTax === undefined ? "" : "원래 집 "}${formatPropertyRateLabel(result.appliedRate.property, "property", result.appliedRate.propertyFairMarketRatio)}`}
                   {showOwnership && ` · 내 지분 ${ownershipPercent}%`}
                 </td>
-                <td className="py-1.5 text-right whitespace-nowrap">{result.propertyTax.toLocaleString()}원</td>
+                <td className="py-1.5 text-right whitespace-nowrap">{(result.propertyTax - (specialHousesPropertyTax ?? 0)).toLocaleString()}원</td>
               </tr>
+              {/* 공시가격을 안 넣어 0 이면 줄을 그리지 않는다 — 안내가 빠졌다고 말한다 */}
+              {!!specialHousesPropertyTax && (
+                <tr>
+                  <td className="py-1.5 text-gray-600">함께 가진 집의 재산세</td>
+                  <td className="py-1.5 text-right whitespace-nowrap">{specialHousesPropertyTax.toLocaleString()}원</td>
+                </tr>
+              )}
               {homes?.map((h, i) => (
                 <tr key={i} className="text-xs text-gray-500">
                   <td className="py-1 pl-2">└ {homeLabel(h, i)}</td>

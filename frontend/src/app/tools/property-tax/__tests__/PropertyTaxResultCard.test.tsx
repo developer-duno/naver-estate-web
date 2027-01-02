@@ -337,12 +337,12 @@ describe("5종 특례주택 (PDF #12, 세션 112) — ResultCard 표시 행", ()
     expect(screen.getByText(/② 상속주택: 1채 × 평균 공시가 30,000만원 = 합계 30,000만원/)).toBeInTheDocument();
   });
 
-  it("special-houses-credit-prorated note 시 「원래 집 몫에만」 안내 행 표시", () => {
+  it("special-houses-credit-prorated note 시 세액공제에서 빠지는 몫 안내 행 표시", () => {
     render(<PropertyTaxResultCard
       result={buildTestResult({ notes: ["disclaimer", "special-houses-applied", "special-houses-credit-prorated"] })}
       specialHouses={{ inherited: { count: 1, publishedAverage: 50_000 } }}
     />);
-    expect(screen.getByText("└ 나이·보유기간 세액공제는 원래 집 몫에만 적용")).toBeInTheDocument();
+    expect(screen.getByText("└ 나이·보유기간 세액공제는 일시적2주택·상속·지방저가 집의 몫을 빼고 적용")).toBeInTheDocument();
   });
 
   it("specialHouses 미입력 (회귀 보존) → 5종 표시 행 미렌더", () => {

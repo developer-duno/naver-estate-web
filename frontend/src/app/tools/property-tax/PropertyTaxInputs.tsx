@@ -42,6 +42,7 @@ interface Props {
   onIsSpouseJointSingleHouseChange: (v: boolean) => void;
   onCorporationGeneralRateCategoryChange: (v: CorporationGeneralRateCategory | "") => void;
   onSpecialHouseEntryChange: (key: keyof SpecialHousesInput, field: "count" | "publishedAverage", value: number) => void;
+  onInheritedWithin5YearsChange: (v: boolean) => void;
   onRateApplyEntryChange: (key: keyof SpecialHousesRateApplyInput, count: number) => void;
   onIsReligiousSpecialChange: (v: boolean) => void;
   onHoldPeriodSpecialModeChange: (v: HoldPeriodSpecialMode) => void;
@@ -66,7 +67,7 @@ export default function PropertyTaxInputs(props: Props) {
     onPrevYearPublishedManwonChange, onPrevYearPropertyTaxManwonChange,
     onPrevYearSingleRateChange, onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
-    onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
+    onSpecialHouseEntryChange, onInheritedWithin5YearsChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
     onHoldPeriodSpecialModeChange, onOriginalAcquisitionYearChange,
   } = props;
 
@@ -152,6 +153,7 @@ export default function PropertyTaxInputs(props: Props) {
         onIsSpouseJointSingleHouseChange={onIsSpouseJointSingleHouseChange}
         onCorporationGeneralRateCategoryChange={onCorporationGeneralRateCategoryChange}
         onSpecialHouseEntryChange={onSpecialHouseEntryChange}
+        onInheritedWithin5YearsChange={onInheritedWithin5YearsChange}
         onRateApplyEntryChange={onRateApplyEntryChange}
         onIsReligiousSpecialChange={onIsReligiousSpecialChange}
         onHoldPeriodSpecialModeChange={onHoldPeriodSpecialModeChange}

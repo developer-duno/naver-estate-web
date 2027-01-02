@@ -1,7 +1,7 @@
 /**
  * 보유세 — 1세대1주택 5종 특례주택 (PDF #12) 단위 테스트.
  * 권위 출처: PDF #12 페이지 1~4 본문 직접 인용 + PDF #2 페이지 4 산식 박제.
- * 안분 산식: 세액공제 = compTaxAfterPropertyCredit × (1주택 / (1주택 + 나누는 특례주택)) × 공제율 (한도 80%).
+ * 안분 산식: 세액공제 = compTaxAfterPropertyCredit × ((합산 공시가격 − 나누는 특례주택) / 합산 공시가격) × 공제율 (한도 80%) — 종부세법 §9⑦ 2026년 판.
  *
  * 세션 604 (B143): SH-1~6·12~15 · B23-1 은 틀린 값을 정답으로 굳히고 있어 절대값으로 바꿨다. 조문 셋이 모두 빠져 있었다.
  *   ① 종부세법 §8① 「납세의무자별로 주택의 공시가격을 합산」 — 빼 주는 것은 §8②(합산배제)뿐이라 특례주택의 공시가격도 더한다
@@ -103,8 +103,8 @@ describe("calculatePropertyTax — 5종 특례주택 (PDF #12)", () => {
     expect(amounts(r)).toEqual([3_300_000, 570_000, 846_412, 1_194_870, 298_718, 3_658_461]);
   });
 
-  // #SH-6: 5종 동시 보유 — 안분 분모는 대체취득·상속·지방 저가만
-  it("#SH-6 5종 동시 보유 (총 5채, 합계 15억 · 나누는 것은 10억) — 안분 비율 20/30", () => {
+  // #SH-6: 5종 동시 보유 — 몫을 빼는 것은 대체취득·상속·지방 저가, 분모는 합산한 집 전부
+  it("#SH-6 5종 동시 보유 (총 5채, 합계 15억 · 몫을 빼는 것은 10억) — 안분 비율 25/35", () => {
     const r = calculatePropertyTax(buildInput({
       publishedPriceWon: 2_000_000_000,
       ageYears: 65, holdYears: 10,
@@ -116,11 +116,12 @@ describe("calculatePropertyTax — 5종 특례주택 (PDF #12)", () => {
         postCompletionUnsold: { count: 1, publishedAverage: 30_000 },  // 3억
       },
     }));
-    // 안분 비율 = 20억 / (20억 + 3억 + 5억 + 2억) — 옛 20/35 는 인구감소지역·준공후미분양까지 나눈 값(2026년 판 §9⑦ 과 다름)
+    // 안분 비율 = (35억 − 10억) / 35억 — §9⑦ 「공시가격합계액으로 안분하여 계산한 금액을 제외한 금액」. 합계액은 합산한 집 전부다
+    // 옛 20/35 는 인구감소지역·준공후미분양의 몫까지 뺀 값, 옛 20/30 은 그 둘을 합계액에서도 빠뜨린 값
     expect(r.notes).toContain("special-houses-applied");
     expect(r.notes).toContain("special-houses-credit-prorated");
     expect(r.comprehensiveTaxBase).toBe(1_380_000_000); // (20억 + 15억 − 12억) × 60%
-    expect(amounts(r)).toEqual([5_580_000, 1_410_000, 2_378_501, 4_462_032, 5_099_467, 11_699_360]);
+    expect(amounts(r)).toEqual([5_580_000, 1_410_000, 2_378_501, 4_780_749, 4_780_750, 11_316_900]);
   });
 
   // #SH-7: specialHouses 입력했지만 houses=2 → normalize 0 강제 (회귀)
@@ -246,13 +247,14 @@ describe("calculatePropertyTax — 5종 특례주택 (PDF #12)", () => {
     const r = calculatePropertyTax(buildInput({
       publishedPriceWon: 1_500_000_000,
       ageYears: 65, holdYears: 10,
-      specialHouses: { ruralLowPrice: { count: 3, publishedAverage: 10_000 } }, // 3채 × 1억 = 3억
+      // 옛 시험은 지방 저가 3채였다 — 법은 「1주택」(종부세법 시행령 §4의2③)이라 채수 제한이 없는 상속으로 바꿨다
+      specialHouses: { inherited: { count: 3, publishedAverage: 10_000 } }, // 3채 × 1억 = 3억
     }));
     expect(r.notes).toContain("special-houses-applied");
     expect(r.notes).toContain("special-houses-credit-prorated");
     // 옛 단언 「1채 × 3억과 같다」도 §113② 때문에 깨진다(1억 3채 6만 × 3 ≠ 3억 1채 27만)
     expect(r.comprehensiveTaxBase).toBe(360_000_000); // (15억 + 3억 − 12억) × 60%
-    expect(amounts(r)).toEqual([3_150_000, 180_000, 737_560, 689_756, 492_684, 3_741_220]);
+    expect(amounts(r)).toEqual([2_250_000, 180_000, 551_612, 798_226, 570_162, 2_934_194]);
   });
 });
 

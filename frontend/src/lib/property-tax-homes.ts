@@ -132,7 +132,7 @@ export const INHERITED_WITHIN_5_YEARS_DEFAULT = true;
 export interface SpecialHousesStage {
   published: number;            // 공시가격 합 — 법 §8① 「공시가격을 합산」에 들어간다(빼 주는 것은 §8② 합산배제뿐)
   propertyTax: number;          // 재산세 합
-  creditPublished: number;      // 세액공제를 나눌 때 분모에 더할 공시가격 합
+  creditPublished: number;      // 세액공제에서 몫을 빼는 집(대체취득·상속·지방 저가)의 공시가격 합
   priceMissing: boolean;        // 채수만 있고 공시가격이 0 인 종류가 있음
   keepsSingleProperty: boolean; // 첫 집이 재산세 1주택 특례(43~45% · 특례세율)를 그대로 받는지
 }

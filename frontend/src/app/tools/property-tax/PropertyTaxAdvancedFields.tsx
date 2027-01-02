@@ -3,6 +3,7 @@
 import type { CorporationGeneralRateCategory, SpecialHousesInput, SpecialHousesRateApplyInput, HoldPeriodSpecialMode, PropertyTaxInput } from "@/lib/property-tax-types";
 import RateApplyExclusionFields from "./RateApplyExclusionFields";
 import HoldPeriodSpecialFields from "./HoldPeriodSpecialFields";
+import { INHERITED_WITHIN_5_YEARS_DEFAULT } from "@/lib/property-tax-homes";
 import { applyOnce, SPECIAL_HOUSE_APPLY, SPECIAL_HOUSE_CONDITIONS, SPECIAL_HOUSE_DECREE_NOTE } from "./shared-texts";
 
 export type CoOwnerType = NonNullable<PropertyTaxInput["coOwnerType"]>;
@@ -40,6 +41,7 @@ interface Props {
   onIsSpouseJointSingleHouseChange: (v: boolean) => void;
   onCorporationGeneralRateCategoryChange: (v: CorporationGeneralRateCategory | "") => void;
   onSpecialHouseEntryChange: (key: keyof SpecialHousesInput, field: "count" | "publishedAverage", value: number) => void;
+  onInheritedWithin5YearsChange: (v: boolean) => void;
   onRateApplyEntryChange: (key: keyof SpecialHousesRateApplyInput, count: number) => void;
   onIsReligiousSpecialChange: (v: boolean) => void;
   onHoldPeriodSpecialModeChange: (v: HoldPeriodSpecialMode) => void;
@@ -47,12 +49,14 @@ interface Props {
 }
 
 // 5종 줄 이름 — 조건 글은 shared-texts.ts(결과 안내와 함께 쓴다)
-const SPECIAL_HOUSE_OPTIONS: Array<{ key: keyof SpecialHousesInput; label: string }> = [
-  { key: "temporary2", label: "① 일시적2주택 (신규주택)" },
-  { key: "inherited", label: "② 상속주택" },
-  { key: "ruralLowPrice", label: "③ 지방저가주택" },
-  { key: "populationDecline", label: "④ 인구감소지역주택" },
-  { key: "postCompletionUnsold", label: "⑤ 준공후미분양주택" },
+// max = 고를 수 있는 채수. 법이 한 채라고 적은 종류만 1 (종부세법 시행령 §4의2① 「다른 1주택」·③ 「1주택」 · 조특법 §71의2② 「1채」),
+// 상속(같은 조 ②)과 준공후미분양(조특법 §98의9②)은 법에 채수가 없어 칸의 한도 3
+const SPECIAL_HOUSE_OPTIONS: Array<{ key: keyof SpecialHousesInput; label: string; max: 1 | 3 }> = [
+  { key: "temporary2", label: "① 일시적2주택 (신규주택)", max: 1 },
+  { key: "inherited", label: "② 상속주택", max: 3 },
+  { key: "ruralLowPrice", label: "③ 지방저가주택", max: 1 },
+  { key: "populationDecline", label: "④ 인구감소지역주택", max: 1 },
+  { key: "postCompletionUnsold", label: "⑤ 준공후미분양주택", max: 3 },
 ];
 
 // PDF #14 페이지 2 표 직접 박제 — 9 카테고리 라벨 (UI 표시 + Notice 본문 동일)
@@ -79,7 +83,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
     holdPeriodSpecialMode, originalAcquisitionYear,
     onOwnershipPercentChange, onCoOwnerTypeChange, onIsCorporationChange,
     onIsSpouseJointSingleHouseChange, onCorporationGeneralRateCategoryChange,
-    onSpecialHouseEntryChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
+    onSpecialHouseEntryChange, onInheritedWithin5YearsChange, onRateApplyEntryChange, onIsReligiousSpecialChange,
     onHoldPeriodSpecialModeChange, onOriginalAcquisitionYearChange,
   } = props;
 
@@ -228,7 +232,8 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             <p className="mt-2 text-gray-600">{SPECIAL_HOUSE_DECREE_NOTE}</p>
           </details>
           <p className="mt-2 mb-1 text-xs text-gray-500">
-            몇 채인지 고르고 한 채의 평균 공시가격을 넣으면 합계를 계산해 드립니다.
+            몇 채인지 고르고 한 채의 공시가격을 넣으세요. 2채 이상이면 평균 공시가격으로 셈해서, 집마다 값이 다르면 재산세가 조금 달라질 수 있습니다.
+            집의 일부만 가졌으면 내 몫의 금액을 넣으세요. 이때는 그 집의 재산세가 실제보다 적게 나올 수 있습니다.
           </p>
           <div className="mt-2 space-y-3">
             {SPECIAL_HOUSE_OPTIONS.map((opt) => {
@@ -239,7 +244,10 @@ export default function PropertyTaxAdvancedFields(props: Props) {
               return (
                 <div key={opt.key} className="space-y-1">
                   <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-2 items-center">
-                    <span className="text-sm text-gray-700">{opt.label}</span>
+                    <span className="text-sm text-gray-700">
+                      {opt.label}
+                      {opt.max === 1 && <span className="block text-xs text-gray-500">한 채만 됩니다</span>}
+                    </span>
                     <select
                       aria-label={`${opt.label} 채수`}
                       value={count}
@@ -247,7 +255,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
                       disabled={specialHousesDisabled}
                       className={INPUT_CLASS}
                     >
-                      {[0, 1, 2, 3].map((n) => (
+                      {[0, 1, 2, 3].filter((n) => n <= opt.max).map((n) => (
                         <option key={n} value={n}>{n}채</option>
                       ))}
                     </select>
@@ -268,6 +276,23 @@ export default function PropertyTaxAdvancedFields(props: Props) {
                     <p className="text-xs text-blue-700 sm:pl-2">
                       자동 합산: {count}채 × {publishedAverage.toLocaleString()}만원 = <strong>{autoTotal.toLocaleString()}만원</strong>
                     </p>
+                  )}
+                  {opt.key === "inherited" && count > 0 && (
+                    <label className="flex items-start gap-2 min-h-11 sm:pl-2">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={specialHouses.inherited?.within5Years ?? INHERITED_WITHIN_5_YEARS_DEFAULT}
+                        onChange={(e) => onInheritedWithin5YearsChange(e.target.checked)}
+                        disabled={specialHousesDisabled}
+                      />
+                      <span className="text-sm text-gray-700">
+                        상속받은 지 5년이 안 됨
+                        <span className="block text-xs text-gray-500">
+                          5년이 지났으면 체크를 빼 주세요. 재산세를 매길 때 집 수에 들어가서 원래 집의 재산세가 늘어납니다.
+                        </span>
+                      </span>
+                    </label>
                   )}
                 </div>
               );

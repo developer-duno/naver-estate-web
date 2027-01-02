@@ -128,8 +128,8 @@ test("B-3 공동명의 (1세대1주택 + 50%) → ownership-applied + 함께 가
   await page.getByText(/해당하면 펼쳐서 입력.*합산배제.*공동명의.*법인/).click();
   // ownership 50% 입력
   await page.getByLabel(/공동명의 본인 지분/).fill("50");
-  // Notices 라벨 (고유 단어 "공동명의 본인 지분 반영")
-  await expect(page.getByText(/공동명의 본인 지분 반영/)).toBeVisible();
+  // Notices 라벨 (제목 "공동명의는 내 지분만큼만 셈합니다")
+  await expect(page.getByText("공동명의는 내 지분만큼만 셈합니다", { exact: true })).toBeVisible();
   // 함께 가진 사람 칸 — 처음 값 같은 세대 → 같은 세대 안내
   await expect(page.getByRole("group", { name: "함께 가진 사람" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "같은 세대(배우자 등)" })).toBeChecked();
@@ -224,7 +224,7 @@ test("PDF #15 향교·종교단체 — 체크박스 ON 시 안내 4 카드 노�
   // 안내 4 카드 모두 노출 확증
   await expect(page.getByText("✓ 향교·종교단체 — 재산세 면세 (지특법 §50)", { exact: true })).toBeVisible();
   await expect(page.getByText("✓ 향교·종교단체 — 종부세 납세자 변경 (조특법 §104조의13)", { exact: true })).toBeVisible();
-  await expect(page.getByText("⚠ 향교·종교단체 — 9월 신고 의무", { exact: true })).toBeVisible();
+  await expect(page.getByText("⚠ 향교·종교단체 — 9월에 신고해야 적용", { exact: true })).toBeVisible();
   await expect(page.getByText("⚠ 향교·종교단체 — 연대납세 한도", { exact: true })).toBeVisible();
   // 체크 OFF 토글 시 4 카드 소거 확증
   await page.getByLabel(/향교·종교단체 직접 사용/).uncheck();

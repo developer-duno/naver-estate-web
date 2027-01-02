@@ -55,8 +55,8 @@ describe("만드는 쪽 말이 화면에 없다", () => {
 
 describe("긴 안내 둘은 조건이 접혀 있다", () => {
   it.each<[PropertyTaxNoticeKey, [string, number][]]>([
-    ["special-houses-applied", [["조건 보기", 6]]],
-    ["rate-apply-exclusion-applied", [["조건 보기", 4], ["이 계산기에 칸이 없는 집", 0]]],
+    ["special-houses-applied", [["조건 보기 (5종)", 6]]],
+    ["rate-apply-exclusion-applied", [["조건 보기 (4종)", 4], ["이 계산기에 칸이 없는 집", 0]]],
   ])("%s", (key, folds) => {
     const note = noticeOf(key);
     const found = [...note.querySelectorAll("details")];
@@ -69,7 +69,29 @@ describe("긴 안내 둘은 조건이 접혀 있다", () => {
   });
 });
 
+// 조세특례제한법 시행령 §98조의8 · 종합부동산세법 §17⑤ 2호
+it("돈이 걸린 조건 — 미분양 집 산 값 · 안 팔면 다시 내는 세금은 접지 않아도 보인다", () => {
+  const note = noticeOf("special-houses-applied");
+  const unsold = [...note.querySelectorAll("li")].find((li) => li.textContent?.includes("미분양"))!;
+  expect(unsold).toHaveTextContent(/산 값[^.]*7억원/);
+  const outside = [...note.children].filter((el) => el.tagName !== "DETAILS").map((el) => el.textContent).join("\n");
+  expect(outside).toContain("팔지 않으면 줄여 준 세금에 이자를 붙여 다시 냅니다.");
+});
+
+it("같은 세대 안내가 가리키는 칸이 실제로 있다", () => {
+  renderPage();
+  fireEvent.click(screen.getByLabelText(/^1세대1주택자 \(공제 12억/));
+  expect(screen.getByLabelText(/부부 공동명의 1주택자 특례 신청/)).toBeInTheDocument();
+  expect(NOTICE_MESSAGES["co-owner-same-household-9e"].body).toContain("위 입력 칸의 「부부 공동명의 1주택자 특례 신청」");
+});
+
 describe("사용법 글이 화면의 칸 이름을 그대로 부른다", () => {
+  it("취득세 사용법 — 나이를 재는 날", () => {
+    const guide = readFileSync(resolve(process.cwd(), "src/content/blog/acquisition-tax-tool-guide.mdx"), "utf-8");
+    expect(guide).toContain("잔금일(먼저 등기하면 등기일)의 만 나이로 셈합니다");
+    expect(guide).toContain("법에는 나이를 재는 날이 따로 적혀 있지 않습니다");
+  });
+
   it("원래 집을 산 해 · 법인이 가진 집", () => {
     const guide = readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-tool-guide.mdx"), "utf-8");
     renderPage();

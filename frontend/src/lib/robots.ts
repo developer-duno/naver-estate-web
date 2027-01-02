@@ -56,6 +56,13 @@ export const AI_TRAINING_BOTS = [
 export const SEO_TOOL_BOTS = ["AhrefsBot", "SERankingBacklinksBot", "MJ12bot", "serpstatbot"];
 
 /**
+ * 첫 화면만 막는 AI 검색 봇(👤 2027-01-02 「첫 화면만 못 보게」 · 세션 605) — 첫 화면을 되풀이해 불러 하루 7만 → 반나절 49만 번으로 늘었다.
+ * 단지·지역·글은 그대로 읽게 둔다. https://crawler.exa.ai/ — robots.txt 를 따르고 이름은 ExaSearchBot(손님 요청용 ExaUser 는 이름이 달라 안 걸린다).
+ * 안내문에 `$`(주소 끝) 꼴을 읽는지는 적혀 있지 않다 → 하루 뒤 재서 안 줄면 사이트 전체로 바꾼다.
+ */
+export const HOME_LOOP_BOTS = ["ExaSearchBot"];
+
+/**
  * `Allow: /` 줄은 두지 않는다(세션 488) — 막지 않은 경로는 원래 허용이라 없어도 같고, 구글·네이버는 순서와 무관하게
  * 더 구체적인 경로를 따른다(네이버 안내 예시 `Disallow: /` 뒤 `Allow: /$` 가 그 방식). 다만 위에서부터 처음 맞는 줄을
  * 따르는 해석기(파이썬 표준 urllib.robotparser 등)는 맨 앞 `Allow: /` 에서 멈춰 학습 봇의 /complex/·/admin 까지 허용으로 읽었다.
@@ -66,6 +73,7 @@ export default function robots(): MetadataRoute.Robots {
       { userAgent: "*", disallow: COMMON_DISALLOW },
       { userAgent: AI_TRAINING_BOTS, disallow: [...COMMON_DISALLOW, "/complex/", "/region/"] },
       { userAgent: SEO_TOOL_BOTS, disallow: "/" },
+      { userAgent: HOME_LOOP_BOTS, disallow: [...COMMON_DISALLOW, "/$"] },
     ],
     sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/sitemaps/complexes.xml`, `${SITE_URL}/sitemaps/regions.xml`],
     host: SITE_URL,

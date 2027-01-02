@@ -1,6 +1,7 @@
 "use client";
 
 import type { SpecialHousesRateApplyInput } from "@/lib/property-tax-types";
+import { applyOnce, RATE_APPLY_CONDITIONS, RATE_APPLY_NO_FIELD } from "./shared-texts";
 
 interface Props {
   isCorporation: boolean;
@@ -8,16 +9,12 @@ interface Props {
   onRateApplyEntryChange: (key: keyof SpecialHousesRateApplyInput, count: number) => void;
 }
 
-// PDF #13 페이지 1·2 본문 박제 — 4종 카테고리 라벨 + 자격 요건 (UI 안내)
-const RATE_APPLY_OPTIONS: Array<{
-  key: keyof SpecialHousesRateApplyInput;
-  label: string;
-  qualification: string;
-}> = [
-  { key: "inheritedRA", label: "① 상속주택", qualification: "상속개시일 ≤5년 (5년 초과 시 지분율 ≤40% or 지분 공시가 ≤6억(수도권 밖 3억) 포함)" },
-  { key: "unauthorizedLand", label: "② 무허가주택의 부속토지", qualification: "허가·신고 없는 무허가주택의 부속토지 (건축법 등 관계 법령 미준수)" },
-  { key: "smallNewHouse", label: "③ 소형 신축주택", qualification: "2024.1.10~2027.12.31 취득 + 전용 ≤60㎡ + 6억 이하(수도권 밖 3억) + 같은 기간 준공 + 아파트 제외(도시형 생활주택인 아파트는 포함) + 양도자 사업주체/시공자 + 첫 매매계약 + 미입주" },
-  { key: "postCompletionUnsoldRA", label: "④ 준공 후 미분양주택", qualification: "2024.1.10~2027.12.31 취득 + ≤85㎡ + 7억 이하(2026.2.26 이전 취득은 6억) + 수도권 밖 + 양도자 사업주체/시공자 + 첫 매매계약 + 시·군·구청장 확인" },
+// 4종 줄 이름 — 조건 글은 shared-texts.ts(결과 안내와 함께 쓴다)
+const RATE_APPLY_OPTIONS: Array<{ key: keyof SpecialHousesRateApplyInput; label: string }> = [
+  { key: "inheritedRA", label: "① 상속주택" },
+  { key: "unauthorizedLand", label: "② 무허가주택의 부속토지" },
+  { key: "smallNewHouse", label: "③ 소형 신축주택" },
+  { key: "postCompletionUnsoldRA", label: "④ 준공 후 미분양주택" },
 ];
 
 const INPUT_CLASS =
@@ -30,23 +27,21 @@ export default function RateApplyExclusionFields({ isCorporation, specialHousesR
   return (
     <fieldset disabled={disabled} className={disabled ? "opacity-50" : ""}>
       <legend className="text-sm font-medium text-gray-700">
-        세율 적용 시 주택 수 산정 제외 4종 (PDF #13 — 3주택+ → 기본세율 다운판정)
+        세율을 정할 때 집 수에서 빼는 집 4종 (3주택 이상일 때 도움이 됩니다)
       </legend>
       <p className="mt-1 mb-2 text-xs text-gray-500">
         {disabled
-          ? "법인은 본 특례 신청 자격 없음 (PDF 본문 거주자 전제 — 자동 비활성화)"
-          : "4종 중 본인 케이스만 채수 입력 (모르면 0채). 신청 시 세율 산정 주택 수에서 제외 → 3주택 이상이라도 제외 후 2주택 이하면 중과세율(BRACKETS_3) 대신 기본세율(BRACKETS_2) 적용. 매년 9.16~9.30 신청 (별지 제27호 서식). 자격 본인 책임. PDF #12 (1세대1주택 5종)와 양립 가능 (상속주택 양쪽 입력 가능)."}
+          ? "법인을 켜면 이 계산기는 이 네 가지 집을 셈에 넣지 않습니다."
+          : `해당하는 집이 몇 채인지 고르고, 모르면 0채로 두세요. 이 집들을 빼고 2채 이하가 되면 중과세율 대신 기본세율로 계산합니다. ${applyOnce("27")} 상속주택은 위의 5종과 여기에 모두 넣을 수 있습니다. 자격은 직접 확인하셔야 합니다.`}
       </p>
       <details className="rounded border border-gray-200 px-2 py-1.5 text-xs bg-white">
-        <summary className="cursor-pointer text-gray-700">4종 자격 안내 펼치기 (PDF #13 본문)</summary>
+        <summary className="cursor-pointer text-gray-700">어떤 집이 해당하나요? (4종)</summary>
         <ul className="mt-2 space-y-1 text-gray-600 list-disc pl-4">
-          {RATE_APPLY_OPTIONS.map((opt) => (
-            <li key={opt.key}><strong>{opt.label}</strong>: {opt.qualification}</li>
+          {RATE_APPLY_CONDITIONS.map((c) => (
+            <li key={c.label}><strong>{c.label}</strong>: {c.text}</li>
           ))}
         </ul>
-        <p className="mt-2 text-gray-600">
-          2026년 1월 1일 이후 산 인구감소지역 집(수도권 밖 9억원, 수도권 접경지역 4억원 이하)과 수도권 밖 인구감소관심지역 집(4억원 이하)도 신청하면 집 수에서 빠집니다. 금액은 살 때의 기준시가(집과 딸린 땅)와 과세기준일의 공시가격이 모두 그 이하여야 합니다. 광역시는 군만 되고, 먼저 가진 집과 다른 시·군·구여야 합니다. 이 계산기에는 아직 넣는 칸이 없습니다.
-        </p>
+        <p className="mt-2 text-gray-600">{RATE_APPLY_NO_FIELD} 이 계산기에는 아직 넣는 칸이 없습니다.</p>
       </details>
       <div className="mt-3 space-y-3">
         {RATE_APPLY_OPTIONS.map((opt) => {

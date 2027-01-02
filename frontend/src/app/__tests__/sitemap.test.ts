@@ -114,6 +114,7 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       // 세션 603 — 취득세 장은 「바뀐 기록」의 가장 새 날짜보다 이르면 안 된다(법을 반영하고 날짜를 안 올리는 것을 막는다)
       const newestChange = changeLog.map((c) => c.date).sort().at(-1)!;
       expect(byPath.get("/tools/acquisition-tax")!).toBeGreaterThanOrEqual(new Date(newestChange).getTime());
+      expect(byPath.get("/tools/acquisition-tax")).toBe(new Date("2027-01-02").getTime()); // 세션 604: 나이를 재는 날 안내 글
       // 세션 583 — 평 변환 장(평을 같은 값으로 세는 화면 이름) 2026-12-27
       expect(byPath.get("/tools/area-converter")).toBe(new Date("2026-12-27").getTime());
       // 세션 582 — 양도세 장(2027년 시행 소득세법 반영) 2026-12-27

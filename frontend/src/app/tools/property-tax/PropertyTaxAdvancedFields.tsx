@@ -3,6 +3,7 @@
 import type { CorporationGeneralRateCategory, SpecialHousesInput, SpecialHousesRateApplyInput, HoldPeriodSpecialMode, PropertyTaxInput } from "@/lib/property-tax-types";
 import RateApplyExclusionFields from "./RateApplyExclusionFields";
 import HoldPeriodSpecialFields from "./HoldPeriodSpecialFields";
+import { applyOnce, SPECIAL_HOUSE_APPLY, SPECIAL_HOUSE_CONDITIONS, SPECIAL_HOUSE_DECREE_NOTE } from "./shared-texts";
 
 export type CoOwnerType = NonNullable<PropertyTaxInput["coOwnerType"]>;
 
@@ -45,17 +46,13 @@ interface Props {
   onOriginalAcquisitionYearChange: (v: number) => void;
 }
 
-// PDF #12 페이지 1·2 본문 박제 — 5종 카테고리 라벨 + 자격 요건 (UI 안내)
-const SPECIAL_HOUSE_OPTIONS: Array<{
-  key: keyof SpecialHousesInput;
-  label: string;
-  qualification: string;
-}> = [
-  { key: "temporary2", label: "① 일시적2주택 (신규주택)", qualification: "신규주택 취득일 ≤3년 (종전·신규 모두 조정대상지역이면 ≤2년)" },
-  { key: "inherited", label: "② 상속주택", qualification: "상속개시일 ≤5년 (5년 초과 시 지분 ≤40% or 지분 공시가 ≤6억(수도권 밖 3억) 포함)" },
-  { key: "ruralLowPrice", label: "③ 지방저가주택", qualification: "공시가 ≤4억 한 채 + 수도권 밖(광역시는 군, 세종은 읍·면만) (수도권은 가평·연천·강화·옹진만)" },
-  { key: "populationDecline", label: "④ 인구감소지역주택", qualification: "기준시가(집+딸린 토지, 취득일과 과세기준일 모두) ≤9억(2025.8.13 이전 취득·수도권은 ≤4억) + 인구감소지역(수도권은 접경지역, 광역시는 군만) + 2024.1.4~2029.12.31 취득(2027.1.1 시행 개정으로 3년 연장) + 기존 1주택과 다른 시·군·구. 수도권 밖 인구감소관심지역(광역시는 군만, 2025.11.28 이후 취득)은 ≤4억" },
-  { key: "postCompletionUnsold", label: "⑤ 준공후미분양주택", qualification: "전용 ≤85㎡ + 취득가 ≤7억(2026.2.26 이전 취득은 ≤6억) + 수도권 밖 + 2024.1.10~2027.12.31 취득(2027.1.1 시행 개정으로 1년 연장) + 양도자 사업주체/시공자 + 시·군·구청장 확인" },
+// 5종 줄 이름 — 조건 글은 shared-texts.ts(결과 안내와 함께 쓴다)
+const SPECIAL_HOUSE_OPTIONS: Array<{ key: keyof SpecialHousesInput; label: string }> = [
+  { key: "temporary2", label: "① 일시적2주택 (신규주택)" },
+  { key: "inherited", label: "② 상속주택" },
+  { key: "ruralLowPrice", label: "③ 지방저가주택" },
+  { key: "populationDecline", label: "④ 인구감소지역주택" },
+  { key: "postCompletionUnsold", label: "⑤ 준공후미분양주택" },
 ];
 
 // PDF #14 페이지 2 표 직접 박제 — 9 카테고리 라벨 (UI 표시 + Notice 본문 동일)
@@ -110,13 +107,13 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             onChange={(e) => onIsCorporationChange(e.target.checked)}
           />
           <span className="text-sm text-gray-700">
-            법인 보유 (단일세율 2.7% / 5.0%, 1주택 공제·세액공제 자동 차단)
+            법인이 가진 집 (단일세율 2.7%·5.0% · 1주택 공제와 세액공제 없음)
           </span>
         </label>
 
         <div>
           <label htmlFor="corporationGeneralRateCategoryAdv" className="block text-sm font-medium text-gray-700 mb-1.5">
-            법인 9종 일반 누진세율 특례 (선택, PDF #14)
+            일반 누진세율로 신고한 법인 (해당할 때만)
           </label>
           <select
             id="corporationGeneralRateCategoryAdv"
@@ -132,8 +129,8 @@ export default function PropertyTaxAdvancedFields(props: Props) {
           </select>
           <p className="mt-1 text-xs text-gray-500">
             {!isCorporation
-              ? "법인 토글 ON 시 활성화 (개인은 해당 없음)"
-              : "신청 시 단일세율 → 일반 누진세율 + 공제 9억 + 세부담 상한 150% 적용. 매년 9.16~9.30 별지 제28호 서식 신고. ①번은 다주택 시 중과세율, ②~⑨번은 항상 기본세율 일률. 자격 확인 본인 책임."}
+              ? "위의 「법인이 가진 집」을 켜면 고를 수 있습니다."
+              : `단일세율 대신 일반 누진세율로 계산하고 9억원 공제와 세부담 상한 150%를 적용합니다. ①은 3주택 이상이면 중과세율, ②~⑨는 집 수와 상관없이 기본세율입니다. ${applyOnce("28", "신고")} 자격은 직접 확인하셔야 합니다.`}
           </p>
         </div>
 
@@ -159,10 +156,10 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             />
             <p className="mt-1 text-xs text-gray-500">
               {advancedDisabled
-                ? "법인은 지분 개념 없음 (자동 비활성화)"
+                ? "법인은 지분을 넣지 않습니다."
                 : isSpouseJointSingleHouse
-                  ? "부부 공동명의 1주택자 특례 적용 중 — 1인 합산 납세이므로 지분 % 무효 (자동 비활성화)"
-                  : "종부세법 §9 (인별 과세) — 입력한 공시가격(호 전체)에 본인 지분 %를 곱해 종부세를 계산하고, 재산세도 내 지분만큼만 보여 드립니다."}
+                  ? "부부 공동명의 1주택자 특례는 한 사람이 모두 가진 것으로 보고 계산하므로 지분을 넣지 않습니다."
+                  : "종부세는 사람마다 따로 매깁니다(종합부동산세법 §8①). 넣으신 공시가격(집 전체)에 내 지분을 곱해 종부세를 계산하고, 재산세도 내 지분만큼만 보여 드립니다."}
             </p>
           </div>
         )}
@@ -203,8 +200,8 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             부부 공동명의 1주택자 특례 신청 (1인 합산 12억 공제 + 세액공제 최대 80%)
             <span className="block text-xs text-gray-500 mt-0.5">
               {spouseJointDisabled
-                ? "1주택 + 1세대1주택자 자격 충족 시만 활성화 (법인 제외)"
-                : "신청 시 1인 합산 납세, 매년 9.16~9.30 신청 (별지 제30호 서식). 자격 요건 (다른 세대원 무주택 + 배우자 다른 주택 무) 본인 책임."}
+                ? "1주택이고 1세대 1주택자일 때 켤 수 있습니다(법인 제외)."
+                : `한 사람이 모두 가진 것으로 보고 계산합니다. ${applyOnce("30")} 세대의 다른 사람에게 집이 없고 배우자에게 다른 집이 없어야 합니다.`}
             </span>
           </span>
         </label>
@@ -212,25 +209,26 @@ export default function PropertyTaxAdvancedFields(props: Props) {
         {/* 1세대1주택 5종 특례주택 (PDF #12, 세션 112) — 1주택 자격 + 비법인 시만 활성 */}
         <fieldset disabled={specialHousesDisabled} className={specialHousesDisabled ? "opacity-50" : ""}>
           <legend className="text-sm font-medium text-gray-700">
-            1세대1주택 5종 특례주택 (PDF #12 — 1주택 + 특례주택 = 1주택 자격 인정)
+            집 한 채와 함께 가져도 1세대 1주택으로 보는 집 5종
           </legend>
           <p className="mt-1 mb-2 text-xs text-gray-500">
             {sameHouseholdShared
               ? "같은 세대가 함께 가진 집은 이 특례 대상이 아닙니다"
               : specialHousesDisabled
-                ? "1주택 + 1세대1주택자 자격 충족 + 비법인 시만 활성화 (PDF #12 거주자 1주택 전제)"
-                : "5종 중 본인 케이스 1~2개만 입력 가능 (모르면 비움 → 미적용). 신청 시 12억 공제 + 세액공제 최대 80% (안분). 2026년까지는 다섯 가지 모두 9월 16~30일에 신청해야 합니다. 2027년 종합부동산세부터 지방저가주택은 신청하지 않아도 되고, 나머지는 그대로 신청합니다. 신청서는 별지 제24호 서식. 자격 본인 책임."}
+                ? "1주택이고 1세대 1주택자일 때 넣을 수 있습니다(법인 제외)."
+                : `해당하는 집만 넣고, 모르면 비워 두세요. 12억원 공제와 세액공제(최대 80%)를 적용합니다. ${SPECIAL_HOUSE_APPLY} 자격은 직접 확인하셔야 합니다.`}
           </p>
           <details className="rounded border border-gray-200 px-2 py-1.5 text-xs bg-white">
-            <summary className="cursor-pointer text-gray-700">5종 자격 안내 펼치기 (PDF #12 본문)</summary>
+            <summary className="cursor-pointer text-gray-700">어떤 집이 해당하나요? (5종)</summary>
             <ul className="mt-2 space-y-1 text-gray-600 list-disc pl-4">
-              {SPECIAL_HOUSE_OPTIONS.map((opt) => (
-                <li key={opt.key}><strong>{opt.label}</strong>: {opt.qualification}</li>
+              {SPECIAL_HOUSE_CONDITIONS.map((c) => (
+                <li key={c.label}><strong>{c.label}</strong>: {c.text}</li>
               ))}
             </ul>
+            <p className="mt-2 text-gray-600">{SPECIAL_HOUSE_DECREE_NOTE}</p>
           </details>
           <p className="mt-2 mb-1 text-xs text-gray-500">
-            세션 113 자동화: 카테고리당 <strong>1주택당 평균 공시가</strong>만 입력하시면 채수 × 평균 = 합계가 자동 계산됩니다 (홈택스·부동산계산기.com 답습).
+            몇 채인지 고르고 한 채의 평균 공시가격을 넣으면 합계를 계산해 드립니다.
           </p>
           <div className="mt-2 space-y-3">
             {SPECIAL_HOUSE_OPTIONS.map((opt) => {
@@ -295,7 +293,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
           <span className="text-sm text-gray-700">
             향교·종교단체 직접 사용
             <span className="block text-xs text-gray-500 mt-0.5">
-              지특법 §50 (재산세 면세) + 조특법 §104조의13 (종부세 납세자 변경) 안내 4 카드 표시. 산식 결과는 변경되지 않습니다 (수익사업·직접사용 판정은 세무 영역).
+              켜면 재산세 면제와 종부세를 내는 사람에 대한 안내가 나옵니다. 계산 결과는 바뀌지 않습니다.
             </span>
           </span>
         </label>

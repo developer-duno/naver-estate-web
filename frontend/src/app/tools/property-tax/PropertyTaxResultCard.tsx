@@ -146,7 +146,7 @@ export default function PropertyTaxResultCard({ result, ownershipPercent, coOwne
                 );
               })}
               {result.notes.includes("special-houses-credit-prorated") && (
-                <div className="pl-2 text-blue-700">└ 안분 비율 적용 (산출세액 × 1주택 비율 × 공제율)</div>
+                <div className="pl-2 text-blue-700">└ 나이·보유기간 세액공제는 원래 집 몫에만 적용</div>
               )}
             </>
           )}

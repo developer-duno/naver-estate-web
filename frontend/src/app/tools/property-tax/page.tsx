@@ -8,6 +8,7 @@ import { todayKST } from "@/lib/broker/deadlines";
 import { lawChangePhase } from "@/lib/law-change";
 import { howItWorks } from "./how-it-works";
 import { propertyTax2027 } from "./law-changes";
+import { DISCLAIMER_TEXT } from "./shared-texts";
 
 // 개정 알림 띠는 날짜가 지나면 줄고 내려간다 — 한 시간마다 다시 그린다
 export const revalidate = 3600;
@@ -36,21 +37,20 @@ export default function PropertyTaxToolPage() {
           보유세 계산기 (재산세 + 종부세)
         </h1>
         <p className="text-sm sm:text-base text-gray-600 mb-4 leading-relaxed">
-          지방세법 §111 + 종부세법 §8/§9 + 시행령 기준
-          <br className="hidden sm:inline" /> 1년 보유세를 즉시 계산합니다.
+          집 한 채부터 여러 채까지, 1년에 내는 재산세와 종합부동산세를 계산합니다.
         </p>
         <LawChangeNote change={propertyTax2027} phase={lawPhase} />
         <div className="mt-4 p-3 sm:p-4 bg-amber-50 border border-amber-200 rounded-lg text-left text-xs sm:text-sm text-amber-900">
-          <strong>적용범위:</strong> 1세대1주택·일반·다주택(2/3주택+) 모두 지원. 국세청 PDF 16개 출처 — 산식 추정 0건 박제.
+          <strong>적용범위:</strong> 1세대 1주택, 일반 1주택, 2주택, 3주택 이상을 모두 계산합니다. 국세청 안내 자료 16개와 법 조문을 보고 만들었습니다.
         </div>
         <div className="mt-2 p-3 sm:p-4 bg-blue-50 border border-blue-200 rounded-lg text-left text-xs sm:text-sm text-blue-900">
           <strong>납부 일정:</strong> 재산세 7월 16~31일·9월 16~30일 분납 (50:50). 종합부동산세 12월 1~15일.
         </div>
         <PropertyTax2027Note />
         <div className="mt-2 p-3 sm:p-4 bg-gray-50 border border-gray-200 rounded-lg text-left text-xs sm:text-sm text-gray-600">
-          <strong>면책:</strong> 표준 계산 참고치입니다. <strong>공동명의·합산배제·법인 단일세율·부부 공동명의 1주택자 특례 + 1세대1주택 재산세 공정시장가액비율 차등(§109) + 종부세 공제할 재산세액(시행령 §4의3) 모두 반영 완료 — 산식 추정 0건 박제</strong>. 향교/종교는 산식 영향 없는 신고 절차 특례라 별도 처리 불필요. 정확한 세액은 세무사 상담 권장.
+          <strong>참고용 계산입니다.</strong> {DISCLAIMER_TEXT}
           <br />
-          <span className="text-gray-500">※ 공제할 재산세액 = 종부세 산출세액에서 재산세 중복 부과분 차감 (이중과세 방지, 시행령 §4의3). 계산은 종합부동산세법 시행규칙 별지 제35호서식 방식 — 실제 재산세 × (공제 뒤 금액 × 종부세 공정시장가액비율 60% × 재산세 공정시장가액비율 × 0.4%) ÷ (표준세율로 계산한 재산세). 1세대1주택 세액공제는 차감 후 종부세액 기준.</span>
+          <span className="text-gray-500">※ 같은 집에 재산세와 종부세가 겹쳐 매겨진 몫은 종부세에서 뺍니다(종합부동산세법 시행령 §4의3). 빼는 금액은 「실제로 낸 재산세 × (공제하고 남은 금액 × 종부세 공정시장가액비율 60% × 재산세 공정시장가액비율 × 0.4%) ÷ (표준세율로 계산한 재산세)」입니다(시행규칙 별지 제35호서식). 1세대 1주택 세액공제는 이 금액을 뺀 뒤의 종부세에 적용합니다.</span>
         </div>
       </section>
 

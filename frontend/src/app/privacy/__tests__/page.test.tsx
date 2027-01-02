@@ -2,7 +2,7 @@
  * /privacy 개인정보 처리방침 시험 (세션 439 보강)
  * 이 시험이 지키는 것: 시행일 · 보호책임자 이메일 · 국외 이전 표의 받는 자 6곳과 줄마다의 시기·근거 ·
  * 화면 오류 자동 수집 고지 · 기존 결제·외부 대조 문단이 남아 있는지 ·
- * 10절 중개 실무 체크 목록 · 방문 통계(동의하신 분만) 글과 개정 예고(세션 584) · 개정 이력 첫 줄(세션 513 PR 2b) · 계약 체크 목록(세입자·집주인, 세션 514).
+ * 10절 중개 실무 체크 목록 · 방문 통계(동의하신 분만) 글(세션 584) · 개정 예고 문단 없음(시행일 지남 · 세션 607) · 개정 이력 첫 줄(세션 513 PR 2b) · 계약 체크 목록(세입자·집주인, 세션 514).
  * 시행일 글자는 화면의 「시행일:」 줄에서 읽는다 — 메인이 합치는 날에 page.tsx 의 날짜 세 곳을 고쳐도 시험은 그대로 돈다.
  * 실행: npx vitest run src/app/privacy/__tests__/page.test.tsx
  */
@@ -19,14 +19,10 @@ describe("/privacy 개인정보 처리방침", () => {
     return text;
   };
 
-  it("맨 위 시행일과 개정 예고의 날짜가 같다 · 예고는 그 전에 모으지 않는다고 적는다(세션 584)", () => {
+  it("맨 위 시행일 2027년 1월 4일 · 시행일이 되어 개정 예고 문단은 없음(세션 607)", () => {
     render(<PrivacyPage />);
-    const date = screen.getByText(/^시행일: /).textContent!.replace("시행일: ", "");
-    expect(date).toMatch(/^\d{4}년 \d{1,2}월 \d{1,2}일$/);
-    const notice = screen.getByText(/^개정 예고: /);
-    expect(notice).toHaveTextContent(`${date}부터 적용됩니다`);
-    expect(notice).toHaveTextContent("그 전에는 방문 통계를 모으지 않으며");
-    expect(notice).toHaveTextContent("그 전까지는 2026년 12월 27일 방침이 적용");
+    expect(screen.getByText(/^시행일: /)).toHaveTextContent("시행일: 2027년 1월 4일");
+    expect(screen.queryByText(/개정 예고/)).not.toBeInTheDocument();
   });
 
   it("방문 통계 — 모으는 것·보관·철회·삭제·쿠키를 각 절에 적는다(세션 584)", () => {

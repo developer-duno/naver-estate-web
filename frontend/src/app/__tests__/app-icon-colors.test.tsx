@@ -88,6 +88,10 @@ describe("공유 그림 — 이름 옆에 앱 아이콘과 같은 그림(세션 
 });
 
 describe("manifest", () => {
+  it("아이콘을 누르면 계산기 모음이 열리고, 먼저 둔 아이콘과 같은 앱으로 남는다(id)", () => {
+    expect(manifest()).toMatchObject({ id: "/", start_url: "/tools" });
+  });
+
   it("theme_color = #0b1f3a · background_color 는 흰색 그대로", () => {
     const m = manifest();
     expect(m.theme_color).toBe("#0b1f3a");

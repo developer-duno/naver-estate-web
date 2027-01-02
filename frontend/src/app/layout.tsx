@@ -7,6 +7,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import Providers from "@/components/Providers";
+import InstallBar from "@/components/install/InstallBar";
+import { INSTALL_CAPTURE_SCRIPT } from "@/components/install/install-path";
 import OpinionButton from "@/components/opinion/OpinionButton";
 import VisitStats from "@/components/visit-stats/VisitStats";
 import { WebSiteJsonLd } from "@/components/StructuredData";
@@ -100,6 +102,8 @@ export default function RootLayout({
         className="antialiased bg-gray-50 min-h-screen"
         suppressHydrationWarning
       >
+        {/* 설치 신호는 React 보다 먼저 올 수 있어 첫 HTML 에서 받는다 */}
+        <script>{INSTALL_CAPTURE_SCRIPT}</script>
         <WebSiteJsonLd
           name="그집얼마"
           url={SITE_URL}
@@ -120,6 +124,7 @@ export default function RootLayout({
           </ErrorBoundary>
           <Footer />
           <OpinionButton />
+          <InstallBar />
           {/* 쪽지는 "의견 보내기" 버튼(bottom 16px + 높이 44px) 위 8px 에 뜬다 — 겹침 방지(세션 433). */}
           <Toaster
             position="bottom-right"

@@ -6,7 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "그집얼마",
     description:
       "전국 아파트의 실거래가 범위·공시가격·관리비·동네 통계를 누구나 무료로. 세금·중개수수료 계산기와 계약 체크 목록까지.",
-    start_url: "/",
+    // id 는 크롬이 지금까지 스스로 셈하던 값("/")과 같다 — 먼저 둔 아이콘도 같은 앱으로 남고 여는 화면만 계산기 모음으로 바뀐다(세션 604)
+    id: "/",
+    start_url: "/tools",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#0b1f3a",

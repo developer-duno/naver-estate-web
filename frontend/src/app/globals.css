@@ -90,6 +90,17 @@ body:has([data-visit-strip]) [data-floating-bar].bg-white { max-height: calc(100
   body:has([data-visit-strip]) [data-site-header="closed"] { z-index: 39; }
 }
 
+/* 「두기」 띠(components/install/InstallBar.tsx)가 떠 있는 동안 바닥글·의견 단추·새 판 알림·쪽지를 띠 높이만큼 올린다.
+   방문 통계 띠나 비교 막대(bg-white)가 뜨면 띠가 비키고, 높이가 0 으로 재어져 나머지도 제자리로 간다.
+   자료실 수첩의 아래 막대(sticky)는 늘 떠 있는 것이라 띠 바로 위에 붙인다 */
+html:has([data-install-bar]) { scroll-padding-bottom: var(--install-bar-h, 0px); }
+body:has([data-install-bar]):not(:has([data-visit-strip])) { padding-bottom: var(--install-bar-h, 0px); }
+body:has([data-install-bar]):not(:has([data-visit-strip])) :is([data-testid="opinion-button"], [data-version-notice], [data-sonner-toaster]) {
+  translate: 0 calc(-1 * var(--install-bar-h, 0px));
+}
+body:has([data-install-bar]) [data-floating-bar].sticky { bottom: var(--install-bar-h, 0px); }
+body:has([data-visit-strip], [data-floating-bar].bg-white) [data-install-bar] { display: none; }
+
 /* 종이에만 보이는 단지 이름 — 화면과, 띠의 h1 이 같이 찍히는 브라우저 인쇄(Ctrl+P)에서는 숨는다 */
 .print-title { display: none; }
 

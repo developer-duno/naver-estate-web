@@ -192,6 +192,31 @@ describe("5종 특례주택 — 안내", () => {
     expect(told(inheritedRA, { inherited: entry })).toBe(false);
     expect(told({ specialHousesRateApply: { postCompletionUnsoldRA: { count: 1 } } }, { postCompletionUnsold: entry })).toBe(false);
     expect(told({ ...inheritedRA, houses: 3, isSingleHouseEligible: false })).toBe(false);
+    // 부부 공동명의 특례 — 세율용 칸만 있으면 알리고, 5종도 있으면 「부부 특례를 먼저」 안내 하나로 알린다
+    const spouse = { ...inheritedRA, isSpouseJointSingleHouse: true };
+    expect(calc(18 * EOK, undefined, spouse).notes).toContain("spouse-joint-single-house-applied");
+    expect(told(spouse)).toBe(true);
+    expect(told(spouse, { temporary2: entry })).toBe(false);
+    expect(calc(18 * EOK, { temporary2: entry }, spouse).notes).toContain("special-houses-spouse-joint-priority");
     expect(told({})).toBe(false);
+  });
+});
+
+describe("「함께 가진 집의 몫을 뺀 세액공제」 안내는 받을 공제가 있을 때만", () => {
+  const inherited: SpecialHousesInput = { inherited: { count: 1, publishedAverage: 30_000, within5Years: true } };
+
+  it("45세 · 4년 보유 — 세액공제가 0원이면 안내도 없다", () => {
+    const r = calc(18 * EOK, inherited, { ageYears: 45, holdYears: 4 });
+    expect(r.comprehensiveTaxCredit).toBe(0);
+    expect(r.comprehensiveTax).toBeGreaterThan(0);
+    expect(r.notes).not.toContain("special-houses-credit-prorated");
+  });
+
+  it("나이나 보유기간 하나만 맞아도 안내가 뜬다", () => {
+    for (const over of [{ ageYears: 60, holdYears: 4 }, { ageYears: 45, holdYears: 5 }]) {
+      const r = calc(18 * EOK, inherited, over);
+      expect(r.comprehensiveTaxCredit).toBeGreaterThan(0);
+      expect(r.notes).toContain("special-houses-credit-prorated");
+    }
   });
 });

@@ -143,7 +143,8 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
   const rateApplyNotEntered = (ra?.unauthorizedLand?.count ?? 0) + (ra?.smallNewHouse?.count ?? 0) > 0
     || (ra?.inheritedRA?.count ?? 0) > (sh?.inherited?.count ?? 0)
     || (ra?.postCompletionUnsoldRA?.count ?? 0) > (sh?.postCompletionUnsold?.count ?? 0);
-  if (input.houses === 1 && !isSpouseJointSingle && rateApplyNotEntered) notes.push("rate-apply-house-not-entered");
+  // 부부 특례 + 5종이면 위 special-houses-spouse-joint-priority 가 이미 「빠져 있다」고 알린다
+  if (input.houses === 1 && !(isSpouseJointSingle && sh) && rateApplyNotEntered) notes.push("rate-apply-house-not-entered");
   // normalize 에서 차단된 경우 raw input 으로 사용자 시도 감지 → 안내 push
   if (rawInput.specialHouses && !sh) {
     if (rawInput.isCorporation === true) notes.push("special-houses-corp-blocked");
@@ -264,7 +265,7 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
       : 1.0;
     const taxBaseForCredit = Math.floor(comprehensiveTaxAfterPropertyCredit * proRationRatio);
     comprehensiveTaxCredit = Math.floor(taxBaseForCredit * creditRate);
-    if (proRationRatio < 1.0) notes.push("special-houses-credit-prorated");
+    if (proRationRatio < 1.0 && creditRate > 0) notes.push("special-houses-credit-prorated");
     if (input.ageYears >= 60) notes.push("age-deduction-eligible");
     if (input.holdYears >= 5) {
       notes.push("hold-deduction-eligible");

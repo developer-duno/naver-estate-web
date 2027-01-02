@@ -235,6 +235,11 @@ export default function PropertyTaxAdvancedFields(props: Props) {
             몇 채인지 고르고 한 채의 공시가격을 넣으세요. 2채 이상이면 평균 공시가격으로 셈해서, 집마다 값이 다르면 재산세가 조금 달라질 수 있습니다.
             집의 일부만 가졌으면 내 몫의 금액을 넣으세요. 이때는 그 집의 재산세가 실제보다 적게 나올 수 있습니다.
           </p>
+          {isSpouseJointSingleHouse && !specialHousesDisabled && (
+            <p className="mt-2 mb-1 text-xs font-medium text-amber-800">
+              「부부 공동명의 1주택자 특례 신청」을 켠 동안에는 여기 넣은 집이 금액에 더해지지 않습니다.
+            </p>
+          )}
           <div className="mt-2 space-y-3">
             {SPECIAL_HOUSE_OPTIONS.map((opt) => {
               const entry = specialHouses[opt.key];
@@ -287,7 +292,7 @@ export default function PropertyTaxAdvancedFields(props: Props) {
                         disabled={specialHousesDisabled}
                       />
                       <span className="text-sm text-gray-700">
-                        상속받은 지 5년이 안 됨
+                        상속받은 지 5년이 안 됨 (올해 6월 1일 기준)
                         <span className="block text-xs text-gray-500">
                           5년이 지났으면 체크를 빼 주세요. 재산세를 매길 때 집 수에 들어가서 원래 집의 재산세가 늘어납니다.
                         </span>

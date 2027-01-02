@@ -66,6 +66,20 @@ describe("상속 줄의 「상속받은 지 5년이 안 됨」 칸", () => {
   });
 });
 
+it("부부 공동명의 특례를 켠 동안에는 5종 칸에 「더해지지 않습니다」가 보이고, 끄면 사라진다", () => {
+  openPage();
+  const told = () => screen.queryByText(/켠 동안에는 여기 넣은 집이 금액에 더해지지 않습니다/);
+  const spouse = screen.getByLabelText(/^부부 공동명의 1주택자 특례 신청/);
+  expect(told()).not.toBeInTheDocument();
+  fireEvent.click(spouse);
+  expect(told()).toBeInTheDocument();
+  addSpecial("② 상속주택", 1, 30_000);
+  expect(screen.getByText("3,220,560원")).toBeInTheDocument(); // 상속 집을 넣기 전과 같은 금액
+  fireEvent.click(spouse);
+  expect(told()).not.toBeInTheDocument();
+  expect(screen.getByText("4,220,176원")).toBeInTheDocument();
+});
+
 // 종부세법 시행령 §4의2①③ · 조특법 §71의2② 는 한 채, 상속(§4의2②)과 준공후미분양(조특법 §98의9②)은 채수를 적지 않았다
 it("한 채만 되는 세 종류는 1채까지만 고르고 그렇게 적혀 있다", () => {
   openPage();

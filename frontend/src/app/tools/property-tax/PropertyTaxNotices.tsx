@@ -235,6 +235,21 @@ const NOTICE_MESSAGES: Record<PropertyTaxNoticeKey, { title: string; body: strin
     body:
       "부부 공동명의 1주택자 특례(B-5)와 5종 특례주택(PDF #12)이 동시 입력되면 B-5 1인 합산 납세를 우선 적용 (특례주택 안분은 비활성). B-5 자격이 더 직접적이며 12억 공제 효과는 동일. 사용자가 5종 특례주택 효과만 원하면 B-5 토글을 해제하세요. PDF #12 페이지 3 부부 자격 표 (지분율 70:30 케이스 등) 별도 검토는 세무사 상담 권장.",
   },
+  "special-houses-price-missing": {
+    tone: "warn",
+    title: "특례주택의 공시가격이 비어 있습니다",
+    body: "채수만 고르고 공시가격을 넣지 않은 특례주택이 있습니다. 그 집의 세금은 이 계산에서 빠져 있습니다.",
+  },
+  "special-houses-property-tax-general": {
+    tone: "info",
+    title: "첫 집의 재산세는 일반 기준으로 계산했습니다",
+    body: "재산세에서 집 수에 넣지 않는 특례주택은 상속받은 지 5년이 안 된 집과 인구감소지역 집 한 채입니다. 다른 특례주택을 함께 가지면 첫 집도 재산세의 1주택 혜택을 받지 못합니다.",
+  },
+  "rate-apply-house-not-entered": {
+    tone: "warn",
+    title: "채수만 넣은 집의 세금이 빠져 있습니다",
+    body: "세율 특례 4종은 집 수만 받습니다. 그 집의 공시가격과 세금까지 계산하려면 보유 주택 수를 2주택 이상으로 고르고 집마다 넣으세요.",
+  },
   "rate-apply-exclusion-applied": {
     tone: "info",
     title: "세율 특례 4종 (PDF #13) 신청 적용",

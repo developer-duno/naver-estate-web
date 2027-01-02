@@ -13,7 +13,9 @@ import {
   type PropertyTaxInput, type PropertyTaxResult, type PropertyTaxNoticeKey, type ComprehensiveTaxBurdenCapBasis,
   EMPTY_PROPERTY_TAX_RESULT,
 } from "./property-tax-types";
-import { homesPrevYear, homesPropertyTax, housePropertyTax, isHomesInputValid } from "./property-tax-homes";
+import {
+  addSpecialHouses, homesPrevYear, homesPropertyTax, housePropertyTax, isHomesInputValid, specialHousesStage,
+} from "./property-tax-homes";
 import {
   COMPREHENSIVE_BRACKETS_2, COMPREHENSIVE_BRACKETS_3,
   COMPREHENSIVE_BRACKETS_CORP_2, COMPREHENSIVE_BRACKETS_CORP_3,
@@ -106,24 +108,18 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
     }
   }
   const isSpouseJointSingle = input.isSpouseJointSingleHouse === true; // B-5 부부 공동명의 1주택자 특례
-  const isSingleProperty = input.isSingleHouseEligible && input.houses === 1;       // 재산세 1주택 특례 (특례세율 §111의2 + 차등 공정시장가액비율 §109)
   // 세션 112: 5종 특례주택 (PDF #12) — normalize 가드 통과 시점에서 specialHouses 존재 시 자격 충족 확정
   // (normalize 에서 houses=1 + isSingleHouseEligible + 비법인 가드 처리, 여기서는 합산만)
   // 카테고리 미입력 시 ?? 0 가드 (NaN 방지)
   const sh = input.specialHouses;
   const specialHousesCount = (sh?.temporary2?.count ?? 0) + (sh?.inherited?.count ?? 0) +
     (sh?.ruralLowPrice?.count ?? 0) + (sh?.populationDecline?.count ?? 0) + (sh?.postCompletionUnsold?.count ?? 0);
-  // 세션 113 의미 변경: publishedTotal (합계) → publishedAverage (1주택당 평균)
-  // 사용자는 카테고리당 1주택 평균 공시가만 입력 → count × 평균 자동 합산
-  // count=1 케이스는 기존 합계 = 신규 평균 × 1 이라 결과 동일 (호환성 100%)
-  const specialHousesPublishedTotal = (
-    (sh?.temporary2?.publishedAverage ?? 0) * (sh?.temporary2?.count ?? 0) +
-    (sh?.inherited?.publishedAverage ?? 0) * (sh?.inherited?.count ?? 0) +
-    (sh?.ruralLowPrice?.publishedAverage ?? 0) * (sh?.ruralLowPrice?.count ?? 0) +
-    (sh?.populationDecline?.publishedAverage ?? 0) * (sh?.populationDecline?.count ?? 0) +
-    (sh?.postCompletionUnsold?.publishedAverage ?? 0) * (sh?.postCompletionUnsold?.count ?? 0)
-  ) * 10000; // 만원→원
   const isSingleSpecialHouseEligible = !isSpouseJointSingle && specialHousesCount > 0; // B-5 우선: 부부 공동명의 시 안분 비활성
+  const taxYear = input.taxYear ?? 2026; // 기본 = 이 계산기 기준 연도 2026
+  // 세션 604: 특례주택도 공시가격을 더하고(법 §8①) 그 집의 재산세를 낸다. 부부 특례를 켜면 아직 셈에 넣지 않는다
+  const special = sh && isSingleSpecialHouseEligible ? specialHousesStage(sh, taxYear) : undefined;
+  // 재산세 1주택 특례 (특례세율 §111의2 + 차등 공정시장가액비율 §109) — 재산세 주택 수에서 안 빠지는 특례주택이 있으면 받지 못한다
+  const isSingleProperty = input.isSingleHouseEligible && input.houses === 1 && (special?.keepsSingleProperty ?? true);
   // B-3 공동명의: 입력 공시가격 = 집 한 채 전체. ratio 는 종부세 진입값(1단계 끝 effectivePublished)과
   // 재산세 내 몫(1단계 끝 propertyTax = 집 전체 재산세 × ratio) 모두에 적용한다(세션 533 사장님 결정 「전부 내 몫으로」).
   // B-5 특례 적용 시: 1인 합산 납세 → ratio=1 강제 (인별 과세 우회), ownership-applied 미푸시
@@ -141,6 +137,13 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
     if (isSingleSpecialHouseEligible) notes.push("special-houses-applied");
     else if (isSpouseJointSingle) notes.push("special-houses-spouse-joint-priority"); // B-5 우선 적용 안내
   }
+  if (special?.priceMissing) notes.push("special-houses-price-missing");
+  if (special && !special.keepsSingleProperty) notes.push("special-houses-property-tax-general");
+  // 1주택에서 세율용 4종은 채수만 받는다 — 같은 집(상속·준공후미분양)을 5종 칸에도 넣지 않았으면 그 집의 값과 세금이 빠진다
+  const rateApplyNotEntered = (ra?.unauthorizedLand?.count ?? 0) + (ra?.smallNewHouse?.count ?? 0) > 0
+    || (ra?.inheritedRA?.count ?? 0) > (sh?.inherited?.count ?? 0)
+    || (ra?.postCompletionUnsoldRA?.count ?? 0) > (sh?.postCompletionUnsold?.count ?? 0);
+  if (input.houses === 1 && !isSpouseJointSingle && rateApplyNotEntered) notes.push("rate-apply-house-not-entered");
   // normalize 에서 차단된 경우 raw input 으로 사용자 시도 감지 → 안내 push
   if (rawInput.specialHouses && !sh) {
     if (rawInput.isCorporation === true) notes.push("special-houses-corp-blocked");
@@ -169,9 +172,11 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
 
   // ===== 1단계: 재산세 (지방세법 §111) =====
   // 집 한 채 = housePropertyTax 한 번 · 여러 채 = 집마다 housePropertyTax 를 불러 더함 (property-tax-homes.ts)
-  const propertyContext = { isSingleProperty, isCorp, standardRateOnly, taxYear: input.taxYear ?? 2026 }; // 기본 = 이 계산기 기준 연도 2026
-  const stage = input.homes ? homesPropertyTax(input.homes, propertyContext) : housePropertyTax({ ...input, ownershipRatio }, propertyContext);
+  const propertyContext = { isSingleProperty, isCorp, standardRateOnly, taxYear };
+  const enteredStage = input.homes ? homesPropertyTax(input.homes, propertyContext) : housePropertyTax({ ...input, ownershipRatio }, propertyContext);
+  const stage = special ? addSpecialHouses(enteredStage, special) : enteredStage; // 5종 특례주택 몫까지 더한 값
   const { propertyTaxBase, propertyTaxWhole, propertyTax, propertyFairMarketRatio } = stage;
+  const specialHousesPropertyTax = special?.propertyTax;
   const effectivePublished = stage.taxablePublished; // 종부세를 매기는 내 몫 공시가격 (별지 35호 ①)
   notes.push(...stage.notes);
 
@@ -194,7 +199,7 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
     notes.push("consult-experts");
     return {
       branch: isCorp ? "corporation" : "below-threshold",
-      propertyTaxBase, propertyTaxWhole, propertyTax,
+      propertyTaxBase, propertyTaxWhole, propertyTax, specialHousesPropertyTax,
       comprehensiveDeduction, comprehensiveTaxBase: 0,
       comprehensiveTaxBeforeDeduction: 0, comprehensivePropertyTaxCredit: 0, comprehensiveTaxCredit: 0, comprehensiveTax: 0,
       totalTax: propertyTax, ruralTax: 0,
@@ -236,6 +241,10 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
     comprehensiveFmRatio: FAIR_MARKET_RATIO,
     propertyFmRatio: propertyFairMarketRatio,
     propertyTax: stage.taxablePropertyTax,
+    // 첫 집(43~45%)과 특례주택(60%)의 비율이 다를 때만 집마다 곱해 더한다 (같으면 한 비율로 계산한 값과 같다)
+    propertyBaseSum: special && propertyFairMarketRatio !== FAIR_MARKET_RATIO
+      ? enteredStage.taxablePublished * propertyFairMarketRatio + special.published * FAIR_MARKET_RATIO
+      : undefined,
   });
   const comprehensiveTaxAfterPropertyCredit = Math.max(0, comprehensiveTaxBeforeDeduction - propertyTaxCreditAmount);
   if (propertyTaxCreditAmount > 0) notes.push("comprehensive-property-tax-credit");
@@ -243,19 +252,18 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
   // ===== 4단계: 1세대1주택 세액공제 (개인 1주택만, 법인 차단) =====
   // 대법원 2019두39796: 세액공제는 공제할 재산세액 차감 후 종부세액 기준 (이중공제 방지).
   // 세션 112 PDF #12: 5종 특례주택 자격 시 안분 산식 적용 — "산출세액 중 특례주택을 제외한 1주택이 차지하는 부분"
-  //   안분 비율 = effectivePublished / (effectivePublished + specialHousesPublishedTotal)
-  //   분모 0 시 1.0 fallback (안분 비활성), 분모 단위 = 공시가 (FMR 미적용, PDF 본문 명시 부재 → mdx 면책)
+  //   안분 비율 = 첫 집 내 몫 공시가격 / (첫 집 내 몫 + 나누는 특례주택 공시가격 합) — 법 §9⑦ 「공시가격 합계액」
+  //   어느 특례주택을 나누는지는 property-tax-homes.ts specialHousesStage 의 creditPublished
   let comprehensiveTaxCredit = 0;
   if (!isCorp && isSingleComprehensive) {
     const creditRate = totalCreditRate(input.ageYears, input.holdYears);
-    // 5종 특례주택 안분 (B-5 우선 시 비활성 — isSingleSpecialHouseEligible 가 false 강제됨)
-    const proRationDenominator = effectivePublished + specialHousesPublishedTotal;
-    const proRationRatio = (isSingleSpecialHouseEligible && proRationDenominator > 0)
-      ? effectivePublished / proRationDenominator
+    // 5종 특례주택 안분 (B-5 우선 시 비활성 — special 이 없다)
+    const proRationRatio = special
+      ? enteredStage.taxablePublished / (enteredStage.taxablePublished + special.creditPublished)
       : 1.0;
     const taxBaseForCredit = Math.floor(comprehensiveTaxAfterPropertyCredit * proRationRatio);
     comprehensiveTaxCredit = Math.floor(taxBaseForCredit * creditRate);
-    if (isSingleSpecialHouseEligible && proRationRatio < 1.0) notes.push("special-houses-credit-prorated");
+    if (proRationRatio < 1.0) notes.push("special-houses-credit-prorated");
     if (input.ageYears >= 60) notes.push("age-deduction-eligible");
     if (input.holdYears >= 5) {
       notes.push("hold-deduction-eligible");
@@ -302,7 +310,7 @@ function calculate(rawInput: PropertyTaxInput, standardRateOnly: boolean): Prope
 
   return {
     branch: isCorp ? "corporation" : (isSingleComprehensive ? "single-house" : "multi-house"),
-    propertyTaxBase, propertyTaxWhole, propertyTax,
+    propertyTaxBase, propertyTaxWhole, propertyTax, specialHousesPropertyTax,
     comprehensiveDeduction, comprehensiveTaxBase,
     comprehensiveTaxBeforeDeduction,
     comprehensivePropertyTaxCredit: propertyTaxCreditAmount,

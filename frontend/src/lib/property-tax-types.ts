@@ -32,9 +32,13 @@ export interface SpecialHouseEntry {
                              // 공식 도구(홈택스·부동산계산기.com) 답습 = 주택별 개별 입력. 우리 도구는 손님 응대용 간이로 카테고리당 평균 1칸 단순화.
                              // 데이터 호환: count=1 케이스는 기존 합계 = 신규 평균이라 의미 동일 (세션 112 5종 기존 입력 무영향).
 }
+export interface InheritedSpecialHouseEntry extends SpecialHouseEntry {
+  within5Years?: boolean;    // 상속개시일부터 5년이 안 됐는지 — 첫 집의 재산세 1주택 특례(지방세법 시행령 §110의2①8호)가 여기서 갈린다.
+                             // 안 적으면 property-tax-homes.ts INHERITED_WITHIN_5_YEARS_DEFAULT
+}
 export interface SpecialHousesInput {
   temporary2?: SpecialHouseEntry;          // ① 일시적2주택
-  inherited?: SpecialHouseEntry;           // ② 상속주택
+  inherited?: InheritedSpecialHouseEntry;  // ② 상속주택
   ruralLowPrice?: SpecialHouseEntry;       // ③ 지방저가주택
   populationDecline?: SpecialHouseEntry;   // ④ 인구감소지역주택
   postCompletionUnsold?: SpecialHouseEntry; // ⑤ 준공후미분양주택
@@ -127,6 +131,9 @@ export type PropertyTaxNoticeKey =
   | "special-houses-corp-blocked" // 5종 특례주택 법인 자동 차단 안내 (PDF #12 "거주자" 명시)
   | "special-houses-multi-house-blocked" // 5종 특례주택 다주택자 자동 차단 안내 (PDF #12 "1주택" 강제)
   | "special-houses-spouse-joint-priority" // 5종 특례주택 + 부부 공동명의 1주택자 특례 양립 — B-5 우선 적용 (안분 비활성)
+  | "special-houses-price-missing" // 5종 특례주택 채수만 있고 공시가격이 0 — 그 집의 세금이 계산에서 빠짐 (세션 604)
+  | "special-houses-property-tax-general" // 5종 특례주택 때문에 첫 집의 재산세 1주택 혜택(43~45% · 특례세율)이 빠짐 (지방세법 §111의2 · 시행령 §110의2, 세션 604)
+  | "rate-apply-house-not-entered" // 1주택인데 세율용 4종 채수만 있음 — 그 집의 값과 세금이 계산에서 빠짐 (세션 604)
   | "rate-apply-exclusion-applied"  // PDF #13 4종 세율 특례주택 신청 적용 — 세율 산정 주택 수에서 N채 제외 (세션 113)
   | "rate-apply-exclusion-downgraded" // PDF #13 효과 발동 — 3주택 이상 → 2주택 이하 다운판정으로 BRACKETS_3 → BRACKETS_2 전환 (세션 113)
   | "rate-apply-exclusion-no-effect" // PDF #13 신청했으나 효과 없음 안내 — 원래 2주택 이하이거나 제외 후에도 3주택 이상 (세션 113)
@@ -203,10 +210,11 @@ export interface PropertyTaxResult {
   // 재산세
   propertyTaxBase: number;        // 재산세 과세표준 = 공시 × 60%
   propertyTaxWhole: number;       // 집 한 채 전체 재산세 산출세액 (누진공제 적용)
-  propertyTax: number;            // 내 몫 재산세 = floor(propertyTaxWhole × 지분) (지분이 없으면 같은 값)
+  propertyTax: number;            // 내 몫 재산세 = floor(propertyTaxWhole × 지분) (지분이 없으면 같은 값) + specialHousesPropertyTax
+  specialHousesPropertyTax?: number; // propertyTax 가운데 5종 특례주택 몫 — 특례주택을 셈에 넣었을 때만 (세션 604)
   // 종부세
   comprehensiveDeduction: number; // 종부세 공제금액 (12억/9억/0)
-  comprehensiveTaxBase: number;   // 종부세 과세표준 = max(0, 공시 - 공제) × 60%
+  comprehensiveTaxBase: number;   // 종부세 과세표준 = max(0, 내 몫 공시가격 합(5종 특례주택 포함) - 공제) × 60%
   comprehensiveTaxBeforeDeduction: number; // 종부세 산출세액 (공제할 재산세액 적용 전)
   comprehensivePropertyTaxCredit: number;  // 공제할 재산세액 — 종부세법 시행령 §4의3 ① · 시행규칙 별지 제35호서식 (이중과세 방지)
   comprehensiveTaxCredit: number; // 1세대1주택 세액공제 (연령+보유, 한도 80%, 공제할 재산세액 차감 후 기준 — 대법원 2019두39796)

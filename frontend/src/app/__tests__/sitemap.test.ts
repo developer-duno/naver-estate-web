@@ -119,8 +119,8 @@ describe("sitemap — 정적 장 lastModified 는 장마다 실제로 바뀐 날
       expect(byPath.get("/tools/area-converter")).toBe(new Date("2026-12-27").getTime());
       // 세션 582 — 양도세 장(2027년 시행 소득세법 반영) 2026-12-27
       expect(byPath.get("/tools/transfer-tax")).toBe(new Date("2026-12-27").getTime());
-      // 세션 604 — 보유세 장(2027년 시행 특례주택 기한·신청 글) 2027-01-02
-      expect(byPath.get("/tools/property-tax")).toBe(new Date("2027-01-02").getTime());
+      // 세션 606 — 보유세 장(인구감소지역 집의 산 날 안내 · 검색 설명) 2027-01-03
+      expect(byPath.get("/tools/property-tax")).toBe(new Date("2027-01-03").getTime());
       expect(byPath.get("/checklist/jeonse-tenant")!).toBe(new Date("2026-11-16").getTime());
       expect(byPath.get("/checklist/jeonse-landlord")!).toBe(new Date("2026-11-16").getTime());
       for (const p of [

@@ -139,7 +139,7 @@ describe("blog/posts 메타데이터", () => {
     expect(post?.category).toBe("세금");
   });
 
-  it("property-tax-guide 메타 — 출시 톤, 보유세 키워드", () => {
+  it("property-tax-guide 메타 — 세금 카테고리, 보유세·공제 키워드", () => {
     const post = getPostBySlug("property-tax-guide");
     expect(post).toBeDefined();
     expect(post?.draft).toBeUndefined();

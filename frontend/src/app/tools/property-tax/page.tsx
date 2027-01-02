@@ -13,16 +13,18 @@ import { DISCLAIMER_TEXT } from "./shared-texts";
 // 개정 알림 띠는 날짜가 지나면 줄고 내려간다 — 한 시간마다 다시 그린다
 export const revalidate = 3600;
 
+// 검색 설명과 공유 미리보기 설명이 갈라지지 않게 한 글로 둔다
+const DESCRIPTION =
+  "공시가격을 넣으면 재산세, 종합부동산세, 농어촌특별세를 더한 1년 보유세를 바로 계산합니다. 1세대1주택 12억원 공제, 나이와 보유 기간 공제, 부부 공동명의까지 넣어 볼 수 있습니다. 2026년 기준입니다.";
+
 export const metadata: Metadata = {
   title: "보유세 계산기 (재산세 + 종부세)",
-  description:
-    "공시가격을 입력하면 지방세법 §111 + 종부세법 §8/§9 (국세청 PDF 16개 권위 출처) 기준 재산세·종합부동산세·농어촌특별세 합산 보유세를 즉시 계산합니다.",
+  description: DESCRIPTION,
   alternates: { canonical: "/tools/property-tax" },
   openGraph: {
     url: "/tools/property-tax",
     title: "보유세 계산기 (재산세 + 종부세) | 그집얼마",
-    description:
-      "공인중개사를 위한 보유세 자동 계산 — 1세대1주택 12억 공제·연령/보유 세액공제·다주택 9억 공제·3주택 이상 중과·농특세 20%",
+    description: DESCRIPTION,
     // openGraph 직접 지정 시 root opengraph-image 자동 상속이 끊겨 브랜드 PNG og 를 명시(빌드 실측 확인)
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "그집얼마" }],
   },

@@ -409,27 +409,19 @@ describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
 });
 
 // 세션 603: 특례주택 취득 기한(조세특례제한법 2027-01-01 시행 판) — ④ 제71조의2 = 2029.12.31 · ⑤ 제98조의9 = 2027.12.31
-// 입력 칸 설명과 결과 안내는 shared-texts.ts 한 글(세션 604 에 쉬운 말로 바꿈), 블로그 표는 따로 적혀 있어 기대하는 꼴이 다르다
+// 입력 칸 설명과 결과 안내는 shared-texts.ts 한 글이고, 블로그도 같은 문장을 옮겨 적어 셋의 기대가 같다 (세션 606)
 describe("5종 특례주택 취득 기한 글", () => {
   const textOf = (ui: ReactElement) => render(ui).container.textContent ?? "";
   it.each<[string, () => string]>([
     ["입력 칸 설명", () => textOf(<TestQueryProvider><PropertyTaxToolPage /></TestQueryProvider>)],
     ["결과 안내", () => textOf(<PropertyTaxNotices notes={["special-houses-applied"]} />)],
+    ["블로그", () => readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8").replaceAll("**", "")],
   ])("%s — ④ 2029년 12월 31일 · ⑤ 2027년 12월 31일 · 옛 기한 없음", (_name, read) => {
     const text = read();
     const four = text.split("④ 인구감소지역 집: ")[1].split("④ 인구감소관심지역 집: ")[0];
     const five = text.split("⑤ 준공 후 미분양 집: ")[1].split("시·군·구청장 확인")[0];
     expect(four).toContain("2024년 1월 4일~2029년 12월 31일에 산 집.");
     expect(five).toContain("2024년 1월 10일~2027년 12월 31일에 산 ");
-    expect(four + five).not.toMatch(/2026년 12월 31일|2024~2026/);
-  });
-
-  it("블로그 표 — ④ 2029.12.31 · ⑤ 2027.12.31 · 옛 기한 없음", () => {
-    const text = readFileSync(resolve(process.cwd(), "src/content/blog/property-tax-guide.mdx"), "utf-8").replaceAll("**", "");
-    const four = text.split("④ 인구감소지역주택")[1].split("⑤ 준공후미분양주택")[0];
-    const five = text.split("⑤ 준공후미분양주택")[1].split("시·군·구청장 확인")[0];
-    expect(four).toContain("2024.1.4~2029.12.31 취득(2027.1.1 시행 개정으로 3년 연장)");
-    expect(five).toContain("2024.1.10~2027.12.31 취득(2027.1.1 시행 개정으로 1년 연장)");
-    expect(four + five).not.toMatch(/2026\.12\.31|2024~2026/);
+    expect(four + five).not.toMatch(/~2026년 12월 31일|2026년 12월 31일에 산|2024~2026/);
   });
 });

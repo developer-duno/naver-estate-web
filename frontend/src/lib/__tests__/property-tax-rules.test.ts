@@ -112,6 +112,17 @@ describe("normalizeInput — 5종 특례주택 (PDF #12, 세션 112)", () => {
     expect(r.specialHouses?.temporary2).toBeUndefined();
     expect(r.specialHouses?.inherited).toEqual({ count: 1, publishedAverage: 30_000 });
   });
+
+  // 세션 604: 상속받은 지 5년이 안 됐는지 — 참·거짓만 남기고, 안 적은 것은 비워 둔다(기본값은 계산 쪽이 정한다)
+  it("inherited.within5Years 는 참·거짓일 때만 보존", () => {
+    const inherited = (within5Years: unknown) => normalizeInput({
+      ...singleBase, specialHouses: { inherited: { count: 1, publishedAverage: 30_000, within5Years: within5Years as boolean } },
+    }).specialHouses?.inherited;
+    expect(inherited(false)).toStrictEqual({ count: 1, publishedAverage: 30_000, within5Years: false });
+    expect(inherited(true)).toStrictEqual({ count: 1, publishedAverage: 30_000, within5Years: true });
+    expect(inherited(undefined)).toStrictEqual({ count: 1, publishedAverage: 30_000 });
+    expect(inherited("no")).toStrictEqual({ count: 1, publishedAverage: 30_000 });
+  });
 });
 
 // 세션 535: 함께 가진 사람 — 법인 아님 · 부부 특례 아님 · 지분 < 1 일 때만 값(없으면 같은 세대)

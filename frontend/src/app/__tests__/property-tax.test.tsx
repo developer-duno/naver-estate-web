@@ -340,6 +340,7 @@ describe("PropertyTaxAdvancedFields — 함께 가진 사람", () => {
     holdPeriodSpecialMode: "none", originalAcquisitionYear: 0,
     onOwnershipPercentChange: noop, onCoOwnerTypeChange: noop, onIsCorporationChange: noop,
     onIsSpouseJointSingleHouseChange: noop, onCorporationGeneralRateCategoryChange: noop, onSpecialHouseEntryChange: noop,
+    onInheritedWithin5YearsChange: noop,
     onRateApplyEntryChange: noop, onIsReligiousSpecialChange: noop, onHoldPeriodSpecialModeChange: noop,
     onOriginalAcquisitionYearChange: noop,
   };

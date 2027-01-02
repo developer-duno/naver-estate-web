@@ -5,7 +5,7 @@
  */
 
 import { validateAmount } from "./brokerage";
-import type { HomePropertyTax, PropertyTaxHome, PropertyTaxNoticeKey } from "./property-tax-types";
+import type { HomePropertyTax, PropertyTaxHome, PropertyTaxNoticeKey, SpecialHouseEntry, SpecialHousesInput } from "./property-tax-types";
 import {
   PROPERTY_TAX_BRACKETS_SINGLE, PROPERTY_TAX_BRACKETS_GENERAL,
   applyBracket, singleHouseFairMarketRatio, FAIR_MARKET_RATIO, applyPropertyTaxBaseCap,
@@ -122,6 +122,51 @@ export function homesPropertyTax(homes: PropertyTaxHome[], ctx: PropertyTaxConte
     })),
     // 같은 안내는 한 번만 · 아직 공시가격을 안 넣은 줄의 안내는 뺀다
     notes: [...new Set(rows.filter((r) => r.home.publishedPriceWon > 0).flatMap((r) => r.tax.notes))],
+  };
+}
+
+/** 상속주택의 「상속받은 지 5년이 안 됨」이 안 적혔을 때 쓰는 값 — 바꾸려면 이 한 줄만 고친다 (세션 604) */
+export const INHERITED_WITHIN_5_YEARS_DEFAULT = true;
+
+/** 1세대1주택자가 함께 가진 5종 특례주택(종부세법 §8④ · 조특법 §71의2·§98의9)을 셈에 더할 값 (세션 604) */
+export interface SpecialHousesStage {
+  published: number;            // 공시가격 합 — 법 §8① 「공시가격을 합산」에 들어간다(빼 주는 것은 §8② 합산배제뿐)
+  propertyTax: number;          // 재산세 합
+  creditPublished: number;      // 세액공제에서 몫을 빼는 집(대체취득·상속·지방 저가)의 공시가격 합
+  priceMissing: boolean;        // 채수만 있고 공시가격이 0 인 종류가 있음
+  keepsSingleProperty: boolean; // 첫 집이 재산세 1주택 특례(43~45% · 특례세율)를 그대로 받는지
+}
+
+/** sh = normalizeInput 을 거친 값(채수가 있는 종류만 남아 있다) */
+export function specialHousesStage(sh: SpecialHousesInput, taxYear: number): SpecialHousesStage {
+  const { temporary2, inherited, ruralLowPrice, populationDecline, postCompletionUnsold } = sh;
+  const sum = (list: Array<SpecialHouseEntry | undefined>, pick: (e: SpecialHouseEntry) => number) =>
+    list.reduce((acc, e) => acc + (e ? e.count * pick(e) : 0), 0);
+  const publishedWon = (e: SpecialHouseEntry) => e.publishedAverage * 10_000; // 만원→원
+  const all = [temporary2, inherited, ruralLowPrice, populationDecline, postCompletionUnsold];
+  return {
+    published: sum(all, publishedWon),
+    // 특례주택은 집마다 일반세율 · 60% (지방세법 §111 · §113②). 2채 이상은 평균 공시가격 한 채의 세금 × 채수 — 집마다 값이 다르면 조금 다르다
+    propertyTax: sum(all, (e) => housePropertyTax({ publishedPriceWon: publishedWon(e) },
+      { isSingleProperty: false, isCorp: false, standardRateOnly: false, taxYear }).propertyTax),
+    // 2026년 판 종부세법 §9⑦·⑨ 는 §8④ 의 집만 나눈다 — 조특법의 두 종류(인구감소지역·준공후미분양)는 2027년 판 §9⑦5·6호에서 들어온다
+    creditPublished: sum([temporary2, inherited, ruralLowPrice], publishedWon),
+    priceMissing: all.some((e) => e !== undefined && e.publishedAverage === 0),
+    // 재산세 주택 수에서 빼 주는 것은 5년 안 상속(지방세법 시행령 §110의2①8호)과 인구감소(관심)지역 1채(11·12호)뿐이다
+    keepsSingleProperty: !temporary2 && !ruralLowPrice && !postCompletionUnsold
+      && (!inherited || (inherited.within5Years ?? INHERITED_WITHIN_5_YEARS_DEFAULT))
+      && (populationDecline?.count ?? 0) <= 1,
+  };
+}
+
+/** 첫 집의 재산세 결과에 특례주택 몫을 더한다 — 내 몫 재산세와 공시가격 합만 바뀐다 */
+export function addSpecialHouses(stage: PropertyTaxStage, special: SpecialHousesStage): PropertyTaxStage {
+  return {
+    ...stage,
+    propertyTax: stage.propertyTax + special.propertyTax,
+    taxablePropertyTax: stage.taxablePropertyTax + special.propertyTax,
+    taxablePublished: stage.taxablePublished + special.published,
+    totalPublished: stage.totalPublished + special.published,
   };
 }
 

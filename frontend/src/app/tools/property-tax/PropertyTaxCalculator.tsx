@@ -58,8 +58,12 @@ export default function PropertyTaxCalculator() {
   const handleSpecialHouseEntryChange = useCallback((key: keyof SpecialHousesInput, field: "count" | "publishedAverage", value: number) => {
     setSpecialHouses((prev) => ({
       ...prev,
-      [key]: { count: prev[key]?.count ?? 0, publishedAverage: prev[key]?.publishedAverage ?? 0, [field]: value },
+      // 앞의 값을 펼쳐 둔다 — 상속 줄의 within5Years 가 다른 칸을 고칠 때 사라지지 않게 (세션 604)
+      [key]: { count: 0, publishedAverage: 0, ...prev[key], [field]: value },
     }));
+  }, []);
+  const handleInheritedWithin5YearsChange = useCallback((within5Years: boolean) => {
+    setSpecialHouses((prev) => ({ ...prev, inherited: { count: 0, publishedAverage: 0, ...prev.inherited, within5Years } }));
   }, []);
 
   // PDF #13 4종 entry 갱신 핸들러 (count만)
@@ -212,6 +216,7 @@ export default function PropertyTaxCalculator() {
         onIsSpouseJointSingleHouseChange={handleIsSpouseJointSingleHouseChange}
         onCorporationGeneralRateCategoryChange={setCorporationGeneralRateCategory}
         onSpecialHouseEntryChange={handleSpecialHouseEntryChange}
+        onInheritedWithin5YearsChange={handleInheritedWithin5YearsChange}
         onRateApplyEntryChange={handleRateApplyEntryChange}
         onIsReligiousSpecialChange={setIsReligiousSpecial}
         onHoldPeriodSpecialModeChange={handleHoldPeriodSpecialModeChange}

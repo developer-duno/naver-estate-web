@@ -203,23 +203,30 @@ export const PROPERTY_TAX_CREDIT_NUMERATOR_RATE = 0.004;
  * 0.4% 한 가지로 계산하라는 뜻인데, 이를 ⑨ 에까지 넓혀 누진공제를 빼지 않았고 ⑧ 에는 거꾸로
  * 구간 세율을 골랐다(두 군데 모두 서식과 다름).
  *
+ * 특례주택(법 §8④)을 함께 가진 1세대1주택자 (세션 604): 집마다 재산세 공정비율이 다르다(첫 집 43~45% · 특례주택 60%).
+ *   ⑧·⑨ 의 「공시가격 × 재산세 공정비율」을 Σ(공시가격 × 그 집 비율) = propertyBaseSum 으로 쓴다.
+ *   서식에는 비율이 섞일 때의 글이 없어 홈택스 모의계산으로 가렸다: 18억(45%) + 특례주택 3억(60%) → 880,679 (2026년 귀속 · 2027-01-02).
+ *
  * ⑨ ≤ 0 이면 0 반환(정상 입력에선 도달하지 않는 방어).
  */
 export function comprehensivePropertyTaxCredit(args: {
-  publishedPriceWon: number;      // 내 몫 공시가격 (공동명의면 집 전체 × 지분)
+  publishedPriceWon: number;      // 내 몫 공시가격 합 (공동명의면 집 전체 × 지분 · 특례주택이 있으면 더한 값)
   comprehensiveDeduction: number; // 1주택 12억 / 일반 9억 / 법인 0
   comprehensiveFmRatio: number;   // 종부세 공정시장가액비율 (현재 0.60)
   propertyFmRatio: number;        // 재산세 공정시장가액비율 (1주택 차등 0.43~0.45 또는 일반 0.60)
   propertyTax: number;            // ⑦ 내게 부과된 재산세 (내 몫)
+  propertyBaseSum?: number;       // Σ(공시가격 × 그 집의 재산세 공정비율) — 집마다 비율이 다를 때만. 없으면 propertyFmRatio 하나로 계산
 }): number {
-  const { publishedPriceWon, comprehensiveDeduction, comprehensiveFmRatio, propertyFmRatio, propertyTax } = args;
+  const { publishedPriceWon, comprehensiveDeduction, comprehensiveFmRatio, propertyTax } = args;
+  const propertyBaseSum = args.propertyBaseSum ?? publishedPriceWon * args.propertyFmRatio;
+  const propertyFmRatio = args.propertyBaseSum === undefined ? args.propertyFmRatio : propertyBaseSum / publishedPriceWon;
 
   // ⑧ 분자: 종부세 과세표준 부분의 재산세 상당액 (0.4% 고정)
   const numerator = Math.max(0, publishedPriceWon - comprehensiveDeduction) * comprehensiveFmRatio * propertyFmRatio
     * PROPERTY_TAX_CREDIT_NUMERATOR_RATE;
 
   // ⑨ 분모: 내 몫 주택의 재산세 상당액 (표준세율표 · 누진공제 차감)
-  const denominator = applyBracket(publishedPriceWon * propertyFmRatio, PROPERTY_TAX_BRACKETS_GENERAL).tax;
+  const denominator = applyBracket(propertyBaseSum, PROPERTY_TAX_BRACKETS_GENERAL).tax;
 
   if (denominator <= 0) return 0;
   return Math.floor((propertyTax * numerator) / denominator);

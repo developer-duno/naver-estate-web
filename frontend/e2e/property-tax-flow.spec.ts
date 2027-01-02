@@ -201,7 +201,9 @@ test("PDF #12 5종 특례주택 (1주택 15억 + 일시적2주택 1채 5억) →
   await expect(page.getByText(/1세대1주택 5종 특례주택 적용:/)).toBeVisible();
   await expect(page.getByText(/① 일시적2주택: 1채 × 평균 공시가 50,000만원 = 합계 50,000만원/)).toBeVisible();
   // 안분 비율 안내
-  await expect(page.getByText(/나이·보유기간 세액공제는 원래 집 몫에만 적용/)).toBeVisible();
+  await expect(page.getByText(/나이·보유기간 세액공제는 일시적2주택·상속·지방저가 집의 몫을 빼고 적용/)).toBeVisible();
+  // 세션 604: 함께 가진 집의 재산세가 따로 한 줄로 보인다
+  await expect(page.getByText("함께 가진 집의 재산세", { exact: true })).toBeVisible();
   // Notices 신규 special-houses-applied title 표시
   await expect(page.getByText("집이 더 있어도 1세대 1주택으로 셈했습니다", { exact: true })).toBeVisible();
 });

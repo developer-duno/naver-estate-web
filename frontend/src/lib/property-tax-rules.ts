@@ -7,6 +7,7 @@
  *   (법인은 합산배제·공동명의·1세대1주택 공제 모두 불가)
  * - homes 2개 이상(세션 569) 시: 위 한 채용 칸은 모두 비우고 줄마다 정리한다. 이 길에서는 법인도 합산배제를 쓴다(normalizeHomes)
  * - isSpouseJointSingleHouse === true 시: houses === 1 + 법인 아님 + 1세대1주택자 체크일 때만 유효 (그 외 false 강제) — PDF 자격 "부부가 1주택만 공동소유"
+ * - specialHouses.inherited.within5Years (세션 604): 참·거짓일 때만 남긴다. 비면 그대로 비워 두고 기본값은 property-tax-homes.ts 가 정한다
  * - specialHouses (세션 112, PDF #12): houses === 1 + isSingleHouseEligible + 비법인 시만 활성. 그 외 undefined 강제.
  *   카테고리별 count 0~3 clamp / publishedAverage ≥0 clamp / count===0 시 publishedAverage 도 0 강제 (양립 모순 차단)
  */
@@ -48,6 +49,8 @@ function normalizeSpecialHouses(input: PropertyTaxInput, isCorp: boolean, isSing
       hasAny = true;
     }
   }
+  const within5Years = raw.inherited?.within5Years;
+  if (normalized.inherited && typeof within5Years === "boolean") normalized.inherited = { ...normalized.inherited, within5Years };
   return hasAny ? normalized : undefined;
 }
 

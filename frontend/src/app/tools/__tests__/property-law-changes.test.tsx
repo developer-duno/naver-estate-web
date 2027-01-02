@@ -289,6 +289,16 @@ describe("법인·종단·부부 특례 글 — 화면과 블로그", () => {
     for (const text of [page, collection]) expect(text).not.toContain("70~80%");
   });
 
+  // 이 글들에서 「산 집 · 산 날」은 사들였다는 뜻이라, 들어가 산 기간을 「산 기간」이라 적으면 거꾸로 읽힌다
+  it("2027년 장기보유 공제는 「산 기간」이 아니라 「거주 기간」이라고 적는다", () => {
+    const hold = readFileSync(resolve(process.cwd(), "src/content/blog/hold-period-special-guide.mdx"), "utf-8");
+    for (const text of [GUIDE, hold]) {
+      expect(text).toContain("2028년부터");
+      expect(text).toContain("거주 기간만 봅니다.");
+      expect(text).not.toContain("산 기간");
+    }
+  });
+
   it("계산기 모음 글 — 1세대1주택은 가족의 집까지 보고, 법인 신고는 처음 한 번", () => {
     const text = readFileSync(resolve(process.cwd(), "src/content/blog/realestate-calculators.mdx"), "utf-8");
     expect(text).toContain("- **1세대1주택 자격** — 세대에서 한 사람만 집 한 채를 가져야 합니다. 배우자나 함께 사는 가족에게 집이 있으면 대개 12억원이 아니라 9억원을 공제합니다. 예외는 [보유세 계산법](/blog/property-tax-guide)에 있습니다.");

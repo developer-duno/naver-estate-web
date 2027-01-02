@@ -208,6 +208,29 @@ describe("설치 신호가 있을 때", () => {
     expect(screen.queryByRole("dialog") !== null).toBe(guided);
   });
 
+  it("설치 창에 답하기 전에 또 눌러도 안내 창이 뒤에 열리지 않는다 · 창을 못 띄웠으면 그때 연다(세션 607)", async () => {
+    let answer!: (v: { outcome: string }) => void;
+    const ask = () => vi.fn().mockImplementation(() => new Promise((ok) => (answer = ok)));
+    let now = 1000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    render(<InstallBar />);
+    const twice = async (took: number) => {
+      const { prompt } = signal(ask());
+      await act(async () => pressPlace());
+      await act(async () => pressPlace());
+      await act(async () => {}); // 안내 창은 늦게 불러오는 부품이라 한 번 더 기다린다
+      expect(screen.queryByRole("dialog")).toBeNull();
+      now += took;
+      await act(async () => answer({ outcome: "dismissed" }));
+      await act(async () => {});
+      expect(prompt).toHaveBeenCalledTimes(1);
+    };
+    await twice(3000); // 사람이 창을 보고 취소
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await twice(100); // 창이 안 뜨고 바로 온 취소
+    expect(await screen.findByRole("dialog", { name: "바탕화면에 두는 방법" })).toBeInTheDocument();
+  });
+
   it("한 번 쓴 신호는 다시 쓰지 않고, 창을 못 띄우면 방법을 알려 준다", async () => {
     const { prompt } = signal(vi.fn().mockRejectedValue(new DOMException("", "InvalidStateError")));
     render(<InstallBar />);

@@ -44,8 +44,19 @@ export function canPlaceIcon(): boolean {
 /** 이보다 빨리 온 「취소」는 사람이 누른 것이 아니다 — 크롬이 창을 안 보이고 0.1초 만에 dismissed 로 답하는 것을 쟀다(세션 604) */
 const NO_WINDOW_MS = 500;
 
-/** 휴대폰의 설치 창을 띄운다 — 신호가 없거나 못 띄우면 false. 신호는 한 번만 쓸 수 있어 바로 비운다 */
-export async function showInstallPrompt(): Promise<boolean> {
+/** 아직 답을 못 받은 물음 — 잇따라 누르면 「신호 없음」으로 읽지 않고 이 답을 함께 기다린다 */
+let asking: Promise<boolean> | null = null;
+
+/** 휴대폰의 설치 창을 띄운다 — 신호가 없거나 못 띄우면 false */
+export function showInstallPrompt(): Promise<boolean> {
+  asking ??= askOnce().finally(() => {
+    asking = null;
+  });
+  return asking;
+}
+
+/** 신호는 한 번만 쓸 수 있어 바로 비운다 */
+async function askOnce(): Promise<boolean> {
   const signal = window.__installPrompt;
   if (!signal) return false;
   window.__installPrompt = null;
